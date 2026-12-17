@@ -1,0 +1,34 @@
+import XCTest
+
+/// Settings: its panes, and onboarding again from Advanced.
+final class SettingsTests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    @MainActor
+    private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any)[id]
+    }
+
+    @MainActor
+    func testPanesAndOnboardingAgain() {
+        let app = AppHarness.launch(fixture: "standard")
+        defer { app.terminate() }
+        el(app, "overview.clean").waitToAppear(timeout: 30)
+        app.typeKey(",", modifierFlags: .command)
+        // Settings opens on the pane used last.
+        app.toolbars.buttons["General"].waitToAppear().click()
+        el(app, "settings.menuBar").waitToAppear()
+        app.toolbars.buttons["Projects"].click()
+        el(app, "settings.addFolder").waitToAppear()
+        app.toolbars.buttons["GitHub"].click()
+        el(app, "settings.githubStatus").waitToAppear()
+        XCTAssertTrue(app.shows("CONNECTED"))
+        app.toolbars.buttons["Notifications"].click()
+        el(app, "settings.lowSpace").waitToAppear()
+        app.toolbars.buttons["Advanced"].click()
+        el(app, "settings.scanner").waitToAppear()
+        XCTAssertTrue(app.shows("Version 1.0.0."))
+        el(app, "settings.onboardingAgain").click()
+        el(app, "onboarding.welcome").waitToAppear()
+    }
+}

@@ -13,12 +13,29 @@ public struct ScanOptions: Hashable, Sendable {
     /// With no `scanDirs`, scan the usual project folders. Off when the user chose the
     /// folders: none chosen means no worktrees are scanned.
     public var usesDefaultFolders: Bool
+    /// Keeps the local branch of a removed worktree (`--keep-branches`).
+    public var keepBranches: Bool
+    /// How long a worktree with no commits is left alone, in seconds (`--min-idle`).
+    public var minIdle: Int?
+    /// How long a simulator not tied to a task may sit unused before it is
+    /// suggested, in seconds; 0 turns it off (`--sim-idle`).
+    public var simIdle: Int?
+    /// Pull requests to read per repository (`--pr-limit`).
+    public var prLimit: Int?
+    /// Only the scanned repositories count as Gradle users (`--no-discover`).
+    public var noDiscover: Bool
 
-    public init(scanDirs: [String] = [], devicePrefixes: [String] = [], noFetch: Bool = false, usesDefaultFolders: Bool = true) {
+    public init(scanDirs: [String] = [], devicePrefixes: [String] = [], noFetch: Bool = false, usesDefaultFolders: Bool = true,
+                keepBranches: Bool = false, minIdle: Int? = nil, simIdle: Int? = nil, prLimit: Int? = nil, noDiscover: Bool = false) {
         self.scanDirs = scanDirs
         self.devicePrefixes = devicePrefixes
         self.noFetch = noFetch
         self.usesDefaultFolders = usesDefaultFolders
+        self.keepBranches = keepBranches
+        self.minIdle = minIdle
+        self.simIdle = simIdle
+        self.prLimit = prLimit
+        self.noDiscover = noDiscover
     }
 
     /// Folders where people keep their repositories, under the home folder.
@@ -175,6 +192,8 @@ public protocol ScannerClient: Sendable {
     func gitHubStatus() async -> GitHubStatus
     /// The tools mobclean reads: Xcode, the Android SDK, Spotlight.
     func tools() async -> ToolsStatus
+    /// The CLI's version, as `mobclean version` prints it.
+    func cliVersion() async -> String?
     /// Whether `mobclean` in Terminal is this app's CLI.
     func terminalCommand() async -> TerminalCommandStatus
     /// Links `mobclean` in Terminal to the CLI inside the app, or removes `ownedLink`,

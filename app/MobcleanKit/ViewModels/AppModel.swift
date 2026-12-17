@@ -384,7 +384,7 @@ public final class AppModel {
 
     /// What the confirmation sheet shows.
     public var confirmation: CleanConfirmation? {
-        pendingConfirmation.map { CleanConfirmation(items: $0, freeBefore: disk?.free) }
+        pendingConfirmation.map { CleanConfirmation(items: $0, freeBefore: disk?.free, keepsBranches: effectiveOptions.keepBranches) }
     }
 
     /// The user confirmed: the sheet goes on to show the progress.

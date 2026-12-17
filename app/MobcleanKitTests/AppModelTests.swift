@@ -100,6 +100,7 @@ actor StubScanner: ScannerClient {
     func inspect(folder: String) async -> FolderSummary { folderSummaries[folder] ?? FolderSummary(exists: false, repositories: 0) }
     func gitHubStatus() async -> GitHubStatus { github }
     func tools() async -> ToolsStatus { ToolsStatus(xcode: "Xcode 27.3", androidSDK: nil, spotlight: false) }
+    func cliVersion() async -> String? { "1.0.0" }
     var terminal: TerminalCommandStatus = .off
     func terminalCommand() async -> TerminalCommandStatus { terminal }
     func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus {
