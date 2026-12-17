@@ -105,6 +105,13 @@ type Removed struct {
 	Device *scan.DeviceConfig `json:"device,omitempty"`
 }
 
+// NotReached is an item a stopped clean did not try.
+type NotReached struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Bytes int64  `json:"bytes"`
+}
+
 // Failed is an item clean tried and could not delete.
 type Failed struct {
 	ID    string `json:"id"`
@@ -117,6 +124,10 @@ type CleanResult struct {
 	Removed []Removed   `json:"removed"`
 	Failed  []Failed    `json:"failed"`
 	Skipped []scan.Skip `json:"skipped"`
+	// Stopped is true when SIGINT or SIGTERM stopped the clean after the item
+	// it was removing; NotReached are the items it did not get to.
+	Stopped    bool         `json:"stopped"`
+	NotReached []NotReached `json:"not_reached"`
 	// FreedBytes is what the removals free, clones and hard links counted once.
 	FreedBytes int64 `json:"freed_bytes"`
 	// Free space on the data volume before and after; 0 when unknown.
@@ -134,5 +145,5 @@ func WriteJSON(w io.Writer, v any) error {
 
 // NewCleanResult has empty lists, not nulls, so readers need no nil check.
 func NewCleanResult() *CleanResult {
-	return &CleanResult{Removed: []Removed{}, Failed: []Failed{}, Skipped: []scan.Skip{}}
+	return &CleanResult{Removed: []Removed{}, Failed: []Failed{}, Skipped: []scan.Skip{}, NotReached: []NotReached{}}
 }

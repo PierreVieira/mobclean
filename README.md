@@ -142,6 +142,10 @@ listed may not be found.
 It exits 0 when everything asked for was removed, 1 when an item failed or was skipped, and 2 on a
 usage error (then `error` says why).
 
+Ctrl-C (or SIGTERM) during removal stops `clean` after the item it is removing, so nothing is left
+half deleted; `clean --json` then reports `stopped: true` and the items `not_reached`, and exits 130
+(143 for SIGTERM). A second Ctrl-C stops at once.
+
 `--progress` makes `scan` and `clean` write what they are doing to stderr as it happens, one JSON
 object per line: each phase of the scan, each item measured, and each item removal started, removed or
 failed, with its size. An app reads it to show a live progress bar.

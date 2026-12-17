@@ -36,6 +36,10 @@ type Event struct {
 	// Removed and Failed count a clean's results (clean_end).
 	Removed *int `json:"removed,omitempty"`
 	Failed  *int `json:"failed,omitempty"`
+	// Stopped is true in clean_end when a signal stopped the clean, and
+	// NotReached is how many items it did not get to.
+	Stopped    bool `json:"stopped,omitempty"`
+	NotReached *int `json:"not_reached,omitempty"`
 	// Error is why an item failed.
 	Error string `json:"error,omitempty"`
 }
