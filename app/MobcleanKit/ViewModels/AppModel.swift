@@ -40,6 +40,8 @@ public final class AppModel {
     public private(set) var lastScanOptions: ScanOptions?
     /// The last scan failed because the CLI is missing: skipping `git fetch` can't help.
     public private(set) var scanFailedForMissingCLI = false
+    /// Told when a scan finishes, with its report: the app's notices hang on it.
+    public var onScanFinished: (@MainActor (ScanReport) -> Void)?
     /// When the last scan started, whether it finished or not: background scans wait
     /// from it, so a failed scan doesn't stop them.
     public private(set) var lastScanStarted: Date?
@@ -133,6 +135,7 @@ public final class AppModel {
     private func runScan(_ opts: ScanOptions, generation: Int) async {
         let start = Date()
         lastScanStarted = start
+        preferences?.lastScanAt = start
         if disk == nil { disk = await scanner.diskSpace() }
         do {
             let result = try await scanner.scan(options: opts) { [weak self] p in
@@ -150,6 +153,7 @@ public final class AppModel {
             lastScanDuration = .seconds(Date().timeIntervalSince(start))
             scanState = .finished(adjusted)
             scanJustFinished = true
+            onScanFinished?(adjusted)
             problemsDismissed = false
         } catch {
             guard !Task.isCancelled, isScanning, generation == scanGeneration else { return }
@@ -290,6 +294,8 @@ public final class AppModel {
         // again, with the folders and prefixes the scan used.
         var opts = lastScanOptions ?? effectiveOptions
         opts.noFetch = true
+        // What the sheet said about branches is what happens: today's choice.
+        opts.keepBranches = effectiveOptions.keepBranches
         let items = start.items
         let summary: CleanSummary
         var rescan = false

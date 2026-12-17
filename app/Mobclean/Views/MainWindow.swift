@@ -31,6 +31,8 @@ private struct Detail: View {
                 ScanningScreen()
             } else if case .failed(let message, let log) = model.scanState, model.report == nil {
                 ScanFailedScreen(message: message, log: log)
+            } else if model.report == nil {
+                NotScannedYet()
             } else if !model.openProblems.isEmpty, model.section == .overview {
                 // The problems come first on the overview; the sidebar's sections stay reachable.
                 ScanIssuesScreen(problems: model.openProblems)
@@ -54,6 +56,23 @@ private struct Detail: View {
 }
 
 struct KeptWhyRoute: Hashable {}
+
+/// No scan in this launch yet: background scans keep their pace, and the user can
+/// scan now.
+private struct NotScannedYet: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Not scanned yet", systemImage: "magnifyingglass")
+        } description: {
+            Text("A scan only reads; nothing is removed until you confirm.")
+        } actions: {
+            Button("Scan now") { model.startScan() }.buttonStyle(.glassProminent)
+                .accessibilityIdentifier("main.scanNow")
+        }
+    }
+}
 
 // MARK: - Sidebar
 

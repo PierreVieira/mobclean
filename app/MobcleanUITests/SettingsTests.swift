@@ -22,7 +22,7 @@ final class SettingsTests: XCTestCase {
         el(app, "settings.addFolder").waitToAppear()
         app.toolbars.buttons["GitHub"].click()
         el(app, "settings.githubStatus").waitToAppear()
-        XCTAssertTrue(app.shows("CONNECTED"))
+        XCTAssertTrue(el(app, "settings.github.connected").waitForExistence(timeout: 10))
         app.toolbars.buttons["Notifications"].click()
         el(app, "settings.lowSpace").waitToAppear()
         app.toolbars.buttons["Advanced"].click()

@@ -619,17 +619,19 @@ private struct Notice<Content: View>: View {
 struct Ring: View {
     let fraction: Double
     let label: String?
+    var lineWidth: CGFloat = 7
+    var diameter: CGFloat = 50
 
     var body: some View {
         ZStack {
-            Circle().stroke(.quaternary, lineWidth: 7)
+            Circle().stroke(.quaternary, lineWidth: lineWidth)
             Circle().trim(from: 0, to: fraction)
-                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                .stroke(.tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             if let label { Text(label).font(.caption.bold()).monospacedDigit() }
         }
-        .frame(width: 50, height: 50)
-        .padding(4)
+        .frame(width: diameter, height: diameter)
+        .padding(lineWidth / 2 + 0.5)
         .animation(.default, value: fraction)
     }
 }

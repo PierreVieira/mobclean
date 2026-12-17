@@ -6,6 +6,8 @@ import UserNotifications
 
 /// Settings: every choice of onboarding, and the ones it doesn't ask.
 struct SettingsView: View {
+    @Environment(OnboardingModel.self) private var onboarding
+
     var body: some View {
         TabView {
             Tab("General", systemImage: "gearshape") { GeneralPane() }
@@ -15,6 +17,8 @@ struct SettingsView: View {
             Tab("Advanced", systemImage: "slider.horizontal.3") { AdvancedPane() }
         }
         .frame(width: 620, height: 560)
+        // Read once when Settings opens, not on every pane switch.
+        .task { await onboarding.load() }
     }
 }
 
@@ -61,6 +65,7 @@ private struct GeneralPane: View {
                     Text(verbatim: "Español").tag(AppLanguage.spanish)
                 } label: {
                     Text("Language")
+                    Text("Applies the next time mobclean opens.")
                 }
                 .accessibilityIdentifier("settings.language")
             }
@@ -82,7 +87,7 @@ private struct UpdatesSection: View {
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         LabeledContent {
             Button("Check Now") { app.updater?.checkForUpdates(nil) }
-                .disabled(app.updater == nil)
+                .disabled(app.updater == nil || !app.updates.canCheck)
         } label: {
             Text(verbatim: "mobclean \(version)") + Text(" (build \(build))").foregroundStyle(.secondary)
         }
@@ -100,7 +105,7 @@ private struct UpdatesSection: View {
             }
         }
         Group {
-            if let last = app.lastUpdateCheck {
+            if let last = app.updates.lastCheck {
                 Text("Last checked \(last.formatted(.relative(presentation: .named))). Installed with Homebrew? `brew upgrade` works too.")
             } else {
                 Text("Installed with Homebrew? `brew upgrade` works too.")
@@ -168,7 +173,6 @@ private struct ProjectsPane: View {
             }
         }
         .formStyle(.grouped)
-        .task { await onboarding.load() }
         .sheet(isPresented: $editingPrefixes) {
             VStack(alignment: .trailing) {
                 DevicePrefixesEditor()
@@ -200,6 +204,7 @@ private struct GitHubPane: View {
             Section {
                 HStack(spacing: 12) {
                     Text(connected ? "CONNECTED" : "NOT CONNECTED").font(.caption2.weight(.bold))
+                        .accessibilityIdentifier(connected ? "settings.github.connected" : "settings.github.notConnected")
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background((connected ? Color.green : .secondary).opacity(0.15), in: .rect(cornerRadius: 8))
                         .foregroundStyle(connected ? Color.green : .secondary)
@@ -207,12 +212,14 @@ private struct GitHubPane: View {
                         status.fontWeight(.semibold)
                     }
                 }
-                .accessibilityIdentifier("settings.githubStatus")
+                .containerID("settings.githubStatus")
             }
             Section {
                 GitHubChooser()
                 LabeledContent {
-                    TextField("", value: $prefs.pullRequestLimit, format: .number).frame(width: 80)
+                    TextField("", value: Binding(get: { prefs.pullRequestLimit },
+                                                 set: { prefs.pullRequestLimit = Preferences.clampedPRLimit($0) }),
+                              format: .number).frame(width: 80)
                         .multilineTextAlignment(.trailing)
                 } label: {
                     Text("Pull requests to look at, per repository")
@@ -223,7 +230,6 @@ private struct GitHubPane: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
-        .task { await onboarding.load() }
     }
 
     private var connected: Bool {
@@ -253,8 +259,18 @@ private struct NotificationsPane: View {
         Form {
             Section {
                 LabeledContent {
-                    Button("Open Settings") {
-                        openURL(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
+                    if status == .notDetermined {
+                        Button("Allow…") {
+                            Task {
+                                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+                                status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+                            }
+                        }
+                        .accessibilityIdentifier("settings.allowNotifications")
+                    } else {
+                        Button("Open Settings") {
+                            openURL(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
+                        }
                     }
                 } label: {
                     switch status {
@@ -282,6 +298,10 @@ private struct NotificationsPane: View {
         }
         .formStyle(.grouped)
         .task { status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // Back from System Settings: the status may have changed.
+            Task { status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus }
+        }
     }
 }
 
@@ -292,6 +312,7 @@ private struct AdvancedPane: View {
     @Environment(AppEnvironment.self) private var app
     @Environment(\.openWindow) private var openWindow
     @State private var cliVersion: String?
+    @State private var exportError: String?
 
     var body: some View {
         @Bindable var prefs = prefs
@@ -303,7 +324,16 @@ private struct AdvancedPane: View {
                     Text("So a Gradle version a project still uses is never removed. Off: only your project folders count.")
                 }
                 LabeledContent {
-                    Text(isBuiltIn ? "BUILT IN" : "ON YOUR MAC").font(.caption2.weight(.bold)).foregroundStyle(.green)
+                    Group {
+                        if cliVersion == nil {
+                            Text("NOT FOUND").foregroundStyle(.red)
+                        } else if isBuiltIn {
+                            Text("BUILT IN").foregroundStyle(.green)
+                        } else {
+                            Text("ON YOUR MAC").foregroundStyle(.orange)
+                        }
+                    }
+                    .font(.caption2.weight(.bold))
                 } label: {
                     Text("Scanner")
                     Text(cliVersion.map { String(localized: "Version \($0).") } ?? String(localized: "Not found."))
@@ -345,13 +375,21 @@ private struct AdvancedPane: View {
             }
         }
         .formStyle(.grouped)
+        .alert("The scan log couldn’t be saved", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(exportError ?? "")
+        }
         .task {
             cliVersion = await model.scanner.cliVersion()
-            await onboarding.load()
         }
     }
 
-    private var isBuiltIn: Bool { CLILocator.bundledPath.map { FileManager.default.isExecutableFile(atPath: $0) } ?? false }
+    /// The CLI the scanner runs is the copy inside the app.
+    private var isBuiltIn: Bool {
+        guard let bundled = CLILocator.bundledPath else { return false }
+        return CLILocator().locate()?.path == bundled
+    }
 
     private var lastFailureLog: String {
         if case .failed(_, let log) = model.scanState { return log }
@@ -367,6 +405,10 @@ private struct AdvancedPane: View {
         panel.nameFieldStringValue = "mobclean-scan.log"
         panel.allowedContentTypes = [.plainText, .log]
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        try? text.write(to: url, atomically: true, encoding: .utf8)
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            exportError = error.localizedDescription
+        }
     }
 }

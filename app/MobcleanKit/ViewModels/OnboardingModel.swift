@@ -82,7 +82,8 @@ public final class OnboardingModel {
             folders[dir] = await scanner.inspect(folder: dir)
         }
         gitHubStatus = await gh
-        if gitHubStatus?.signedIn != true, preferences.gitHub == .cli {
+        // Only onboarding picks a mode for the user; afterwards a gh hiccup changes nothing.
+        if !preferences.onboarded, gitHubStatus?.signedIn != true, preferences.gitHub == .cli {
             preferences.gitHub = signIn == .signedIn ? .browser : .none
         }
         self.tools = await tools

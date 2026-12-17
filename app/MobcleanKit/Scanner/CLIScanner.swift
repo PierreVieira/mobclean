@@ -84,7 +84,10 @@ public struct CLIScanner: ScannerClient {
         guard out.status == 0 else { throw Self.failure(out) }
         do {
             var report = try ScanReport.decode(out.stdout)
-            report.log = out.stderr
+            // The notes and warnings, without the --progress events.
+            report.log = out.stderr.split(separator: "\n", omittingEmptySubsequences: false)
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("{") }.joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             return report
         } catch {
             throw ScannerError.unreadableOutput(String(describing: error))
