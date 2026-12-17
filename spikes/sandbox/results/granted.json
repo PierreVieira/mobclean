@@ -1,0 +1,257 @@
+[
+  {
+    "detail" : "container ~/Library/Containers/dev.mobclean.spike.sandbox/Data",
+    "name" : "sandboxed",
+    "ok" : true
+  },
+  {
+    "detail" : "started=true stale=false",
+    "name" : "bookmarks.resolve ~/.android",
+    "ok" : true
+  },
+  {
+    "detail" : "started=true stale=false",
+    "name" : "bookmarks.resolve ~/.gradle",
+    "ok" : true
+  },
+  {
+    "detail" : "started=true stale=false",
+    "name" : "bookmarks.resolve ~/Library/Developer",
+    "ok" : true
+  },
+  {
+    "detail" : "started=true stale=false",
+    "name" : "bookmarks.resolve ~/StudioProjects",
+    "ok" : true
+  },
+  {
+    "detail" : "7 entries",
+    "name" : "list ~/Library/Developer",
+    "ok" : true
+  },
+  {
+    "detail" : "18 entries",
+    "name" : "list ~/.gradle",
+    "ok" : true
+  },
+  {
+    "detail" : "45 entries",
+    "name" : "list ~/.android",
+    "ok" : true
+  },
+  {
+    "detail" : "27 entries",
+    "name" : "list ~/StudioProjects",
+    "ok" : true
+  },
+  {
+    "detail" : "The file “pierrevieira” couldn’t be opened because you don’t have permission to view it.",
+    "name" : "list ~",
+    "ok" : false
+  },
+  {
+    "detail" : "readable",
+    "name" : "read ~/.android/avd",
+    "ok" : true
+  },
+  {
+    "detail" : "not readable",
+    "name" : "read ~/.config/gh/hosts.yml",
+    "ok" : false
+  },
+  {
+    "detail" : "not readable",
+    "name" : "read ~/.ssh",
+    "ok" : false
+  },
+  {
+    "detail" : "7 .ini files; BiblePlanner_shared_search_filter_sort.ini: avd.ini.encoding=UTF-8\npath=~/.android/avd/BiblePlanner_shared",
+    "name" : "read avd ini",
+    "ok" : true
+  },
+  {
+    "detail" : "removed",
+    "name" : "delete ~/Library/Developer/mobclean-spike",
+    "ok" : true
+  },
+  {
+    "detail" : "removed",
+    "name" : "delete ~/.gradle/mobclean-spike",
+    "ok" : true
+  },
+  {
+    "detail" : "removed",
+    "name" : "delete ~/.android/avd/MobcleanSpike.avd",
+    "ok" : true
+  },
+  {
+    "detail" : "removed",
+    "name" : "delete ~/.android/avd/MobcleanSpike.ini",
+    "ok" : true
+  },
+  {
+    "detail" : "moved to Trash",
+    "name" : "trash ~/StudioProjects/mobclean-spike-fixture/to-trash",
+    "ok" : true
+  },
+  {
+    "detail" : "returned forkattr bits 0x1308",
+    "name" : "getattrlist clone attrs",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 1: xcrun: error: cannot be used within an App Sandbox.",
+    "name" : "git via /usr/bin shim",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 0: git version 2.54.0 (Apple Git-157)",
+    "name" : "git from Xcode.app",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: git version 2.54.0 (Apple Git-157)",
+    "name" : "git from CommandLineTools",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: /Applications/Xcode.app/Contents/Developer",
+    "name" : "xcode-select -p",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: 6 lines; first: worktree ~/StudioProjects/mobclean-spike-fixture",
+    "name" : "git worktree list",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0:",
+    "name" : "git status in worktree",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0:",
+    "name" : "git worktree remove",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0:",
+    "name" : "git fetch https",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 128: hostkeys_find_by_key_hostfile: hostkeys_foreach failed for ~/.ssh/known_hosts: Operation not permitted\r\nHost key verification failed.\r\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.",
+    "name" : "git fetch ssh",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 1: xcrun: error: cannot be used within an App Sandbox.",
+    "name" : "xcrun simctl list (shim)",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 0: 219 lines; first: You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a Terminal window to review and agree to the Xcode and Apple SDKs license.",
+    "name" : "simctl list (direct)",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a Terminal window to review and agree to the Xcode and Apple SDKs license.",
+    "name" : "simctl delete (direct)",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: 23 lines; first: ~/StudioProjects/bible-planner/bible-planner-mobile-client/gradle/wrapper/gradle-wrapper.properties",
+    "name" : "mdfind whole Mac",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: 23 lines; first: ~/StudioProjects/ktlint-rules/gradle/wrapper/gradle-wrapper.properties",
+    "name" : "mdfind -onlyin projects",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 1: lsof: can't get PID byte count: Operation not permitted",
+    "name" : "lsof cwd of all processes",
+    "ok" : false
+  },
+  {
+    "detail" : "exit -1: Error Domain=NSPOSIXErrorDomain Code=1 \"Operation not permitted\"",
+    "name" : "ps -axo command",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 0: 70394004\t~/.gradle",
+    "name" : "du -sk ~/.gradle",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: 27.3",
+    "name" : "plutil Xcode Info.plist",
+    "ok" : true
+  },
+  {
+    "detail" : "exit -1: Error Domain=NSCocoaErrorDomain Code=4 \"The file “gh” doesn’t exist.\" UserInfo={NSFilePath=/opt/homebrew/bin/gh}",
+    "name" : "gh --version",
+    "ok" : false
+  },
+  {
+    "detail" : "exit -1: Error Domain=NSCocoaErrorDomain Code=4 \"The file “gh” doesn’t exist.\" UserInfo={NSFilePath=/opt/homebrew/bin/gh}",
+    "name" : "gh auth status",
+    "ok" : false
+  },
+  {
+    "detail" : "exit -1: Error Domain=NSCocoaErrorDomain Code=4 \"The file “gh” doesn’t exist.\" UserInfo={NSFilePath=/opt/homebrew/bin/gh}",
+    "name" : "gh pr list",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 0:",
+    "name" : "child rm -rf in grant",
+    "ok" : true
+  },
+  {
+    "detail" : "0 pids",
+    "name" : "proc_listallpids",
+    "ok" : false
+  },
+  {
+    "detail" : "cwd readable for 0, denied for 0",
+    "name" : "proc_pidinfo cwd of other processes",
+    "ok" : false
+  },
+  {
+    "detail" : "path readable for 0 of 0",
+    "name" : "proc_pidpath of other processes",
+    "ok" : false
+  },
+  {
+    "detail" : "147 apps with a bundle URL",
+    "name" : "NSWorkspace.runningApplications",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: mobclean dev",
+    "name" : "helper mobclean version",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0; items: []",
+    "name" : "helper mobclean scan --json --all (as is)",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 0; items: [(key: \"Android emulators/KEEP\", value: 6), (key: \"Git worktrees/KEEP\", value: 1), (key: \"Git worktrees/REVIEW\", value: 2), (key: \"Xcode DerivedData/KEEP\", value: 1)]",
+    "name" : "helper mobclean scan --json --all (real HOME, Xcode git first)",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: 2 lines; first: gh version 2.106.1 (2026-12-03)",
+    "name" : "embedded gh --version",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 1: You are not logged into any GitHub hosts. To log in, run: gh auth login",
+    "name" : "embedded gh auth status",
+    "ok" : false
+  }
+]

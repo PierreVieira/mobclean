@@ -1,0 +1,40 @@
+Repositories: ~/StudioProjects/FileKit, ~/StudioProjects/Nuplist, ~/StudioProjects/Shortner, ~/StudioProjects/Sketchy, ~/StudioProjects/TV-Maze, ~/StudioProjects/auth, ~/StudioProjects/blitz-split-mobile, ~/StudioProjects/claude-review, ~/StudioProjects/connectivity-kt, ~/StudioProjects/copied-code-check, ~/StudioProjects/ktlint-rules, ~/StudioProjects/loadable-kt, ~/StudioProjects/mobclean, ~/StudioProjects/nav3-recipes, ~/StudioProjects/quare-investment-analysis, ~/StudioProjects/store-screenshots, ~/StudioProjects/supabase-kt
+
+Git worktrees
+  KEEP    168.4M  mac-app-5a588f                           in use by disclaimer (pid 9281)
+  KEEP     42.1M  app-store-spike-cbf0b9                   in use by disclaimer (pid 9475)
+  KEEP    304.0K  cli-1-0-4f1ed6                           in use by disclaimer (pid 9092)
+
+Android emulators
+  KEEP     13.7G  Medium_Phone                             not tied to a task
+  KEEP     12.7G  Pixel_Tablet                             not tied to a task
+  KEEP     12.1G  Pixel_9                                  not tied to a task
+  KEEP      2.4G  BiblePlanner_subscription_plan_switch    not tied to a task
+  KEEP      2.4G  BiblePlanner_shared_search_filter_sort   not tied to a task
+  KEEP      1.5G  BlitzSplit_Wear_Large_Round              not tied to a task
+
+iOS simulators
+  KEEP      7.4G  iPhone 17                                used recently
+  KEEP      6.7G  Store screenshots iphone63               used recently
+  KEEP      6.2G  Store screenshots iphone67               used recently
+  KEEP      5.1G  iPad Air 11-inch (M4)                    used recently
+  KEEP      3.8G  iPhone Duo                               used recently
+  KEEP      2.8G  iPhone 18 Pro                            used recently
+  KEEP      2.7G  iPad Pro 11-inch (M5)                    used recently
+  KEEP      1.8G  iPhone 17e                               used recently
+  KEEP     17.5M  iPad (A16)                               never booted
+  KEEP     17.5M  iPad Air 13-inch (M4)                    never booted
+  KEEP     17.5M  iPad Pro 13-inch (M5)                    never booted
+  KEEP     17.5M  iPad mini (A20 Pro)                      never booted
+  KEEP     17.5M  iPhone 18 Pro Max                        never booted
+  KEEP     17.5M  iPhone Air                               never booted
+  KEEP      4.0K  Apple Watch SE 3 (40mm)                  never booted
+  KEEP      4.0K  Apple Watch SE 3 (44mm)                  never booted
+  KEEP      4.0K  Apple Watch Series 12 (42mm)             never booted
+  KEEP      4.0K  Apple Watch Series 12 (46mm)             never booted
+  KEEP      4.0K  Apple Watch Ultra 4 (49mm)               never booted
+
+Xcode DerivedData
+  KEEP      1.8G  iosApp-gtuklozprzwvbieygzxadhyyeliy      project still exists
+
+REMOVE frees 0B. REVIEW holds 0B more (--include-review).
