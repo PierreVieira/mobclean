@@ -82,7 +82,47 @@ func JSON(w io.Writer, items []*scan.Item) error {
 	for _, it := range items {
 		rows = append(rows, row{Item: it, Verdict: it.Verdict.String()})
 	}
+	return WriteJSON(w, rows)
+}
+
+// Removed is an item clean deleted.
+type Removed struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Path  string `json:"path"`
+	Bytes int64  `json:"bytes"`
+	// BackupRef is where a worktree's uncommitted work was saved.
+	BackupRef string `json:"backup_ref,omitempty"`
+}
+
+// Failed is an item clean tried and could not delete.
+type Failed struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Error string `json:"error"`
+}
+
+// CleanResult is what clean --json prints: one object, whatever happened.
+type CleanResult struct {
+	Removed []Removed   `json:"removed"`
+	Failed  []Failed    `json:"failed"`
+	Skipped []scan.Skip `json:"skipped"`
+	// FreedBytes is what the removals free, clones and hard links counted once.
+	FreedBytes int64 `json:"freed_bytes"`
+	// Free space on the data volume before and after; 0 when unknown.
+	FreeBefore int64  `json:"free_before"`
+	FreeAfter  int64  `json:"free_after"`
+	Error      string `json:"error,omitempty"`
+}
+
+// WriteJSON prints any value as indented JSON.
+func WriteJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
-	return enc.Encode(rows)
+	return enc.Encode(v)
+}
+
+// NewCleanResult has empty lists, not nulls, so readers need no nil check.
+func NewCleanResult() *CleanResult {
+	return &CleanResult{Removed: []Removed{}, Failed: []Failed{}, Skipped: []scan.Skip{}}
 }

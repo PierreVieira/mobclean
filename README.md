@@ -85,7 +85,9 @@ mobclean scan --scan-dir ~/StudioProjects  # every repository in a folder
 mobclean clean                             # remove the REMOVE items, after a confirmation
 mobclean clean --include-review            # also the REVIEW items
 mobclean clean --match watch-page --yes    # only matching items, no prompt
-mobclean scan --json                       # for scripts and agents
+mobclean scan --json                       # for scripts and agents: each item has an id
+mobclean clean --id 56dfee93291d           # exactly this item, REVIEW ones too
+mobclean clean --id 56dfee93291d --yes --json  # and print what was removed as JSON
 ```
 
 | Flag | Meaning |
@@ -98,6 +100,7 @@ mobclean scan --json                       # for scripts and agents
 | `--sim-idle 720h` | List a simulator not tied to a task for review once it has not been booted for this long; `0` turns it off. |
 | `--keep-branches` | Keep the local branch of a removed merged worktree. |
 | `--all` | Also list devices and DerivedData that are kept. |
+| `--id ID` | `clean`: remove exactly this item, by the `id` a scan printed (repeatable, or comma-separated). See [Scripts and apps](#scripts-and-apps). |
 | `--no-discover` | Count only the scanned repositories as Gradle users, not every project Spotlight finds. |
 
 A Gradle version counts as used when the wrapper of any project on the Mac names it, or of one of
@@ -106,6 +109,30 @@ don't have to scan them all. A version no project uses but that ran in the last 
 for review, since Spotlight does not see an unplugged disk. Where Spotlight can't answer (indexing
 off), or with `--no-discover`, only the scanned repositories count, and that window is two weeks. A
 version a running Gradle process uses is kept.
+
+### Scripts and apps
+
+`scan --json` prints an array of items; each has an `id` that stays the same while the item stays
+where it is. `clean --id <id>` (repeatable) removes exactly those items: a REVIEW item named by id is
+removed without `--include-review`, since naming it is the decision, and a KEEP item never is. Pass
+the same scan options as the scan that listed the ids (`--scan-dir`, `--all`, ...), or the items it
+listed may not be found.
+
+`clean --json` needs `--yes` and prints one object:
+
+```json
+{
+  "removed": [{"id": "56dfee93291d", "name": "MobIdA-x", "path": "...", "bytes": 67112960}],
+  "failed": [],
+  "skipped": [{"id": "71290d3c29ca", "name": "iosApp-...", "reason": "kept: project still exists"}],
+  "freed_bytes": 67112960,
+  "free_before": 271224008704,
+  "free_after": 271291109376
+}
+```
+
+It exits 0 when everything asked for was removed, 1 when an item failed or was skipped, and 2 on a
+usage error (then `error` says why).
 
 ### Sizes
 

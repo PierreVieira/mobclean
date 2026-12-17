@@ -98,6 +98,9 @@ func TestSquashMergedDirtyWorktreeIsBackedUpBeforeRemoval(t *testing.T) {
 	if refs == "" {
 		t.Fatal("no backup ref")
 	}
+	if it.BackupRef != refs {
+		t.Fatalf("item reports backup ref %q, want %q (clean --json prints it)", it.BackupRef, refs)
+	}
 	if got := mustGit(t, repo, "show", refs+":notes.txt"); got != "not committed" {
 		t.Fatalf("backup holds %q", got)
 	}

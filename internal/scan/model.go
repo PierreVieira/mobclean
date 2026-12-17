@@ -42,12 +42,16 @@ var CategoryOrder = []Category{CatWorktree, CatLeftover, CatAVD, CatSimulator, C
 
 // Item is one thing mobclean can remove.
 type Item struct {
+	// ID is stable across scans: pass it to clean --id.
+	ID       string   `json:"id"`
 	Category Category `json:"category"`
 	Name     string   `json:"name"`
 	Path     string   `json:"path"`
 	Bytes    int64    `json:"bytes"`
 	Verdict  Verdict  `json:"-"`
 	Reason   string   `json:"reason"`
+	// BackupRef is where clean saved a worktree's uncommitted work.
+	BackupRef string `json:"backup_ref,omitempty"`
 
 	// remove deletes the item. Nil for items that are only reported.
 	remove func() error

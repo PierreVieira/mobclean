@@ -1,0 +1,72 @@
+package scan
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func removable(id string, v Verdict) *Item {
+	return &Item{ID: id, Name: "item-" + id, Verdict: v, Reason: "its reason", remove: func() error { return nil }}
+}
+
+func names(items []*Item) []string {
+	var out []string
+	for _, it := range items {
+		out = append(out, it.ID)
+	}
+	return out
+}
+
+func TestItemIDIsStableAndDistinct(t *testing.T) {
+	a := itemID(CatDerivedData, "/x/App-abc", 7)
+	if a != itemID(CatDerivedData, "/x/App-abc", 7) || len(a) != 12 {
+		t.Fatalf("unstable or wrong length: %q", a)
+	}
+	if a == itemID(CatDerivedData, "/x/App-abd", 7) || a == itemID(CatToolchain, "/x/App-abc", 7) {
+		t.Fatal("a different path or category must give a different id")
+	}
+	if a == itemID(CatDerivedData, "/x/App-abc", 8) {
+		t.Fatal("a folder made again at the same path (a new inode) must get a new id")
+	}
+}
+
+func TestSelect(t *testing.T) {
+	items := []*Item{
+		removable("rm", Remove),
+		removable("rv", Review),
+		removable("kp", Keep),
+		{ID: "ro", Name: "report-only", Verdict: Remove}, // no remove func
+	}
+	cases := []struct {
+		name          string
+		ids           []string
+		includeReview bool
+		targets       []string
+		skipped       []string // "id: reason prefix"
+	}{
+		{"no ids: the REMOVE items", nil, false, []string{"rm"}, nil},
+		{"no ids with --include-review: REVIEW too", nil, true, []string{"rm", "rv"}, nil},
+		{"an id picks a REVIEW item without --include-review", []string{"rv"}, false, []string{"rv"}, nil},
+		{"ids keep their order and repeats count once", []string{"rv", "rm", "rv"}, false, []string{"rv", "rm"}, nil},
+		{"a KEEP item is never removed, even by id", []string{"kp"}, false, nil, []string{"kp: kept: its reason"}},
+		{"an unknown id is reported", []string{"nope"}, false, nil, []string{"nope: not found"}},
+		{"an item mobclean cannot delete is reported", []string{"ro", "rm"}, false, []string{"rm"}, []string{"ro: mobclean cannot"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			targets, skipped := Select(items, c.ids, c.includeReview)
+			if got := names(targets); !reflect.DeepEqual(got, c.targets) {
+				t.Fatalf("targets %v, want %v", got, c.targets)
+			}
+			if len(skipped) != len(c.skipped) {
+				t.Fatalf("skipped %+v, want %v", skipped, c.skipped)
+			}
+			for i, s := range skipped {
+				if got := s.ID + ": " + s.Reason; !strings.HasPrefix(got, c.skipped[i]) {
+					t.Errorf("skipped %q, want prefix %q", got, c.skipped[i])
+				}
+			}
+		})
+	}
+}

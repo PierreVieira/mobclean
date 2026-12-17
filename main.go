@@ -6,6 +6,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -47,7 +48,7 @@ It looks at:
 
 Verdicts:
   REMOVE  safe: the work is merged, pushed or can be rebuilt
-  REVIEW  may lose something; removed only with --include-review
+  REVIEW  may lose something; removed only with --include-review, or when named by --id
           (uncommitted work is saved to refs/mobclean/* first)
   KEEP    in use, running, locked or still needed; never removed
 
@@ -72,7 +73,8 @@ func main() {
 	var opts scan.Options
 	var includeReview, yes, asJSON bool
 	var match string
-	fs := flag.NewFlagSet("mobclean", flag.ExitOnError)
+	var ids []string
+	fs := flag.NewFlagSet("mobclean", flag.ContinueOnError)
 	fs.Var((*listFlag)(&opts.Repos), "repo", "git repository to scan (repeatable; default: the one you are in)")
 	fs.Var((*listFlag)(&opts.ScanDirs), "scan-dir", "scan every git repository directly inside this folder (repeatable)")
 	fs.Var((*listFlag)(&opts.WorktreeDirs), "worktree-dir", "extra folder, relative to a repo, where agents put worktrees (repeatable)")
@@ -84,10 +86,11 @@ func main() {
 	fs.BoolVar(&includeReview, "include-review", false, "clean: also remove REVIEW items")
 	fs.BoolVar(&opts.KeepBranches, "keep-branches", false, "clean: keep the local branch of a removed merged worktree")
 	fs.BoolVar(&yes, "yes", false, "clean: do not ask for confirmation")
-	fs.BoolVar(&asJSON, "json", false, "print the report as JSON")
+	fs.BoolVar(&asJSON, "json", false, "print the report as JSON; with clean, needs --yes and prints what was removed")
 	fs.BoolVar(&opts.NoFetch, "no-fetch", false, "do not run git fetch --prune first")
 	fs.BoolVar(&opts.NoDiscover, "no-discover", false, "count only the scanned repositories as Gradle users, not every project Spotlight finds")
 	fs.StringVar(&match, "match", "", "only items whose name or path contains this text")
+	fs.Var((*listFlag)(&ids), "id", "clean: remove exactly this item, by the id a scan printed, REVIEW ones too (repeatable)")
 	fs.Usage = func() {
 		fmt.Fprint(os.Stderr, usage)
 		fs.PrintDefaults()
@@ -96,36 +99,146 @@ func main() {
 		fs.Usage()
 		os.Exit(2)
 	}
-	_ = fs.Parse(args)
+	wantsJSON := cmd == "clean" && hasFlag(args, "json")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			os.Exit(0)
+		}
+		usageError(wantsJSON, err.Error())
+	}
+	ids = splitIDs(ids)
+	switch {
+	case len(ids) > 0 && cmd != "clean":
+		usageError(false, "--id only goes with clean")
+	case len(ids) > 0 && match != "":
+		usageError(wantsJSON, "--id and --match can't be combined: the ids already name the items")
+	case len(ids) > 0:
+		// Why: an id may name an item only --all lists (a kept DerivedData, an
+		// idle simulator); listing every item lets Select say why it is kept.
+		opts.All = true
+	}
+
+	if cmd == "clean" && asJSON && !yes {
+		// Why: a JSON reader can't answer the y/N prompt.
+		usageError(true, "clean --json needs --yes")
+	}
 
 	repos := scan.ResolveRepos(opts)
 	items := scan.All(repos, opts)
 	if match != "" {
 		items = scan.Filter(items, match)
 	}
+	if cmd == "clean" && len(ids) > 0 {
+		// Why: only the named items are shown and removed, so only they are measured.
+		targets, skipped := scan.Select(items, ids, includeReview)
+		scan.Measure(targets)
+		if asJSON {
+			os.Exit(cleanJSON(targets, skipped))
+		}
+		report.Table(os.Stdout, targets, repos)
+		os.Exit(clean(targets, skipped, yes))
+	}
 	scan.Measure(items)
 
+	if cmd == "clean" && asJSON {
+		targets, skipped := scan.Select(items, nil, includeReview)
+		os.Exit(cleanJSON(targets, skipped))
+	}
 	if asJSON {
 		_ = report.JSON(os.Stdout, items)
 	} else {
 		report.Table(os.Stdout, items, repos)
 	}
 	if cmd == "clean" {
-		os.Exit(clean(items, includeReview, yes))
+		targets, skipped := scan.Select(items, nil, includeReview)
+		os.Exit(clean(targets, skipped, yes))
 	}
 }
 
-// clean removes the REMOVE items, and the REVIEW ones when asked, after a confirmation.
-func clean(items []*scan.Item, includeReview, yes bool) int {
-	var targets []*scan.Item
-	for _, it := range items {
-		if it.CanRemove() && (it.Verdict == scan.Remove || (includeReview && it.Verdict == scan.Review)) {
-			targets = append(targets, it)
+// hasFlag tells whether -name or --name appears among the arguments, so a
+// usage error can be printed in the format the caller asked for.
+func hasFlag(args []string, name string) bool {
+	for _, a := range args {
+		if a == "-"+name || a == "--"+name || strings.HasPrefix(a, "-"+name+"=") || strings.HasPrefix(a, "--"+name+"=") {
+			return true
 		}
+	}
+	return false
+}
+
+// splitIDs accepts --id a,b as well as --id a --id b.
+func splitIDs(raw []string) []string {
+	var ids []string
+	for _, r := range raw {
+		for _, id := range strings.Split(r, ",") {
+			if id = strings.TrimSpace(id); id != "" {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
+// usageError exits 2, as a CleanResult when the caller asked for JSON.
+func usageError(asJSON bool, msg string) {
+	if asJSON {
+		res := report.NewCleanResult()
+		res.Error = msg
+		_ = report.WriteJSON(os.Stdout, res)
+	} else {
+		fmt.Fprintln(os.Stderr, "mobclean:", msg)
+	}
+	os.Exit(2)
+}
+
+// removeAll deletes the targets and returns what went and what failed.
+func removeAll(targets []*scan.Item, onRemoved func(*scan.Item), onFailed func(*scan.Item, error)) (removed []*scan.Item, failed int) {
+	for _, it := range targets {
+		if err := it.Delete(); err != nil {
+			failed++
+			onFailed(it, err)
+			continue
+		}
+		removed = append(removed, it)
+		onRemoved(it)
+	}
+	return removed, failed
+}
+
+// cleanJSON removes the targets and prints one JSON object.
+func cleanJSON(targets []*scan.Item, skipped []scan.Skip) int {
+	res := report.NewCleanResult()
+	res.Skipped = append(res.Skipped, skipped...)
+	res.FreeBefore = scan.FreeBytes()
+	removed, failed := removeAll(targets,
+		func(it *scan.Item) {
+			res.Removed = append(res.Removed, report.Removed{ID: it.ID, Name: it.Name, Path: it.Path, Bytes: it.Bytes, BackupRef: it.BackupRef})
+		},
+		func(it *scan.Item, err error) {
+			res.Failed = append(res.Failed, report.Failed{ID: it.ID, Name: it.Name, Error: err.Error()})
+		})
+	res.FreedBytes = scan.TotalBytes(removed)
+	if res.FreeBefore > 0 {
+		res.FreeAfter = scan.SettledFreeBytes(res.FreeBefore, res.FreedBytes, scan.FreeBytes, time.Sleep, scan.DefaultSettle())
+	}
+	_ = report.WriteJSON(os.Stdout, res)
+	if failed > 0 || len(skipped) > 0 {
+		return 1
+	}
+	return 0
+}
+
+// clean removes the targets after a confirmation.
+func clean(targets []*scan.Item, skipped []scan.Skip, yes bool) int {
+	for _, s := range skipped {
+		fmt.Fprintf(os.Stderr, "  skipped %s %s: %s\n", s.ID, s.Name, s.Reason)
 	}
 	size := scan.TotalBytes(targets)
 	if len(targets) == 0 {
 		fmt.Println("Nothing to remove.")
+		if len(skipped) > 0 {
+			return 1
+		}
 		return 0
 	}
 	if !yes {
@@ -137,17 +250,14 @@ func clean(items []*scan.Item, includeReview, yes bool) int {
 		}
 	}
 	before := scan.FreeBytes()
-	failed := 0
-	var removed []*scan.Item
-	for _, it := range targets {
-		if err := it.Delete(); err != nil {
-			failed++
-			fmt.Fprintf(os.Stderr, "  failed %s: %v\n", it.Name, err)
-			continue
-		}
-		removed = append(removed, it)
-		fmt.Printf("  removed %s\n", it.Name)
-	}
+	removed, failed := removeAll(targets,
+		func(it *scan.Item) {
+			if it.BackupRef != "" {
+				fmt.Printf("  saved uncommitted work of %s to %s\n", it.Name, it.BackupRef)
+			}
+			fmt.Printf("  removed %s\n", it.Name)
+		},
+		func(it *scan.Item, err error) { fmt.Fprintf(os.Stderr, "  failed %s: %v\n", it.Name, err) })
 	freed := scan.TotalBytes(removed)
 	fmt.Printf("Removed %s.\n", report.HumanBytes(freed))
 	if before > 0 {
@@ -157,7 +267,7 @@ func clean(items []*scan.Item, includeReview, yes bool) int {
 		after := scan.SettledFreeBytes(before, freed, scan.FreeBytes, time.Sleep, scan.DefaultSettle())
 		fmt.Printf("Free space: %s -> %s.\n", report.HumanBytes(before), report.HumanBytes(after))
 	}
-	if failed > 0 {
+	if failed > 0 || len(skipped) > 0 {
 		return 1
 	}
 	return 0
