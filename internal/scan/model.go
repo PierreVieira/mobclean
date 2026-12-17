@@ -58,6 +58,9 @@ type Item struct {
 
 	// remove deletes the item. Nil for items that are only reported.
 	remove func() error
+	// recreated marks a KEEP that an explicit --id may still remove: the user
+	// asked for the device back, and can let it go again.
+	recreated bool
 	// usage is what removing it frees, kept to add up items that share APFS
 	// clones. Nil when the size came from elsewhere (simctl).
 	usage *usage

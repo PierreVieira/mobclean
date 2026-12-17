@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -30,6 +31,7 @@ Usage:
   mobclean [scan] [flags]   report what can go (changes nothing)
   mobclean clean [flags]    remove it, after a confirmation
   mobclean history [--json] what clean removed: backups and how to recreate devices
+  mobclean recreate ID      make a removed emulator or simulator again, empty
   mobclean version
 
 It looks at:
@@ -80,6 +82,9 @@ func main() {
 			os.Exit(2)
 		}
 		os.Exit(history(*asJSON))
+	}
+	if cmd == "recreate" {
+		os.Exit(recreate(args))
 	}
 	if cmd != "scan" && cmd != "clean" {
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", cmd)
@@ -250,7 +255,11 @@ func history(asJSON bool) int {
 		return 0
 	}
 	for _, r := range recs {
-		fmt.Printf("%s  %-8s %s  (%s)\n", r.Time.Local().Format("2006-01-02 15:04"), report.HumanBytes(r.Bytes), r.Name, r.Category)
+		if r.Event == scan.EventRecreated {
+			fmt.Printf("%s  %-8s %s  (%s, recreated)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category)
+			continue
+		}
+		fmt.Printf("%s  %-8s %s  (%s, id %s)\n", r.Time.Local().Format("2006-01-02 15:04"), report.HumanBytes(r.Bytes), r.Name, r.Category, r.ID)
 		if r.BackupRef != "" {
 			fmt.Printf("    uncommitted work saved: %s\n", r.BackupRef)
 		}
@@ -330,6 +339,75 @@ func clean(targets []*scan.Item, skipped []scan.Skip, yes bool) int {
 		fmt.Printf("Free space: %s -> %s.\n", report.HumanBytes(before), report.HumanBytes(after))
 	}
 	if failed > 0 || len(skipped) > 0 {
+		return 1
+	}
+	return 0
+}
+
+// recreate makes a removed emulator or simulator again from its history record.
+func recreate(args []string) int {
+	// Why: accept flags after NAME too (mobclean recreate X --json).
+	var flags, names []string
+	for _, a := range args {
+		if strings.HasPrefix(a, "-") {
+			flags = append(flags, a)
+		} else {
+			names = append(names, a)
+		}
+	}
+	wantsJSON := hasFlag(flags, "json")
+	type result struct {
+		*scan.Recreated
+		Error string `json:"error,omitempty"`
+	}
+	fail := func(msg string, code int) int {
+		if wantsJSON {
+			_ = report.WriteJSON(os.Stdout, result{Error: msg})
+		} else {
+			fmt.Fprintln(os.Stderr, "mobclean:", msg)
+		}
+		return code
+	}
+	fs := flag.NewFlagSet("mobclean recreate", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "print the result as JSON")
+	if wantsJSON {
+		fs.SetOutput(io.Discard)
+	}
+	if err := fs.Parse(flags); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			fmt.Fprintln(os.Stderr, "Usage: mobclean recreate [--json] ID|NAME\n\nMakes a removed emulator or simulator again, empty, from mobclean history.")
+			return 0
+		}
+		return fail(err.Error(), 2)
+	}
+	if len(names) != 1 {
+		return fail("recreate takes one device: its id, or its name (see mobclean history)", 2)
+	}
+	recs, err := scan.ReadHistory()
+	if err != nil {
+		return fail(err.Error(), 1)
+	}
+	rec, err := scan.FindRemovedDevice(recs, names[0])
+	if err != nil {
+		return fail(err.Error(), 1)
+	}
+	out, err := scan.Recreate(rec, time.Now())
+	if err != nil && out == nil {
+		return fail(err.Error(), 1)
+	}
+	if *asJSON {
+		r := result{Recreated: out}
+		if err != nil {
+			r.Error = err.Error()
+		}
+		_ = report.WriteJSON(os.Stdout, r)
+	} else {
+		fmt.Printf("Recreated %s at %s. It starts empty: apps and data from before are gone.\n", out.Name, out.Path)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "mobclean:", err)
+		}
+	}
+	if err != nil {
 		return 1
 	}
 	return 0

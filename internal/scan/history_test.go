@@ -22,8 +22,8 @@ func TestAVDConfigRecreatesWithTheSameImageAndProfile(t *testing.T) {
 		t.Fatalf("got %+v", d)
 	}
 	want := "sdkmanager 'system-images;android-36;google_apis_playstore;arm64-v8a' && avdmanager create avd -n 'BiblePlanner_task' -k 'system-images;android-36;google_apis_playstore;arm64-v8a' -d 'pixel_9'"
-	if d.Recreate != want {
-		t.Fatalf("recreate\n got %s\nwant %s", d.Recreate, want)
+	if d.Manual != want {
+		t.Fatalf("manual\n got %s\nwant %s", d.Manual, want)
 	}
 	if avdConfig("x", filepath.Join(t.TempDir(), "missing.ini")) != nil {
 		t.Fatal("an emulator without a readable config has nothing to record")
@@ -33,7 +33,7 @@ func TestAVDConfigRecreatesWithTheSameImageAndProfile(t *testing.T) {
 func TestSimConfigRecreatesWithTheSameTypeAndRuntime(t *testing.T) {
 	d := simConfig(simDevice{Name: "iPhone 17", IsAvailable: true, DeviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17", Runtime: "com.apple.CoreSimulator.SimRuntime.iOS-27-2"})
 	want := "xcrun simctl create 'iPhone 17' 'com.apple.CoreSimulator.SimDeviceType.iPhone-17' 'com.apple.CoreSimulator.SimRuntime.iOS-27-2'"
-	if d == nil || d.Recreate != want {
+	if d == nil || d.Manual != want {
 		t.Fatalf("got %+v", d)
 	}
 	gone := simConfig(simDevice{Name: "x", DeviceType: "t", Runtime: "r", IsAvailable: false})
@@ -91,7 +91,7 @@ func TestHistoryRoundTripNewestFirst(t *testing.T) {
 	if err != nil || len(recs) != 2 {
 		t.Fatalf("got %d records, %v", len(recs), err)
 	}
-	if recs[0].Name != "MyApp_done" || recs[0].Device == nil || recs[0].Device.Recreate == "" {
+	if recs[0].Name != "MyApp_done" || recs[0].Event != EventRemoved || recs[0].Device == nil || recs[0].Device.Recreate == "" {
 		t.Fatalf("newest first with its device config, got %+v", recs[0])
 	}
 	if recs[1].BackupRef != wt.BackupRef {

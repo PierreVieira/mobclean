@@ -96,6 +96,13 @@ func All(repos []string, opts Options) []*Item {
 	for _, it := range items {
 		it.ID = itemID(it.Category, it.Path, inodeOf(it.Path))
 	}
+	recs, err := ReadHistory()
+	keepRecreated(items, recs)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: mobclean history unreadable (%v); devices go to review\n", err)
+		distrustDevices(items)
+	}
+	SetRecreateCommands(items)
 	return items
 }
 
