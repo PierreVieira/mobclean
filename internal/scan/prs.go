@@ -2,19 +2,19 @@ package scan
 
 import (
 	"encoding/json"
-	"time"
-
 	"github.com/PierreVieira/mobclean/internal/gitx"
 )
 
 // PR is a pull request as gh reports it.
 type PR struct {
-	Number      int       `json:"number"`
-	State       string    `json:"state"` // OPEN, MERGED or CLOSED
-	HeadRefName string    `json:"headRefName"`
-	HeadRefOid  string    `json:"headRefOid"`
-	URL         string    `json:"url"`
-	MergedAt    time.Time `json:"mergedAt"`
+	Number      int    `json:"number"`
+	State       string `json:"state"` // OPEN, MERGED or CLOSED
+	HeadRefName string `json:"headRefName"`
+	HeadRefOid  string `json:"headRefOid"`
+	URL         string `json:"url"`
+	// MergedAt is read as text, so an odd value can't make the whole list
+	// unreadable: it is only shown, never decided on.
+	MergedAt string `json:"mergedAt"`
 }
 
 // PRIndex finds the newest PR of a branch, or of a task slug.

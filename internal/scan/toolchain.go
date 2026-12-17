@@ -49,6 +49,14 @@ func compareVersions(a, b string) int {
 	return 0
 }
 
+// studioVersion is the version of an Android Studio folder name, "" for another name.
+func studioVersion(name string) string {
+	if m := studioDir.FindStringSubmatch(name); m != nil {
+		return m[2]
+	}
+	return ""
+}
+
 func notDigit(r rune) bool { return r < '0' || r > '9' }
 
 // staleStudioDirs returns, per family (stable, Preview), every version folder
@@ -101,7 +109,7 @@ func scanStudioVersions() []*Item {
 			items = append(items, &Item{
 				Category: CatToolchain, Name: strings.TrimPrefix(path, home()+"/"), Path: path,
 				Verdict: p.verdict, ReasonCode: p.code, Reason: p.reason,
-				Details: Details{Version: studioDir.FindStringSubmatch(n)[2]},
+				Details: Details{Version: studioVersion(n)},
 				remove:  func() error { return os.RemoveAll(path) },
 			})
 		}

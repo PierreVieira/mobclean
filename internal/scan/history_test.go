@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,5 +106,26 @@ func TestHistoryPathNeedsAHome(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "")
 	if _, err := HistoryPath(); err == nil {
 		t.Fatal("without a home folder the history must not land in a relative path")
+	}
+}
+
+func TestHistoryTimesAreWholeUTCSecondsNewestFirst(t *testing.T) {
+	t.Setenv("MOBCLEAN_HOME", t.TempDir())
+	at := time.Date(2026, 12, 17, 18, 0, 0, 0, time.FixedZone("BRT", -3*3600))
+	for i, name := range []string{"first", "second"} {
+		// Both in the same second: the later line is the newer one.
+		if err := AppendHistory(&Item{ID: name, Name: name}, at.Add(time.Duration(i)*time.Millisecond)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recs, err := ReadHistory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recs[0].Name != "second" || recs[1].Name != "first" {
+		t.Fatalf("order %s, %s", recs[0].Name, recs[1].Name)
+	}
+	if b, _ := json.Marshal(recs[0].Time); string(b) != `"2026-12-17T21:00:00Z"` {
+		t.Fatalf("time %s", b)
 	}
 }

@@ -83,6 +83,11 @@ func All(repos []string, opts Options) []*Item {
 		for _, f := range facts {
 			tasks.addWorktree(f, verdictFor(wtItems, f.Path))
 		}
+		for _, it := range wtItems {
+			if it.ReasonCode == CodeWorktreeGone {
+				tasks.addGoneWorktree(it.Path, it.Details.Branch)
+			}
+		}
 		items = append(items, wtItems...)
 		items = append(items, scanLeftovers(repo, worktreeDirs)...)
 	}

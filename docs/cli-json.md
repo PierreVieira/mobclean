@@ -12,7 +12,9 @@ Rules a reader can rely on:
 - Fields are only added, never renamed or removed, within a major version. Ignore fields you don't
   know.
 - Lists are `[]`, never `null`, unless this document says a field can be missing.
-- Sizes are bytes (`int64`). Times are RFC 3339 with a time zone (`2026-12-17T20:30:42.123-03:00`).
+- Sizes are bytes (`int64`). Times are RFC 3339 in UTC with whole seconds (`2026-12-17T20:30:42Z`),
+  which ISO 8601 decoders such as Swift's `.iso8601` read. (History records written before 1.0 are
+  printed the same way.)
 - An `id` is 12 hex characters. It stays the same while the item stays where it is (same category,
   path and inode); an item removed and made again at the same path gets a new id.
 - Fields marked *omitempty* are left out when empty.
@@ -60,7 +62,7 @@ category in the order they were found. The table output
       "unpushed": 3,
       "uncommitted": 0,
       "commits_after_merge": 0,
-      "last_active": "2026-12-15T13:58:40.5-03:00",
+      "last_active": "2026-12-15T16:58:40Z",
       "linked": ["899ebc567e06", "1f0c2a9b7d44"]
     },
     "verdict": "REMOVE"
@@ -93,7 +95,8 @@ Verdicts:
 ### details
 
 Each category fills the fields that apply to it; every field is *omitempty*. A count of `0` is
-printed (it is a fact); a field is missing only when it does not apply or is unknown.
+printed (it is a fact); a field is missing when it does not apply or is unknown (a count git could
+not give is missing, and the worktree is `git_unreadable`).
 
 | Field | Type | Set for | Meaning |
 | --- | --- | --- | --- |
@@ -103,7 +106,7 @@ printed (it is a fact); a field is missing only when it does not apply or is unk
 | `pr.state` | string | | `OPEN`, `MERGED` or `CLOSED`. |
 | `pr.merged_at` | string | | *omitempty.* When it merged. |
 | `branch` | string | Git worktrees | The checked-out branch; missing when detached. |
-| `commits_ahead` | int | Git worktrees | Commits not in the default branch (`origin/main`). |
+| `commits_ahead` | int | Git worktrees | Commits not in the default branch (`origin/HEAD`, else `origin/main`, `origin/master`, `main` or `master`). |
 | `unpushed` | int | Git worktrees | Commits on no remote branch. After a squash merge the branch is often deleted, so its commits count here; see `commits_after_merge`. |
 | `uncommitted` | int | Git worktrees | Changed and untracked files. |
 | `commits_after_merge` | int | Git worktrees whose PR merged | Commits on neither the merged PR's head nor a remote: work that would be lost. |
@@ -111,7 +114,7 @@ printed (it is a fact); a field is missing only when it does not apply or is unk
 | `last_used` | string | Android emulators, iOS simulators, Xcode DerivedData, Gradle versions | When it was last used: an emulator's newest file change, a simulator's `lastUsedAt` (Xcode 15+), DerivedData's last access, a Gradle version's newest cache or daemon change. |
 | `version` | string | Old toolchain versions, Xcode leftovers | Android Studio, app, Gradle, runtime or DeviceSupport version; a system image's API level (`android-36`). Missing for archives. |
 | `project` | string | Xcode DerivedData | The Xcode project or workspace it was built from. |
-| `linked` | array of string | Any item of a task | Ids of the other items of the same task: a worktree, the emulators and simulators named after it, and the DerivedData built from it. An emulator and a simulator of a task whose worktree is gone link to each other. An id can name an item `--match` filtered out, or one listed only with `--all`. |
+| `linked` | array of string | Any item of a task | Ids of the other items of the same task: a worktree (its folder there or gone), the emulators and simulators named after it, and the DerivedData built from inside it (symlinks resolved). An emulator and a simulator of a task that left no worktree link to each other. An id can name an item `--match` filtered out, or one listed only with `--all`. |
 
 Worktrees whose folder is already gone (`worktree_gone`) only have `branch`.
 
@@ -135,6 +138,7 @@ comes with the verdict in its row, except when a [downgrade](#downgrades) lowere
 | `no_commits_idle` | REMOVE | Git worktrees | No commits beyond the default branch, idle for `--min-idle`. |
 | `no_commits_active` | KEEP | Git worktrees | No commits yet, but active within `--min-idle`. |
 | `worktree_gone` | REMOVE | Git worktrees | Its folder is already gone; only git's record is left. |
+| `git_unreadable` | REVIEW | Git worktrees | git could not count its changes or commits (a command failed, or there is no default branch to count from: no `origin/HEAD`, `main` or `master`). |
 | `leftover_empty` | REMOVE | Leftover worktree folders | An empty folder git no longer tracks. |
 | `leftover_files` | REVIEW | Leftover worktree folders | A folder with files that is not a worktree. |
 | `device_running` | KEEP | Android emulators, iOS simulators | The emulator runs, or the simulator is booted. A booted simulator not tied to a task is listed only with `--all`. |
@@ -299,7 +303,7 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 ```json
 [
   {
-    "time": "2026-12-17T20:30:42.123456-03:00",
+    "time": "2026-12-17T23:30:42Z",
     "event": "removed",
     "id": "56dfee93291d",
     "category": "Android emulators",

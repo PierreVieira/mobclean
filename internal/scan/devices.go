@@ -2,7 +2,9 @@ package scan
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"github.com/PierreVieira/mobclean/internal/gitx"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -48,7 +50,7 @@ func scanAVDs(tasks TaskIndex, procs ProcessIndex, opts Options) []*Item {
 		}
 		items = append(items, &Item{
 			Category: CatAVD, Name: name, Path: avdPath, Verdict: verdict, ReasonCode: code, Reason: reason,
-			Details: deviceDetails(task, newestFileTime(avdPath)), taskKey: taskKeyOf(task),
+			Details: deviceDetails(task, newestFileTime(avdPath)), taskKey: taskKeyOf(task, slugs, prefixed),
 			Device: avdConfig(name, filepath.Join(avdPath, "config.ini")),
 			remove: func() error {
 				if err := os.RemoveAll(avdPath); err != nil {
@@ -76,17 +78,68 @@ func simLastUsed(d simDevice) time.Time {
 	return t
 }
 
-// plistTime reads a date of a plist file; nil when it has none.
-func plistTime(plist, key string) *time.Time {
-	out, err := gitx.Run("", nil, "plutil", "-extract", key, "raw", "-o", "-", plist)
+// readPlist reads the top-level string and date values of a plist file with
+// one plutil run (as XML: plutil's JSON can't hold dates).
+func readPlist(path string) (map[string]string, error) {
+	out, err := gitx.Run("", nil, "plutil", "-convert", "xml1", "-o", "-", path)
+	if err != nil {
+		return nil, err
+	}
+	return parsePlistXML(out)
+}
+
+// parsePlistXML reads the <key>/<string> and <key>/<date> pairs of a plist's
+// top-level dict; nested values are skipped.
+func parsePlistXML(doc string) (map[string]string, error) {
+	dec := xml.NewDecoder(strings.NewReader(doc))
+	values := map[string]string{}
+	depth, key := 0, ""
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			return values, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			depth++
+			// plist (1) > dict (2) > key, string, date (3)
+			if depth != 3 {
+				continue
+			}
+			var text string
+			if err := dec.DecodeElement(&text, &t); err != nil {
+				// Why: a nested dict or array is no text; skip it.
+				key = ""
+				depth--
+				continue
+			}
+			depth--
+			switch t.Name.Local {
+			case "key":
+				key = text
+			case "string", "date":
+				if key != "" {
+					values[key] = text
+				}
+				key = ""
+			default:
+				key = ""
+			}
+		case xml.EndElement:
+			depth--
+		}
+	}
+}
+
+func parseTime(s string) *time.Time {
+	t, err := time.Parse(time.RFC3339, s)
 	if err != nil {
 		return nil
 	}
-	t, err := time.Parse(time.RFC3339, strings.TrimSpace(out))
-	if err != nil {
-		return nil
-	}
-	return &t
+	return timePtr(t)
 }
 
 func iniValue(path, key string) string { return readIni(path)[key] }
@@ -166,7 +219,7 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 		udid := d.UDID
 		items = append(items, &Item{
 			Category: CatSimulator, Name: d.Name, Path: dir, Bytes: d.DataPathSize, Verdict: verdict, ReasonCode: code, Reason: reason,
-			Details: deviceDetails(task, simLastUsed(d)), taskKey: taskKeyOf(task),
+			Details: deviceDetails(task, simLastUsed(d)), taskKey: taskKeyOf(task, slugs, prefixed),
 			Device: simConfig(d),
 			remove: func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "delete", udid); return err },
 		})
@@ -189,7 +242,8 @@ func scanDerivedData(opts Options) []*Item {
 		if _, err := os.Stat(plist); err != nil {
 			continue
 		}
-		ws, err := gitx.Run("", nil, "plutil", "-extract", "WorkspacePath", "raw", "-o", "-", plist)
+		info, err := readPlist(plist)
+		ws := info["WorkspacePath"]
 		if err != nil || ws == "" {
 			continue
 		}
@@ -201,7 +255,7 @@ func scanDerivedData(opts Options) []*Item {
 		}
 		items = append(items, &Item{
 			Category: CatDerivedData, Name: e.Name(), Path: dir, Verdict: verdict, ReasonCode: code, Reason: reason,
-			Details: Details{Project: ws, LastUsed: plistTime(plist, "LastAccessedDate")},
+			Details: Details{Project: ws, LastUsed: parseTime(info["LastAccessedDate"])},
 			remove:  func() error { return os.RemoveAll(dir) },
 		})
 	}

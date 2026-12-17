@@ -47,12 +47,16 @@ func prDetails(pr *PR) *PRDetails {
 		return nil
 	}
 	d := &PRDetails{Number: pr.Number, URL: pr.URL, State: pr.State}
-	if !pr.MergedAt.IsZero() {
-		t := pr.MergedAt
-		d.MergedAt = &t
+	if t, err := time.Parse(time.RFC3339, pr.MergedAt); err == nil {
+		d.MergedAt = timePtr(t)
 	}
 	return d
 }
+
+// JSONTime is how every time mobclean prints is written: UTC, whole seconds,
+// which every RFC 3339 / ISO 8601 reader takes (Swift's .iso8601 rejects
+// fractions of a second).
+func JSONTime(t time.Time) time.Time { return t.UTC().Truncate(time.Second) }
 
 func intPtr(n int) *int { return &n }
 
@@ -60,20 +64,38 @@ func timePtr(t time.Time) *time.Time {
 	if t.IsZero() {
 		return nil
 	}
+	t = JSONTime(t)
 	return &t
 }
 
-// taskKeyOf ties a device to its task: the task's worktree when it still has
-// one, so the worktree and its devices link up, or else its slug, so an
-// emulator and a simulator of the same task do.
-func taskKeyOf(task *Task) string {
-	if task == nil {
-		return ""
+// taskKeyOf ties a device to its task: the task's worktree, live or gone,
+// so the worktree and its devices link up; or else its slug, so an emulator
+// and a simulator of the same task do. A device named with --device-prefix
+// whose task left nothing (task_gone) is keyed by the slug its name gives.
+func taskKeyOf(task *Task, slugs []string, prefixed bool) string {
+	switch {
+	case task != nil && task.Key != "":
+		return task.Key
+	case task != nil:
+		return "task:" + task.Slug
+	case prefixed && len(slugs) > 0:
+		return "task:" + slugs[0]
 	}
-	if task.Worktree != "" {
-		return task.Worktree
+	return ""
+}
+
+// realPath resolves symlinks (/tmp is /private/tmp) as far as the path
+// exists, so two spellings of one folder compare equal even once it is gone.
+func realPath(p string) string {
+	p = filepath.Clean(p)
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
 	}
-	return "task:" + task.Slug
+	parent := filepath.Dir(p)
+	if parent == p {
+		return p
+	}
+	return filepath.Join(realPath(parent), filepath.Base(p))
 }
 
 // newestFileTime is the newest change of the files directly in dir, which an
@@ -92,19 +114,21 @@ func newestFileTime(dir string) time.Time {
 // linkTasks fills Details.Linked. DerivedData joins the task of the worktree
 // its project lies in. Runs once the ids are known.
 func linkTasks(items []*Item) {
-	var worktrees []string
+	real := map[string]string{} // worktree key -> its real path
 	for _, it := range items {
 		if it.Category == CatWorktree && it.taskKey != "" {
-			worktrees = append(worktrees, it.taskKey)
+			real[it.taskKey] = realPath(it.taskKey)
 		}
 	}
 	for _, it := range items {
 		if it.Category != CatDerivedData || it.Details.Project == "" {
 			continue
 		}
-		for _, wt := range worktrees {
-			if strings.HasPrefix(it.Details.Project, wt+string(filepath.Separator)) {
-				it.taskKey = wt
+		project, best := realPath(it.Details.Project), ""
+		for key, wt := range real {
+			// Why: the longest match, for a worktree nested in another.
+			if strings.HasPrefix(project, wt+string(filepath.Separator)) && len(wt) > len(best) {
+				it.taskKey, best = key, wt
 			}
 		}
 	}
