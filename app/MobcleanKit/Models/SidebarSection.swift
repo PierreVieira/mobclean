@@ -28,16 +28,25 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
         }
     }
 
-    /// Where a CLI category is listed. Older copies of Xcode are toolchain items in
-    /// the CLI, and Xcode items in the app.
-    public init(category: String, name: String = "") {
+    /// Where a CLI category is listed. The category values are fixed by the JSON
+    /// contract (docs/cli-json.md). "Old toolchain versions" is split by what it is:
+    /// older copies of Xcode go to Xcode, unused system images to the emulators, the
+    /// rest (Gradle, Android Studio) to Gradle & Android Studio.
+    public init(category: String, path: String = "") {
         switch category {
         case "Git worktrees", "Leftover worktree folders": self = .worktrees
         case "Android emulators": self = .android
         case "iOS simulators": self = .ios
         case "Xcode DerivedData", "Xcode leftovers": self = .xcode
         case "Old toolchain versions":
-            self = name.hasPrefix("Xcode") ? .xcode : .gradle
+            if (path as NSString).lastPathComponent.hasPrefix("Xcode") {
+                self = .xcode
+            } else if path.contains("/system-images/") {
+                self = .android
+            } else {
+                self = .gradle
+            }
+        // A category of a newer CLI: listed with agent data rather than hidden.
         default: self = .agent
         }
     }

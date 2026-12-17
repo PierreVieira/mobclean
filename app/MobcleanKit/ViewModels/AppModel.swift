@@ -30,6 +30,9 @@ public final class AppModel {
     /// Items ticked for cleaning. A scan ticks every REMOVE item; REVIEW items only
     /// when the user ticks them.
     public private(set) var checked: Set<String> = []
+    /// REMOVE items the user unticked. They stay unticked in later scans; REVIEW
+    /// ticks do not carry over, so a new scan never picks more than the user saw.
+    private var unticked: Set<String> = []
     public var section: SidebarSection = .overview
     /// The item shown in the detail pane, per section.
     public var focused: [SidebarSection: String] = [:]
@@ -75,7 +78,7 @@ public final class AppModel {
                 }
             }
             report = result
-            checked = Set(result.items.filter { $0.verdict == .remove }.map(\.id))
+            checked = Set(result.items.filter { $0.verdict == .remove && !unticked.contains($0.id) }.map(\.id))
             focused = [:]
             scanState = .finished(result)
         } catch {
@@ -88,13 +91,18 @@ public final class AppModel {
     public func isChecked(_ item: Item) -> Bool { item.isSelectable && checked.contains(item.id) }
 
     public func toggle(_ item: Item) {
-        guard item.isSelectable else { return }
-        if checked.contains(item.id) { checked.remove(item.id) } else { checked.insert(item.id) }
+        setChecked(item, !isChecked(item))
     }
 
     public func setChecked(_ item: Item, _ on: Bool) {
         guard item.isSelectable else { return }
-        if on { checked.insert(item.id) } else { checked.remove(item.id) }
+        if on {
+            checked.insert(item.id)
+            unticked.remove(item.id)
+        } else {
+            checked.remove(item.id)
+            if item.verdict == .remove { unticked.insert(item.id) }
+        }
     }
 
     /// The ticked items, in a section or everywhere.
@@ -123,7 +131,7 @@ public final class AppModel {
         guard !picked.isEmpty, !isCleaning, !isScanning else { return }
         cleanState = .cleaning(count: picked.count, bytes: picked.reduce(0) { $0 + $1.bytes })
         do {
-            let result = try await scanner.clean(ids: picked.map(\.id))
+            let result = try await scanner.clean(ids: picked.map(\.id), options: options)
             for removed in result.removed { checked.remove(removed.id) }
             if let error = result.error, result.removed.isEmpty {
                 cleanState = .failed(error)
@@ -133,9 +141,9 @@ public final class AppModel {
         } catch {
             cleanState = .failed(Self.message(error))
         }
-        if case .finished = cleanState {
-            await scan()
-        }
+        // Scan again whatever happened: a clean that failed halfway may have removed
+        // some items already, and the lists must match the disk.
+        await scan()
     }
 
     public func dismissClean() {

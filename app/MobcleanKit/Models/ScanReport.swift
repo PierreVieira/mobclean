@@ -1,8 +1,8 @@
 import Foundation
 
 /// Something the scan could not look at. The items it did find are still valid.
-public struct ScanProblem: Codable, Hashable, Sendable, Identifiable {
-    public var id: String { [code, path, message].compactMap { $0 }.joined(separator: "|") }
+/// Two problems can say the same thing: list them by position, not by content.
+public struct ScanProblem: Codable, Hashable, Sendable {
     /// A stable code, such as "gh_not_signed_in", when the CLI gives one.
     public var code: String?
     /// The folder or repository it was about.
@@ -35,45 +35,68 @@ public struct ScanProblem: Codable, Hashable, Sendable, Identifiable {
 
 /// What a scan found.
 public struct ScanReport: Hashable, Sendable {
-    public var items: [Item]
+    public var items: [Item] { didSet { index() } }
     public var problems: [ScanProblem]
     public var finishedAt: Date
+    /// Items per section, sorted for showing: grouped once per report, not per render.
+    private var bySection: [SidebarSection: [Item]] = [:]
 
     public init(items: [Item], problems: [ScanProblem] = [], finishedAt: Date = .now) {
         self.items = items
         self.problems = problems
         self.finishedAt = finishedAt
+        index()
     }
 
-    /// Decodes `scan --json`: an array of items (CLI 0.x), or an object with `items`
-    /// and `problems` (the documented contract).
+    private mutating func index() {
+        bySection = Dictionary(grouping: items, by: \.section).mapValues { list in
+            list.sorted { ($0.verdict, -$0.bytes, $0.name) < ($1.verdict, -$1.bytes, $1.name) }
+        }
+    }
+
+    /// Decodes `scan --json`: an array of items (the documented contract), or an object
+    /// with `items` and `problems`. An item that can't be read is left out rather than
+    /// failing the whole scan.
     public static func decode(_ data: Data, finishedAt: Date = .now) throws -> ScanReport {
         let decoder = JSONDecoder()
-        if let items = try? decoder.decode([Item].self, from: data) {
+        let first = data.first { !(" \t\r\n".utf8.contains($0)) }
+        if first == UInt8(ascii: "[") {
+            let items = try decoder.decode([Lenient<Item>].self, from: data).compactMap(\.value)
             return ScanReport(items: items, finishedAt: finishedAt)
         }
         struct Envelope: Decodable {
-            var items: [Item]?
-            var problems: [ScanProblem]?
+            var items: [Lenient<Item>]?
+            var problems: [Lenient<ScanProblem>]?
         }
         let env = try decoder.decode(Envelope.self, from: data)
-        return ScanReport(items: env.items ?? [], problems: env.problems ?? [], finishedAt: finishedAt)
+        return ScanReport(items: (env.items ?? []).compactMap(\.value),
+                          problems: (env.problems ?? []).compactMap(\.value), finishedAt: finishedAt)
     }
 
-    public func items(in section: SidebarSection) -> [Item] {
-        items.filter { $0.section == section }
-            .sorted { ($0.verdict, -$0.bytes, $0.name) < ($1.verdict, -$1.bytes, $1.name) }
-    }
+    public func items(in section: SidebarSection) -> [Item] { bySection[section] ?? [] }
 
     /// What the REMOVE items free, and what the REVIEW items hold.
     public func totals(in section: SidebarSection? = nil) -> (remove: Int64, review: Int64) {
-        let list = section.map { items(in: $0) } ?? items
-        return (
-            list.filter { $0.verdict == .remove }.reduce(0) { $0 + $1.bytes },
-            list.filter { $0.verdict == .review }.reduce(0) { $0 + $1.bytes }
-        )
+        let list = section.map { bySection[$0] ?? [] } ?? items
+        var remove: Int64 = 0, review: Int64 = 0
+        for item in list {
+            switch item.verdict {
+            case .remove: remove += item.bytes
+            case .review: review += item.bytes
+            case .keep: break
+            }
+        }
+        return (remove, review)
     }
 
     /// Nothing to clean: no REMOVE and no REVIEW items.
     public var isClean: Bool { !items.contains { $0.verdict != .keep } }
+}
+
+/// One element of a list that is dropped, not fatal, when it can't be decoded.
+struct Lenient<T: Decodable>: Decodable {
+    let value: T?
+    init(from decoder: Decoder) throws {
+        value = try? T(from: decoder)
+    }
 }

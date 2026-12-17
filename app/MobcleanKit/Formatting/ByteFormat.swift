@@ -5,7 +5,7 @@ public enum ByteFormat {
     public static func string(_ bytes: Int64, locale: Locale = .current) -> String {
         let b = Double(max(0, bytes))
         let units: [(Double, String)] = [(1e12, "TB"), (1e9, "GB"), (1e6, "MB"), (1e3, "KB")]
-        for (size, unit) in units where b >= size * 0.995 || (unit == "KB" && b >= size) {
+        for (size, unit) in units where b >= size * 0.995 {
             let value = b / size
             let digits = size >= 1e9 ? 1 : 0
             return number(value, fractionDigits: digits, locale: locale) + " " + unit

@@ -8,6 +8,7 @@ actor StubScanner: ScannerClient {
     var cleanResult: Result<CleanResult, ScannerError> = .success(CleanResult())
     var progressEvents: [ScanProgress] = []
     private(set) var cleanedIDs: [[String]] = []
+    private(set) var scans = 0
     private var gate: CheckedContinuation<Void, Never>?
     private var holdNext = false
 
@@ -18,6 +19,7 @@ actor StubScanner: ScannerClient {
     func release() { gate?.resume(); gate = nil }
 
     func scan(options: ScanOptions, progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> ScanReport {
+        scans += 1
         progressEvents.forEach(progress)
         if holdNext {
             holdNext = false
@@ -26,7 +28,7 @@ actor StubScanner: ScannerClient {
         return try scanResult.get()
     }
 
-    func clean(ids: [String]) async throws -> CleanResult {
+    func clean(ids: [String], options: ScanOptions) async throws -> CleanResult {
         cleanedIDs.append(ids)
         return try cleanResult.get()
     }
@@ -153,17 +155,38 @@ struct AppModelTests {
         #expect(model.cleanState == .failed("no such id"))
     }
 
-    @Test func cleanThatThrew() async throws {
+    @Test func cleanThatThrewScansAgain() async throws {
         let stub = StubScanner()
         await stub.set(scan: .success(try standard()))
         await stub.set(clean: .failure(.failed(status: 2, message: "boom")))
         let model = AppModel(scanner: stub)
         await model.scan()
         let before = model.checkedItems()
+        // The CLI died halfway: one item is gone from the disk.
+        var after = try standard()
+        after.items.removeAll { $0.id == before[0].id }
+        await stub.set(scan: .success(after))
         await model.clean(before)
         #expect(model.cleanState == .failed("boom"))
-        // Nothing was removed, so the ticks stay.
-        #expect(model.checkedItems() == before)
+        #expect(!model.items(in: before[0].section).contains { $0.id == before[0].id })
+        #expect(await stub.scans == 2)
+    }
+
+    @Test func unticksSurviveAScan() async throws {
+        let stub = StubScanner()
+        await stub.set(scan: .success(try standard()))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        let remove = try #require(model.items(in: .worktrees, filter: .remove).first)
+        let review = try #require(model.items(in: .worktrees, filter: .review).first)
+        model.setChecked(remove, false)
+        model.setChecked(review, true)
+        await model.scan()
+        #expect(!model.isChecked(remove))
+        #expect(!model.isChecked(review))
+        model.toggle(remove)
+        await model.scan()
+        #expect(model.isChecked(remove))
     }
 
     @Test func messageOfAPlainError() {

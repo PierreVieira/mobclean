@@ -20,7 +20,9 @@ public struct CLILocator: Sendable {
         let home = environment["HOME"] ?? NSHomeDirectory()
         let path = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
         let fallback = ["/opt/homebrew/bin", "/usr/local/bin", home + "/go/bin"]
-        for dir in path + fallback where !dir.isEmpty {
+        // Only absolute folders: a relative PATH entry would pick a binary by the
+        // app's working directory.
+        for dir in path + fallback where dir.hasPrefix("/") {
             let candidate = (dir as NSString).appendingPathComponent("mobclean")
             if isExecutable(candidate) { return URL(fileURLWithPath: candidate) }
         }
@@ -45,8 +47,7 @@ public struct CLIScanner: ScannerClient {
     public func scan(options: ScanOptions, progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> ScanReport {
         var args = ["scan", "--json"]
         if reportsProgress { args.append("--progress") }
-        for dir in options.scanDirs { args += ["--scan-dir", dir] }
-        for prefix in options.devicePrefixes { args += ["--device-prefix", prefix] }
+        args += scanFlags(options)
         let out = try await run(args) { line in
             if let p = Self.parseProgress(line) { progress(p) }
         }
@@ -58,11 +59,11 @@ public struct CLIScanner: ScannerClient {
         }
     }
 
-    public func clean(ids: [String]) async throws -> CleanResult {
+    public func clean(ids: [String], options: ScanOptions) async throws -> CleanResult {
         precondition(!ids.isEmpty, "clean needs ids: the app never cleans by verdict alone")
         var args = ["clean"]
         for id in ids { args += ["--id", id] }
-        args += ["--yes", "--json"]
+        args += ["--yes", "--json"] + scanFlags(options)
         let out = try await run(args)
         // clean --json prints its result whatever happened, failures included.
         if let result = try? JSONDecoder().decode(CleanResult.self, from: out.stdout) {
@@ -83,10 +84,36 @@ public struct CLIScanner: ScannerClient {
 
     public func recreate(id: String) async throws -> RecreateResult {
         let out = try await run(["recreate", "--json", id])
-        if out.status == 0, let r = try? JSONDecoder().decode(RecreateResult.self, from: out.stdout) {
+        // Exit 1 with a device in the output: it was recreated, but not recorded in the
+        // history. That is a warning, not a failure: the device exists.
+        if let r = try? JSONDecoder().decode(RecreateResult.self, from: out.stdout), !r.id.isEmpty {
             return r
         }
         throw Self.failure(out)
+    }
+
+    /// The flags that say what a scan looks at; a clean passes the same ones.
+    func scanFlags(_ options: ScanOptions) -> [String] {
+        let home = locator.environment["HOME"] ?? NSHomeDirectory()
+        var dirs = options.scanDirs.map { Self.expandTilde($0, home: home) }
+        if dirs.isEmpty {
+            dirs = ScanOptions.defaultScanDirs(home: home) { path in
+                var isDir: ObjCBool = false
+                return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+            }
+        }
+        var args: [String] = []
+        for dir in dirs { args += ["--scan-dir", dir] }
+        for prefix in options.devicePrefixes { args += ["--device-prefix", prefix] }
+        if options.noFetch { args.append("--no-fetch") }
+        return args
+    }
+
+    /// No shell runs the CLI, so `~` is expanded here.
+    static func expandTilde(_ path: String, home: String) -> String {
+        if path == "~" { return home }
+        if path.hasPrefix("~/") { return home + path.dropFirst(1) }
+        return path
     }
 
     private func run(_ args: [String], onStderrLine: @escaping @Sendable (String) -> Void = { _ in }) async throws -> ProcessOutput {
@@ -96,7 +123,9 @@ public struct CLIScanner: ScannerClient {
         let extra = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
         let current = (env["PATH"] ?? "").split(separator: ":").map(String.init)
         env["PATH"] = (current + extra.filter { !current.contains($0) }).joined(separator: ":")
-        return try await runner.run(executable: cli, arguments: args, environment: env, onStderrLine: onStderrLine)
+        // The home folder, not the app's working directory (/ from Finder).
+        let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory(), isDirectory: true)
+        return try await runner.run(executable: cli, arguments: args, environment: env, directory: home, onStderrLine: onStderrLine)
     }
 
     /// A progress line is one JSON object; anything else on standard error is not progress.
@@ -115,6 +144,7 @@ public struct CLIScanner: ScannerClient {
         }
         let lines = out.stderr.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
         let last = lines.last { !$0.isEmpty && !$0.hasPrefix("{") } ?? ""
-        return .failed(status: out.status, message: last.replacingOccurrences(of: "mobclean: ", with: ""))
+        let prefix = "mobclean: "
+        return .failed(status: out.status, message: last.hasPrefix(prefix) ? String(last.dropFirst(prefix.count)) : last)
     }
 }

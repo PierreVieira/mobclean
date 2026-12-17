@@ -84,7 +84,7 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// The section of the app this item is listed in.
-    public var section: SidebarSection { SidebarSection(category: category, name: name) }
+    public var section: SidebarSection { SidebarSection(category: category, path: path) }
 
     /// Whether the user can pick it for cleaning: KEEP items never go.
     public var isSelectable: Bool { verdict != .keep }

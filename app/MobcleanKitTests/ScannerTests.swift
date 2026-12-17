@@ -33,7 +33,8 @@ struct CLIScannerTests {
         let report = try await scanner.scan(options: ScanOptions(scanDirs: ["~/S"], devicePrefixes: ["App_"])) { seen.add($0) }
         #expect(report.items.count == 20)
         #expect(runner.calls.first?.executable == "/fake/mobclean")
-        #expect(runner.calls.first?.arguments == ["scan", "--json", "--progress", "--scan-dir", "~/S", "--device-prefix", "App_"])
+        #expect(runner.calls.first?.arguments == ["scan", "--json", "--progress", "--scan-dir", "/nonexistent-home/S", "--device-prefix", "App_"])
+        #expect(runner.calls.first?.directory == "/nonexistent-home")
         #expect(seen.values == [ScanProgress(phase: "worktrees", done: 1, total: 2)])
         let path = try #require(runner.environments.first?["PATH"])
         #expect(path.hasPrefix("/usr/bin"))
@@ -44,6 +45,29 @@ struct CLIScannerTests {
         let runner = FakeRunner(stdout: "[]")
         _ = try await CLIScanner(locator: .fake, runner: runner).scan(options: ScanOptions()) { _ in }
         #expect(runner.calls.first?.arguments == ["scan", "--json"])
+    }
+
+    @Test func locatorIgnoresRelativePathEntries() {
+        let l = CLILocator(environment: ["PATH": ".:bin", "HOME": "/h"], isExecutable: { _ in true })
+        #expect(l.locate()?.path == "/opt/homebrew/bin/mobclean")
+    }
+
+    @Test func noFetchAndDefaultScanFolders() async throws {
+        let home = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("StudioProjects"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("Documents/GitHub"), withIntermediateDirectories: true)
+        let runner = FakeRunner(stdout: "[]")
+        let locator = CLILocator(environment: ["MOBCLEAN_CLI": "/fake/mobclean", "HOME": home.path], isExecutable: { _ in true })
+        _ = try await CLIScanner(locator: locator, runner: runner).scan(options: ScanOptions(noFetch: true)) { _ in }
+        #expect(runner.calls.first?.arguments == ["scan", "--json", "--scan-dir", home.path + "/StudioProjects",
+                                                  "--scan-dir", home.path + "/Documents/GitHub", "--no-fetch"])
+    }
+
+    @Test func tilde() {
+        #expect(CLIScanner.expandTilde("~", home: "/h") == "/h")
+        #expect(CLIScanner.expandTilde("~/a", home: "/h") == "/h/a")
+        #expect(CLIScanner.expandTilde("/x/~/a", home: "/h") == "/x/~/a")
+        #expect(CLIScanner.expandTilde("~other/a", home: "/h") == "~other/a")
     }
 
     @Test func scanFailureCarriesTheLastErrorLine() async {
@@ -68,15 +92,15 @@ struct CLIScannerTests {
     @Test func cleanNamesEveryIDAndReadsTheResultEvenOnFailure() async throws {
         let json = String(decoding: try Fixtures.data("clean-errors", "clean.json"), as: UTF8.self)
         let runner = FakeRunner(status: 1, stdout: json)
-        let result = try await CLIScanner(locator: .fake, runner: runner).clean(ids: ["a", "b"])
-        #expect(runner.calls.first?.arguments == ["clean", "--id", "a", "--id", "b", "--yes", "--json"])
+        let result = try await CLIScanner(locator: .fake, runner: runner).clean(ids: ["a", "b"], options: ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"]))
+        #expect(runner.calls.first?.arguments == ["clean", "--id", "a", "--id", "b", "--yes", "--json", "--scan-dir", "/p", "--device-prefix", "App_"])
         #expect(result.failed.count == 1)
     }
 
     @Test func cleanWithoutJSONFails() async {
         let runner = FakeRunner(status: 2, stdout: "", stderr: "mobclean: clean --json needs --yes")
         await #expect(throws: ScannerError.failed(status: 2, message: "clean --json needs --yes")) {
-            try await CLIScanner(locator: .fake, runner: runner).clean(ids: ["a"])
+            try await CLIScanner(locator: .fake, runner: runner).clean(ids: ["a"], options: ScanOptions())
         }
     }
 
@@ -106,6 +130,18 @@ struct CLIScannerTests {
         }
     }
 
+    @Test func recreatedButNotRecorded() async throws {
+        let runner = FakeRunner(status: 1, stdout: #"{"name":"A","kind":"android-emulator","id":"abc","path":"/a","error":"recreated, but not recorded in history"}"#)
+        let r = try await CLIScanner(locator: .fake, runner: runner).recreate(id: "x")
+        #expect(r.id == "abc")
+        #expect(r.warning == "recreated, but not recorded in history")
+    }
+
+    @Test func errorPrefixIsOnlyStrippedAtTheStart() {
+        let e = CLIScanner.failure(ProcessOutput(status: 1, stdout: Data(), stderr: "can't read /x/mobclean: denied"))
+        #expect(e == .failed(status: 1, message: "can't read /x/mobclean: denied"))
+    }
+
     @Test func progressLines() {
         #expect(CLIScanner.parseProgress(#" {"phase":"x","message":"m"} "#) == ScanProgress(phase: "x", message: "m"))
         #expect(CLIScanner.parseProgress("plain text") == nil)
@@ -119,30 +155,63 @@ struct SystemProcessRunnerTests {
         let lines = Collector<String>()
         let out = try await SystemProcessRunner().run(
             executable: URL(fileURLWithPath: "/bin/sh"),
-            arguments: ["-c", "printf out; printf 'one\\ntwo\\nthree' >&2; exit 3"],
-            environment: [:]) { lines.add($0) }
+            arguments: ["-c", "printf out; pwd >&2; printf 'one\\ntwo\\nthree' >&2; exit 3"],
+            environment: [:], directory: URL(fileURLWithPath: "/tmp")) { lines.add($0) }
         #expect(out.status == 3)
         #expect(String(decoding: out.stdout, as: UTF8.self) == "out")
-        #expect(out.stderr == "one\ntwo\nthree")
-        #expect(lines.values == ["one", "two", "three"])
+        #expect(out.stderr.hasSuffix("one\ntwo\nthree"))
+        #expect(lines.values.suffix(3) == ["one", "two", "three"])
+        #expect(lines.values.first?.hasSuffix("tmp") == true)
     }
 
     @Test func missingExecutableThrows() async {
         await #expect(throws: (any Error).self) {
             try await SystemProcessRunner().run(executable: URL(fileURLWithPath: "/nonexistent/x"), arguments: [],
-                                                environment: [:]) { _ in }
+                                                environment: [:], directory: nil) { _ in }
         }
     }
 
     @Test func cancellingStopsTheProcess() async throws {
         let task = Task {
             try await SystemProcessRunner().run(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"],
-                                                environment: [:]) { _ in }
+                                                environment: [:], directory: nil) { _ in }
         }
         try await Task.sleep(for: .milliseconds(200))
         task.cancel()
         let out = try await task.value
         #expect(out.status != 0)
+    }
+}
+
+extension SystemProcessRunnerTests {
+    @Test func largeOutputDoesNotBlock() async throws {
+        // Far more than a pipe holds, on both streams at once.
+        let out = try await SystemProcessRunner().run(
+            executable: URL(fileURLWithPath: "/bin/sh"),
+            arguments: ["-c", "head -c 3000000 /dev/zero | tr '\\0' a; head -c 300000 /dev/zero | tr '\\0' b >&2"],
+            environment: [:], directory: nil) { _ in }
+        #expect(out.stdout.count == 3_000_000)
+        #expect(out.stdout.allSatisfy { $0 == UInt8(ascii: "a") })
+        #expect(out.stderr.count == 300_000)
+    }
+
+    @Test func cancelledBeforeLaunchDoesNotRun() async throws {
+        let task = Task {
+            try await Task.sleep(for: .seconds(5)) // cancelled while sleeping: throws
+            return try await SystemProcessRunner().run(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"],
+                                                       environment: [:], directory: nil) { _ in }
+        }
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+        let state = LaunchState()
+        #expect(state.cancel() == false)
+        #expect(state.launched() == true)
+    }
+
+    @Test func exitSignalAfterFiring() async {
+        let s = ExitSignal()
+        s.fire()
+        await s.wait()
     }
 }
 
@@ -158,7 +227,7 @@ struct FixtureScannerTests {
 
     @Test func cleanRemovesFromNextScanAndAddsToHistory() async throws {
         let scanner = FixtureScanner(directory: Fixtures.url("standard"))
-        let result = try await scanner.clean(ids: ["wt-shared-strings", "wt-ios-runner-retry", "nope"])
+        let result = try await scanner.clean(ids: ["wt-shared-strings", "wt-ios-runner-retry", "nope"], options: ScanOptions())
         #expect(result.removed.map(\.id) == ["wt-shared-strings"])
         #expect(result.freedBytes == 1_800_000_000)
         let report = try await scanner.scan(options: ScanOptions()) { _ in }
@@ -170,7 +239,7 @@ struct FixtureScannerTests {
     }
 
     @Test func cleanFromFile() async throws {
-        let result = try await FixtureScanner(directory: Fixtures.url("clean-errors")).clean(ids: ["x"])
+        let result = try await FixtureScanner(directory: Fixtures.url("clean-errors")).clean(ids: ["x"], options: ScanOptions())
         #expect(result.failed.count == 1)
     }
 
@@ -178,7 +247,7 @@ struct FixtureScannerTests {
         let scanner = FixtureScanner(directory: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString))
         #expect(try await scanner.scan(options: ScanOptions()) { _ in }.items.isEmpty)
         #expect(try await scanner.history().isEmpty)
-        #expect(try await scanner.clean(ids: ["a"]).removed.isEmpty)
+        #expect(try await scanner.clean(ids: ["a"], options: ScanOptions()).removed.isEmpty)
         await #expect(throws: ScannerError.self) { try await scanner.recreate(id: "a") }
     }
 

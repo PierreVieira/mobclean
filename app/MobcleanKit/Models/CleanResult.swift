@@ -129,10 +129,12 @@ public struct CleanResult: Codable, Hashable, Sendable {
 public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     public enum Event: String, Codable, Sendable {
         case removed, recreated, restored
+        /// An event of a newer CLI: shown, with no action on it.
+        case unknown
 
         public init(from decoder: Decoder) throws {
             let raw = try decoder.singleValueContainer().decode(String.self)
-            self = Event(rawValue: raw) ?? .removed
+            self = Event(rawValue: raw) ?? .unknown
         }
     }
 
@@ -191,17 +193,36 @@ public struct RecreateResult: Codable, Hashable, Sendable {
     public var kind: String
     public var id: String
     public var path: String
+    /// Set when the device was made but something after it failed, such as recording
+    /// it in the history.
+    public var warning: String?
 
-    public init(name: String, kind: String, id: String, path: String) {
+    public init(name: String, kind: String, id: String, path: String, warning: String? = nil) {
         self.name = name
         self.kind = kind
         self.id = id
         self.path = path
+        self.warning = warning
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case name, kind, id, path
+        case warning = "error"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? ""
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        path = try c.decodeIfPresent(String.self, forKey: .path) ?? ""
+        warning = try c.decodeIfPresent(String.self, forKey: .warning)
     }
 }
 
 enum JSONCoding {
     /// The CLI writes Go's RFC 3339 times, with or without fractional seconds.
+    /// A new decoder per call: JSONDecoder is not Sendable. The formatters are shared.
     static var decoder: JSONDecoder {
         let d = JSONDecoder()
         d.dateDecodingStrategy = .custom { decoder in
@@ -212,12 +233,20 @@ enum JSONCoding {
         return d
     }
 
+    // ISO8601DateFormatter is thread-safe.
+    nonisolated(unsafe) private static let withFraction: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+
+    nonisolated(unsafe) private static let plain: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+
     static func parseDate(_ raw: String) -> Date? {
-        let withFraction = ISO8601DateFormatter()
-        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = withFraction.date(from: raw) { return d }
-        let plain = ISO8601DateFormatter()
-        plain.formatOptions = [.withInternetDateTime]
-        return plain.date(from: raw)
+        withFraction.date(from: raw) ?? plain.date(from: raw)
     }
 }

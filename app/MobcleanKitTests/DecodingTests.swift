@@ -32,7 +32,6 @@ struct DecodingTests {
     @Test func problemWithErrorFieldAndRoundTrip() throws {
         let p = try JSONDecoder().decode(ScanProblem.self, from: Data(#"{"error":"boom"}"#.utf8))
         #expect(p.message == "boom")
-        #expect(p.id == "boom")
         let again = try JSONDecoder().decode(ScanProblem.self, from: JSONEncoder().encode(p))
         #expect(again == p)
     }
@@ -44,6 +43,15 @@ struct DecodingTests {
         #expect(report.items[0].name == "x")
         #expect(report.items[0].bytes == 0)
         #expect(report.items[1].verdict == .review)
+    }
+
+    @Test func anUnreadableItemIsLeftOut() throws {
+        let json = #"[{"name":"no id"},{"id":"ok","verdict":"REMOVE"}]"#
+        #expect(try ScanReport.decode(Data(json.utf8)).items.map(\.id) == ["ok"])
+        let env = #"  {"items":[{"name":"no id"},{"id":"ok"}],"problems":[{"message":"m"},42]}"#
+        let report = try ScanReport.decode(Data(env.utf8))
+        #expect(report.items.map(\.id) == ["ok"])
+        #expect(report.problems.map(\.message) == ["m"])
     }
 
     @Test func oddDetailsDoNotFailTheScan() throws {
@@ -92,7 +100,7 @@ struct DecodingTests {
     @Test func historyBeforeEventsAndFractionalTimes() throws {
         let json = #"[{"time":"2026-12-01T10:00:00.123456789Z","id":"a"},{"time":"2026-12-01T10:00:00Z","id":"b","event":"recreated"},{"time":"2026-12-01T10:00:00Z","id":"c","event":"teleported"}]"#
         let recs = try HistoryRecord.decodeList(Data(json.utf8))
-        #expect(recs.map(\.event) == [.removed, .recreated, .removed])
+        #expect(recs.map(\.event) == [.removed, .recreated, .unknown])
         #expect(recs[0].name == "a")
         #expect(abs(recs[0].time.timeIntervalSince(recs[1].time)) < 1)
     }
@@ -111,6 +119,20 @@ struct DecodingTests {
         let again = try HistoryRecord.decodeList(enc.encode([rec]))
         #expect(again == [rec])
         #expect(again[0].device?.isAndroid == false)
+    }
+
+    @Test func recreateResult() throws {
+        let r = try JSONDecoder().decode(RecreateResult.self, from: Data(#"{"error":"name taken"}"#.utf8))
+        #expect(r.id.isEmpty && r.warning == "name taken")
+        let again = try JSONDecoder().decode(RecreateResult.self, from: JSONEncoder().encode(RecreateResult(name: "a", kind: "k", id: "i", path: "/p")))
+        #expect(again == RecreateResult(name: "a", kind: "k", id: "i", path: "/p"))
+    }
+
+    @Test func reportItemsChangeTheirSections() throws {
+        var report = try ScanReport.decode(Fixtures.data("standard", "scan.json"))
+        report.items.removeAll { $0.section == .worktrees }
+        #expect(report.items(in: .worktrees).isEmpty)
+        #expect(report.totals(in: .worktrees) == (0, 0))
     }
 
     @Test func jsonValueText() throws {

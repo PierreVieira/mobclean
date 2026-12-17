@@ -19,6 +19,7 @@ final class FakeRunner: ProcessRunner, @unchecked Sendable {
     struct Call: Equatable {
         var executable: String
         var arguments: [String]
+        var directory: String?
     }
 
     private let lock = NSLock()
@@ -37,10 +38,10 @@ final class FakeRunner: ProcessRunner, @unchecked Sendable {
     var calls: [Call] { lock.withLock { _calls } }
     var environments: [[String: String]] { lock.withLock { _environments } }
 
-    func run(executable: URL, arguments: [String], environment: [String: String],
+    func run(executable: URL, arguments: [String], environment: [String: String], directory: URL?,
              onStderrLine: @escaping @Sendable (String) -> Void) async throws -> ProcessOutput {
         lock.withLock {
-            _calls.append(Call(executable: executable.path, arguments: arguments))
+            _calls.append(Call(executable: executable.path, arguments: arguments, directory: directory?.path))
             _environments.append(environment)
         }
         let (out, lines) = respond(arguments)
@@ -52,7 +53,8 @@ final class FakeRunner: ProcessRunner, @unchecked Sendable {
 extension CLILocator {
     /// A locator that finds the CLI at /fake/mobclean.
     static var fake: CLILocator {
-        CLILocator(environment: ["MOBCLEAN_CLI": "/fake/mobclean", "PATH": "/usr/bin"], isExecutable: { $0 == "/fake/mobclean" })
+        CLILocator(environment: ["MOBCLEAN_CLI": "/fake/mobclean", "PATH": "/usr/bin", "HOME": "/nonexistent-home"],
+                   isExecutable: { $0 == "/fake/mobclean" })
     }
 }
 

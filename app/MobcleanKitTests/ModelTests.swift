@@ -11,13 +11,15 @@ struct ModelTests {
         ("iOS simulators", "", .ios),
         ("Xcode DerivedData", "", .xcode),
         ("Xcode leftovers", "", .xcode),
-        ("Old toolchain versions", "Xcode-26.4.app", .xcode),
-        ("Old toolchain versions", "Gradle 9.8.2 caches", .gradle),
+        ("Old toolchain versions", "/Applications/Xcode-26.4.app", .xcode),
+        ("Old toolchain versions", "/Users/me/Library/Android/sdk/system-images/android-34/google_apis/arm64-v8a", .android),
+        ("Old toolchain versions", "/Users/me/.gradle/caches/9.8.2", .gradle),
+        ("Old toolchain versions", "/Applications/Android Studio 2.app", .gradle),
         ("Agent data", "", .agent),
         ("Something new", "", .agent),
     ])
-    func sectionOfCategory(category: String, name: String, expected: SidebarSection) {
-        #expect(SidebarSection(category: category, name: name) == expected)
+    func sectionOfCategory(category: String, path: String, expected: SidebarSection) {
+        #expect(SidebarSection(category: category, path: path) == expected)
     }
 
     @Test func sectionGroupsAndSymbols() {

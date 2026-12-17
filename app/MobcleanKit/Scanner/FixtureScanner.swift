@@ -41,7 +41,7 @@ public actor FixtureScanner: ScannerClient {
         return report
     }
 
-    public func clean(ids: [String]) async throws -> CleanResult {
+    public func clean(ids: [String], options: ScanOptions) async throws -> CleanResult {
         try await pause()
         var result: CleanResult
         if let data = try readIfPresent("clean.json") {
