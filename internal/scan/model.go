@@ -50,6 +50,10 @@ type Item struct {
 	Bytes    int64    `json:"bytes"`
 	Verdict  Verdict  `json:"-"`
 	Reason   string   `json:"reason"`
+	// ReasonCode is Reason as a stable code, for programs to translate and group.
+	ReasonCode ReasonCode `json:"reason_code"`
+	// Downgrade says why a REMOVE decision was lowered to REVIEW; empty when it was not.
+	Downgrade ReasonCode `json:"downgrade,omitempty"`
 	// BackupRef is where clean saved a worktree's uncommitted work.
 	BackupRef string `json:"backup_ref,omitempty"`
 	// Device is how to make a removed emulator or simulator again. Left out

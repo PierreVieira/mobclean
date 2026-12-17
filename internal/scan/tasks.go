@@ -77,27 +77,27 @@ func (t TaskIndex) find(slugs []string) *Task {
 
 // decideDevice decides for an emulator or simulator made for one task. prefixed
 // means the name matched a --device-prefix, so it surely belongs to some task.
-func decideDevice(task *Task, running, prefixed bool) (Verdict, string) {
+func decideDevice(task *Task, running, prefixed bool) (Verdict, ReasonCode, string) {
 	switch {
 	case running:
-		return Keep, "running"
+		return Keep, CodeDeviceRunning, "running"
 	case task == nil && prefixed:
-		return Remove, "no worktree, branch or PR is left of its task"
+		return Remove, CodeTaskGone, "no worktree, branch or PR is left of its task"
 	case task == nil:
-		return Keep, "not tied to a task"
+		return Keep, CodeNoTask, "not tied to a task"
 	case task.Worktree != "" && !task.Leaving:
-		return Keep, "its task's worktree is still there"
+		return Keep, CodeTaskOpen, "its task's worktree is still there"
 	case task.PR != nil && task.PR.State == "OPEN":
-		return Keep, fmt.Sprintf("its task's PR #%d is open", task.PR.Number)
+		return Keep, CodeTaskPROpen, fmt.Sprintf("its task's PR #%d is open", task.PR.Number)
 	case task.PR != nil && task.PR.State == "MERGED":
-		return Remove, fmt.Sprintf("its task's PR #%d merged", task.PR.Number)
+		return Remove, CodeTaskPRMerged, fmt.Sprintf("its task's PR #%d merged", task.PR.Number)
 	case task.PR != nil && task.PR.State == "CLOSED":
-		return Remove, fmt.Sprintf("its task's PR #%d closed", task.PR.Number)
+		return Remove, CodeTaskPRClosed, fmt.Sprintf("its task's PR #%d closed", task.PR.Number)
 	case task.Leaving:
-		return Remove, "its task's worktree is being removed"
+		return Remove, CodeTaskDone, "its task's worktree is being removed"
 	case task.Branch:
-		return Keep, "its task's branch still exists"
+		return Keep, CodeTaskBranch, "its task's branch still exists"
 	default:
-		return Review, "its task has no worktree and no PR"
+		return Review, CodeTaskUnknown, "its task has no worktree and no PR"
 	}
 }

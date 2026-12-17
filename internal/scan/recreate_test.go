@@ -88,10 +88,14 @@ func TestRecreatedKeepCanStillBeRemovedByID(t *testing.T) {
 }
 
 func TestDistrustDevicesWhenHistoryIsUnreadable(t *testing.T) {
-	items := []*Item{{Category: CatAVD, Verdict: Remove}, {Category: CatWorktree, Verdict: Remove}}
+	items := []*Item{{Category: CatAVD, Verdict: Remove, ReasonCode: CodeTaskPRMerged}, {Category: CatWorktree, Verdict: Remove}}
 	distrustDevices(items)
 	if items[0].Verdict != Review || items[1].Verdict != Remove {
 		t.Fatalf("only devices wait for review: %v %v", items[0].Verdict, items[1].Verdict)
+	}
+	// The decision stays readable; the downgrade says why it waits.
+	if items[0].ReasonCode != CodeTaskPRMerged || items[0].Downgrade != DowngradeHistoryUnreadable || items[1].Downgrade != "" {
+		t.Fatalf("code %q, downgrade %q", items[0].ReasonCode, items[0].Downgrade)
 	}
 }
 
@@ -119,7 +123,7 @@ func TestKeepRecreated(t *testing.T) {
 		{ID: "new", Category: CatWorktree, Verdict: Remove},
 	}
 	keepRecreated(items, []HistoryRecord{{Event: EventRecreated, ID: "new", Time: now}, {ID: "other", Time: now}})
-	if items[0].Verdict != Keep || !strings.Contains(items[0].Reason, "recreated") {
+	if items[0].Verdict != Keep || items[0].ReasonCode != CodeRecreated || !strings.Contains(items[0].Reason, "recreated") {
 		t.Fatalf("a recreated device is kept: %+v", items[0])
 	}
 	if items[1].Verdict != Remove {

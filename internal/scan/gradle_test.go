@@ -41,19 +41,21 @@ func TestDecideGradleVersion(t *testing.T) {
 		sinceUse                   time.Duration
 		verdict                    Verdict
 		reason                     string
+		code                       ReasonCode
 	}{
-		{"a running Gradle of that version is kept", true, true, true, 60 * day, Keep, "process is running"},
-		{"unknown processes are not taken as none running", true, false, false, 60 * day, Review, "could not be listed"},
-		{"with every indexed project known, a run days ago does not hold it", true, false, true, 5 * day, Remove, "no project on this Mac"},
-		{"a run in the last days asks for review even with discovery (an unplugged disk?)", true, false, true, day, Review, "last three days"},
-		{"without discovery a run in two weeks asks for review", false, false, true, 5 * day, Review, "last two weeks"},
-		{"without discovery an old version goes", false, false, true, 60 * day, Remove, "no scanned repository"},
+		{"a running Gradle of that version is kept", true, true, true, 60 * day, Keep, "process is running", CodeGradleRunning},
+		{"unknown processes are not taken as none running", true, false, false, 60 * day, Review, "could not be listed", CodeGradleProcsUnread},
+		{"with every indexed project known, a run days ago does not hold it", true, false, true, 5 * day, Remove, "no project on this Mac", CodeGradleUnused},
+		{"a run in the last days asks for review even with discovery (an unplugged disk?)", true, false, true, day, Review, "last three days", CodeGradleRecentRun},
+		{"without discovery a run in two weeks asks for review", false, false, true, 5 * day, Review, "last two weeks", CodeGradleRecentRun},
+		{"without discovery an old version goes", false, false, true, 60 * day, Remove, "no scanned repository", CodeGradleUnused},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			v, reason := decideGradleVersion("9.8.2", "caches", c.discovered, c.running, c.known, c.sinceUse)
-			if v != c.verdict || !strings.Contains(reason, c.reason) {
-				t.Fatalf("got %s %q, want %s containing %q", v, reason, c.verdict, c.reason)
+			v, code, reason := decideGradleVersion("9.8.2", "caches", c.discovered, c.running, c.known, c.sinceUse)
+			checkCodeVerdict(t, v, code)
+			if v != c.verdict || code != c.code || !strings.Contains(reason, c.reason) {
+				t.Fatalf("got %s %s %q, want %s %s containing %q", v, code, reason, c.verdict, c.code, c.reason)
 			}
 		})
 	}

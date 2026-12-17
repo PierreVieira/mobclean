@@ -42,12 +42,12 @@ func scanAVDs(tasks TaskIndex, procs ProcessIndex, opts Options) []*Item {
 		slugs := deviceTaskSlugs(name, opts.DevicePrefixes)
 		prefixed := len(opts.DevicePrefixes) > 0 && len(slugs) > 0
 		task := tasks.find(slugs)
-		verdict, reason := decideDevice(task, procs.emulatorRunning(name), prefixed)
+		verdict, code, reason := decideDevice(task, procs.emulatorRunning(name), prefixed)
 		if task == nil && !prefixed && !opts.All {
 			continue
 		}
 		items = append(items, &Item{
-			Category: CatAVD, Name: name, Path: avdPath, Verdict: verdict, Reason: reason,
+			Category: CatAVD, Name: name, Path: avdPath, Verdict: verdict, ReasonCode: code, Reason: reason,
 			Device: avdConfig(name, filepath.Join(avdPath, "config.ini")),
 			remove: func() error {
 				if err := os.RemoveAll(avdPath); err != nil {
@@ -114,6 +114,7 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 	var items []*Item
 	for _, d := range sims {
 		var verdict Verdict
+		var code ReasonCode
 		var reason string
 		slugs := deviceTaskSlugs(d.Name, opts.DevicePrefixes)
 		prefixed := len(opts.DevicePrefixes) > 0 && len(slugs) > 0
@@ -122,12 +123,12 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 		case !d.IsAvailable:
 			// Why: an unmounted runtime image also reports this, and it can come back;
 			// deleting a simulator is final, so a person decides.
-			verdict, reason = Review, "unavailable ("+d.Error+"); reinstalling its runtime would bring it back"
+			verdict, code, reason = Review, CodeSimUnavailable, "unavailable ("+d.Error+"); reinstalling its runtime would bring it back"
 		case task != nil || prefixed:
-			verdict, reason = decideDevice(task, d.State == "Booted", prefixed)
+			verdict, code, reason = decideDevice(task, d.State == "Booted", prefixed)
 		default:
 			var include bool
-			verdict, reason, include = decideIdleSimulator(d, now, opts.SimIdle)
+			verdict, code, reason, include = decideIdleSimulator(d, now, opts.SimIdle)
 			if !include && !opts.All {
 				continue
 			}
@@ -135,7 +136,7 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 		dir := simDeviceDir(d)
 		udid := d.UDID
 		items = append(items, &Item{
-			Category: CatSimulator, Name: d.Name, Path: dir, Bytes: d.DataPathSize, Verdict: verdict, Reason: reason,
+			Category: CatSimulator, Name: d.Name, Path: dir, Bytes: d.DataPathSize, Verdict: verdict, ReasonCode: code, Reason: reason,
 			Device: simConfig(d),
 			remove: func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "delete", udid); return err },
 		})
@@ -162,14 +163,14 @@ func scanDerivedData(opts Options) []*Item {
 		if err != nil || ws == "" {
 			continue
 		}
-		verdict, reason := Keep, "project still exists"
+		verdict, code, reason := Keep, CodeProjectExists, "project still exists"
 		if _, err := os.Stat(ws); os.IsNotExist(err) {
-			verdict, reason = Remove, "its project is gone: "+ws
+			verdict, code, reason = Remove, CodeProjectGone, "its project is gone: "+ws
 		} else if !opts.All {
 			continue
 		}
 		items = append(items, &Item{
-			Category: CatDerivedData, Name: e.Name(), Path: dir, Verdict: verdict, Reason: reason,
+			Category: CatDerivedData, Name: e.Name(), Path: dir, Verdict: verdict, ReasonCode: code, Reason: reason,
 			remove: func() error { return os.RemoveAll(dir) },
 		})
 	}
@@ -180,12 +181,17 @@ func scanDerivedData(opts Options) []*Item {
 // and rarely needed again. It is always left for review.
 func scanAgentData() []*Item {
 	h := home()
-	known := []struct{ path, reason string }{
-		{filepath.Join(h, ".gemini", "antigravity", "browser_recordings"), "Antigravity's recordings of its browser sessions"},
+	type agentData struct {
+		path   string
+		code   ReasonCode
+		reason string
+	}
+	known := []agentData{
+		{filepath.Join(h, ".gemini", "antigravity", "browser_recordings"), CodeAgentRecording, "Antigravity's recordings of its browser sessions"},
 	}
 	backups, _ := filepath.Glob(filepath.Join(h, ".gemini", "antigravity-backup*"))
 	for _, b := range backups {
-		known = append(known, struct{ path, reason string }{b, "an old Antigravity backup"})
+		known = append(known, agentData{b, CodeAgentBackup, "an old Antigravity backup"})
 	}
 	var items []*Item
 	for _, k := range known {
@@ -194,7 +200,7 @@ func scanAgentData() []*Item {
 		}
 		p := k.path
 		items = append(items, &Item{
-			Category: CatAgentData, Name: strings.TrimPrefix(p, h+"/"), Path: p, Verdict: Review, Reason: k.reason,
+			Category: CatAgentData, Name: strings.TrimPrefix(p, h+"/"), Path: p, Verdict: Review, ReasonCode: k.code, Reason: k.reason,
 			remove: func() error { return os.RemoveAll(p) },
 		})
 	}
