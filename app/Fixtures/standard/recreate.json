@@ -1,0 +1,6 @@
+{
+  "name": "BiblePlanner_bp_hero",
+  "kind": "android-emulator",
+  "id": "avd-BiblePlanner_bp_hero",
+  "path": "~/.android/avd/BiblePlanner_bp_hero.avd"
+}

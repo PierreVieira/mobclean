@@ -1,0 +1,38 @@
+[
+  {
+    "id": "wt-watch-page-drag-minimize",
+    "category": "Git worktrees",
+    "name": "watch-page-drag-minimize",
+    "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/watch-page-drag-minimize",
+    "bytes": 2100000000,
+    "verdict": "REMOVE",
+    "reason": "PR #1006 merged"
+  },
+  {
+    "id": "wt-remove-compose-multiplatform",
+    "category": "Git worktrees",
+    "name": "remove-compose-multiplatform",
+    "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/remove-compose-multiplatform",
+    "bytes": 3400000000,
+    "verdict": "REMOVE",
+    "reason": "PR #1011 merged"
+  },
+  {
+    "id": "wt-shared-strings",
+    "category": "Git worktrees",
+    "name": "shared-strings",
+    "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/shared-strings",
+    "bytes": 1800000000,
+    "verdict": "REMOVE",
+    "reason": "PR #1008 merged"
+  },
+  {
+    "id": "wt-reader-prefetch",
+    "category": "Git worktrees",
+    "name": "reader-prefetch",
+    "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/reader-prefetch",
+    "bytes": 20000000,
+    "verdict": "REMOVE",
+    "reason": "No commits beyond main, idle 3 days"
+  }
+]

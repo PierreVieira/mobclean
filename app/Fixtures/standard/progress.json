@@ -1,0 +1,26 @@
+[
+  {
+    "phase": "worktrees",
+    "message": "Asking GitHub about 25 repositories",
+    "done": 1,
+    "total": 4
+  },
+  {
+    "phase": "devices",
+    "message": "Android emulators and iOS simulators",
+    "done": 2,
+    "total": 4
+  },
+  {
+    "phase": "xcode",
+    "message": "DerivedData and Xcode leftovers",
+    "done": 3,
+    "total": 4
+  },
+  {
+    "phase": "toolchains",
+    "message": "Gradle projects found by Spotlight",
+    "done": 4,
+    "total": 4
+  }
+]
