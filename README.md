@@ -59,7 +59,12 @@ With [Homebrew](https://brew.sh):
 brew install pierrevieira/tap/mobclean
 ```
 
-Update with `brew upgrade mobclean`.
+From 1.0.0 this installs the mobclean app, which lives in the menu bar, and the `mobclean`
+command from inside it. The app updates itself. For the command alone:
+
+```bash
+brew install pierrevieira/tap/mobclean-cli
+```
 
 ### From source
 

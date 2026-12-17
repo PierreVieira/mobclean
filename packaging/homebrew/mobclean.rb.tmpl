@@ -1,0 +1,32 @@
+# The mobclean cask of PierreVieira/homebrew-tap: the Mac app, and the mobclean command from
+# inside it. The release workflow fills in VERSION and SHA256 and pushes it to the tap; the
+# CLI-only cask (mobclean-cli) comes from .goreleaser.yaml.
+cask "mobclean" do
+  version "VERSION"
+  sha256 "SHA256"
+
+  url "https://github.com/PierreVieira/mobclean/releases/download/v#{version}/mobclean-#{version}.zip"
+  name "mobclean"
+  desc "Free the disk AI coding agents fill on a mobile dev Mac"
+  homepage "https://github.com/PierreVieira/mobclean"
+
+  livecheck do
+    url "https://github.com/PierreVieira/mobclean/releases/latest/download/appcast.xml"
+    strategy :sparkle, &:short_version
+  end
+
+  # The app updates itself with Sparkle; brew upgrade leaves it alone unless --greedy.
+  auto_updates true
+  depends_on macos: ">= :tahoe"
+  conflicts_with cask: "mobclean-cli"
+
+  app "mobclean.app"
+  binary "#{appdir}/mobclean.app/Contents/Helpers/mobclean"
+
+  zap trash: [
+    "~/Library/Application Support/mobclean",
+    "~/Library/Caches/io.github.pierrevieira.mobclean",
+    "~/Library/HTTPStorages/io.github.pierrevieira.mobclean",
+    "~/Library/Preferences/io.github.pierrevieira.mobclean.plist",
+  ]
+end

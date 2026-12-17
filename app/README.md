@@ -59,8 +59,11 @@ The `app` workflow in `.github/workflows/app.yml` runs all of this on a macOS ru
 To run the app on fixtures from Xcode, add `-fixtures $(SRCROOT)/Fixtures/standard` to the scheme's
 launch arguments.
 
-## Sandbox and distribution
+## Distribution
 
-Not decided here: `docs/distribution.md` says whether the Mac App Store sandbox works. Until then
-the app is not sandboxed. Launching the CLI and reading folders stay behind `ScannerClient`, so
-that decision changes one implementation, not the views.
+Developer ID, notarized, not sandboxed, updated with Sparkle: see `docs/distribution.md` and
+`docs/release.md`. The `Embed the mobclean CLI` build phase (`scripts/embed-cli.sh`, needs Go)
+compiles the CLI at the repository root as a universal binary into
+`mobclean.app/Contents/Helpers/mobclean`; the Homebrew cask links it onto `PATH`.
+`Mobclean/Info.plist` holds Sparkle's keys and `Mobclean/PrivacyInfo.xcprivacy` the privacy
+manifest. `scripts/screenshots.sh` takes the release screenshots in every language.
