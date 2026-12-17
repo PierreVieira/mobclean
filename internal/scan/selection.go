@@ -65,7 +65,7 @@ func Select(items []*Item, ids []string, includeReview bool) (targets []*Item, s
 			continue
 		case it == nil:
 			skipped = append(skipped, Skip{ID: id, Reason: "not found: the item is gone or was made again, or the scan options (--repo, --scan-dir) differ from the scan that listed it"})
-		case it.Verdict == Keep:
+		case it.Verdict == Keep && !it.recreated:
 			skipped = append(skipped, Skip{ID: id, Name: it.Name, Reason: "kept: " + it.Reason})
 		case !it.CanRemove():
 			skipped = append(skipped, Skip{ID: id, Name: it.Name, Reason: "mobclean cannot remove it"})

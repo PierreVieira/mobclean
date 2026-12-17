@@ -22,10 +22,20 @@ type DeviceConfig struct {
 	// DeviceType and Runtime are the simulator's simctl identifiers.
 	DeviceType string `json:"device_type,omitempty"`
 	Runtime    string `json:"runtime,omitempty"`
-	// Recreate is a shell command that makes an empty device like it.
+	// Recreate is the mobclean command that makes an empty device like it,
+	// from its history record.
 	Recreate string `json:"recreate"`
+	// Manual does the same without mobclean or its history: the image and
+	// profile only for an emulator.
+	Manual string `json:"manual,omitempty"`
 	// Note says what Recreate does not bring back, or what it needs first.
 	Note string `json:"note,omitempty"`
+}
+
+// sysdirPackage turns an image folder, "system-images/android-36/google_apis_playstore/arm64-v8a/",
+// into its sdkmanager package, "system-images;android-36;google_apis_playstore;arm64-v8a".
+func sysdirPackage(sysdir string) string {
+	return strings.ReplaceAll(strings.Trim(sysdir, "/"), "/", ";")
 }
 
 func shellQuote(s string) string {
@@ -39,12 +49,13 @@ func avdConfig(name, configIni string) *DeviceConfig {
 		return nil
 	}
 	d := &DeviceConfig{Kind: "android-emulator", Config: cfg}
-	// image.sysdir.1 is "system-images/android-36/google_apis_playstore/arm64-v8a/";
-	// sdkmanager names it "system-images;android-36;google_apis_playstore;arm64-v8a".
-	pkg := strings.ReplaceAll(strings.Trim(cfg["image.sysdir.1"], "/"), "/", ";")
-	if pkg != "" {
-		d.Recreate = "mobclean recreate " + shellQuote(name)
-		d.Note = "Comes back empty, with every setting of config; needs its system image installed."
+	if pkg := sysdirPackage(cfg["image.sysdir.1"]); pkg != "" {
+		cmd := "sdkmanager " + shellQuote(pkg) + " && avdmanager create avd -n " + shellQuote(name) + " -k " + shellQuote(pkg)
+		if dev := cfg["hw.device.name"]; dev != "" {
+			cmd += " -d " + shellQuote(dev)
+		}
+		d.Manual = cmd
+		d.Note = "mobclean recreate brings it back empty with every setting of config; it needs its system image installed."
 	}
 	return d
 }
@@ -56,7 +67,7 @@ func simConfig(d simDevice) *DeviceConfig {
 	}
 	c := &DeviceConfig{
 		Kind: "ios-simulator", DeviceType: d.DeviceType, Runtime: d.Runtime,
-		Recreate: "mobclean recreate " + shellQuote(d.Name),
+		Manual: "xcrun simctl create " + shellQuote(d.Name) + " " + shellQuote(d.DeviceType) + " " + shellQuote(d.Runtime),
 	}
 	if !d.IsAvailable {
 		c.Note = "Its runtime is not installed; install it first (Xcode > Settings > Components)."
@@ -83,8 +94,8 @@ func readIni(path string) map[string]string {
 // HistoryRecord is one item clean removed, or a device recreate made again.
 type HistoryRecord struct {
 	Time time.Time `json:"time"`
-	// Event is "" for a removal and EventRecreated for a device made again.
-	Event     string        `json:"event,omitempty"`
+	// Event is EventRemoved or EventRecreated (records before 0.7.0 have none: removed).
+	Event     string        `json:"event"`
 	ID        string        `json:"id"`
 	Category  Category      `json:"category"`
 	Name      string        `json:"name"`
@@ -109,7 +120,7 @@ func HistoryPath() (string, error) {
 }
 
 // AppendHistory records a removed item.
-func AppendHistory(it *Item, now time.Time) error { return appendRecord(it, "", now) }
+func AppendHistory(it *Item, now time.Time) error { return appendRecord(it, EventRemoved, now) }
 
 func appendRecord(it *Item, event string, now time.Time) error {
 	path, err := HistoryPath()
@@ -153,6 +164,9 @@ func ReadHistory() ([]HistoryRecord, error) {
 		line, err := r.ReadBytes('\n')
 		var rec HistoryRecord
 		if len(line) > 0 && json.Unmarshal(line, &rec) == nil {
+			if rec.Event == "" {
+				rec.Event = EventRemoved
+			}
 			recs = append(recs, rec)
 		}
 		if err == io.EOF {

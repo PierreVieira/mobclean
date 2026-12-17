@@ -185,15 +185,19 @@ git worktree add ../restored refs/mobclean/<name>-<time>
 
 Emulators and simulators are not backed up: their disks are large and rebuilt from a system image.
 Before one goes, mobclean records its configuration: an emulator's whole `config.ini`, a simulator's
-device type and runtime. `mobclean recreate NAME` makes it again from that record, empty:
+device type and runtime. `mobclean recreate ID` makes it again from that record, empty (`mobclean
+history` prints the id; a name works too when only one kind of device had it):
 
 - an emulator comes back with every setting it had (memory, storage, device), written from its
   saved `config.ini`; it needs neither `avdmanager` nor `sdkmanager`, only its system image, and
   the emulator makes a fresh data disk on first boot;
 - a simulator is made with `simctl create`, with the same device type and runtime.
 
-Its task may be done, but you asked for it back: later scans keep a recreated device until you
-remove it. `clean --json` returns the same `device` for each removed device.
+Its task may be done, but you asked for it back: later scans keep a recreated device, and only
+`clean --id` removes it again. If the history can't be read, devices that would be removed wait for
+review instead. `clean --json` returns each removed device's `device`: `recreate` (the mobclean
+command) and `manual` (the same without mobclean: `simctl create`, or `sdkmanager` and `avdmanager`
+for the image and profile only). `history --json` records carry `event`: `removed` or `recreated`.
 
 ## Agent skill
 

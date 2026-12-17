@@ -132,10 +132,7 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 				continue
 			}
 		}
-		dir := filepath.Dir(d.DataPath)
-		if d.DataPath == "" {
-			dir = filepath.Join(home(), "Library", "Developer", "CoreSimulator", "Devices", d.UDID)
-		}
+		dir := simDeviceDir(d)
 		udid := d.UDID
 		items = append(items, &Item{
 			Category: CatSimulator, Name: d.Name, Path: dir, Bytes: d.DataPathSize, Verdict: verdict, Reason: reason,
@@ -202,4 +199,13 @@ func scanAgentData() []*Item {
 		})
 	}
 	return items
+}
+
+// simDeviceDir is a simulator's folder, as simctl reports it (it may live on
+// another volume through a symlink), or the default place.
+func simDeviceDir(d simDevice) string {
+	if d.DataPath != "" {
+		return filepath.Dir(d.DataPath)
+	}
+	return filepath.Join(home(), "Library", "Developer", "CoreSimulator", "Devices", d.UDID)
 }

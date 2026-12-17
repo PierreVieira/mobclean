@@ -52,18 +52,62 @@ func TestFindRemovedDevice(t *testing.T) {
 	dev := &DeviceConfig{Kind: "ios-simulator"}
 	recs := []HistoryRecord{ // newest first
 		{Event: EventRecreated, Name: "A", ID: "new"},
-		{Name: "A", ID: "old2", Device: dev},
-		{Name: "A", ID: "old1", Device: dev},
-		{Name: "worktree", ID: "w"},
+		{Event: EventRemoved, Category: CatSimulator, Name: "A", ID: "old2", Device: dev},
+		{Event: EventRemoved, Category: CatSimulator, Name: "A", ID: "old1", Device: dev},
+		{Event: EventRemoved, Name: "worktree", ID: "w"},
+		{Event: EventRemoved, Category: CatAVD, Name: "Task_x", ID: "avd1", Device: dev},
+		{Event: EventRemoved, Category: CatSimulator, Name: "Task_x", ID: "sim1", Device: dev},
 	}
-	if r, ok := FindRemovedDevice(recs, "A"); !ok || r.ID != "old2" {
-		t.Fatalf("got %+v %v; want the newest removal, not the recreate event", r, ok)
+	if r, err := FindRemovedDevice(recs, "A"); err != nil || r.ID != "old2" {
+		t.Fatalf("got %+v %v; want the newest removal, not the recreate event", r, err)
 	}
-	if _, ok := FindRemovedDevice(recs, "worktree"); ok {
+	if _, err := FindRemovedDevice(recs, "worktree"); err == nil {
 		t.Fatal("a record without a device can't be recreated")
 	}
-	if r, ok := FindRemovedDevice(recs, "old1"); !ok || r.ID != "old1" {
+	if r, err := FindRemovedDevice(recs, "old1"); err != nil || r.ID != "old1" {
 		t.Fatal("an id finds its record")
+	}
+	_, err := FindRemovedDevice(recs, "Task_x")
+	if err == nil || !strings.Contains(err.Error(), "avd1") || !strings.Contains(err.Error(), "sim1") {
+		t.Fatalf("an emulator and a simulator sharing a name must be told apart by id: %v", err)
+	}
+	if r, err := FindRemovedDevice(recs, "sim1"); err != nil || r.Category != CatSimulator {
+		t.Fatal("their ids still work")
+	}
+}
+
+func TestRecreatedKeepCanStillBeRemovedByID(t *testing.T) {
+	it := &Item{ID: "new", Category: CatAVD, Verdict: Remove, remove: func() error { return nil }}
+	keepRecreated([]*Item{it}, []HistoryRecord{{Event: EventRecreated, ID: "new"}})
+	if targets, _ := Select([]*Item{it}, nil, true); len(targets) != 0 {
+		t.Fatal("a recreated device is never removed by a plain clean")
+	}
+	if targets, skipped := Select([]*Item{it}, []string{"new"}, false); len(targets) != 1 || len(skipped) != 0 {
+		t.Fatal("naming it by --id removes it")
+	}
+}
+
+func TestDistrustDevicesWhenHistoryIsUnreadable(t *testing.T) {
+	items := []*Item{{Category: CatAVD, Verdict: Remove}, {Category: CatWorktree, Verdict: Remove}}
+	distrustDevices(items)
+	if items[0].Verdict != Review || items[1].Verdict != Remove {
+		t.Fatalf("only devices wait for review: %v %v", items[0].Verdict, items[1].Verdict)
+	}
+}
+
+func TestSetRecreateCommandsUsesTheID(t *testing.T) {
+	it := &Item{ID: "ab12", Device: &DeviceConfig{}}
+	SetRecreateCommands([]*Item{it, {ID: "x"}})
+	if it.Device.Recreate != "mobclean recreate ab12" {
+		t.Fatalf("got %q", it.Device.Recreate)
+	}
+}
+
+func TestRecreateAVDWithTheSDKElsewhere(t *testing.T) {
+	// No SDK where mobclean looked: it can't tell the image is missing, so it goes ahead.
+	out, err := recreateAVD("X", map[string]string{"image.sysdir.1": "system-images/android-36/default/arm64-v8a/"}, t.TempDir(), filepath.Join(t.TempDir(), "nosdk"))
+	if err != nil || out == nil {
+		t.Fatalf("got %v", err)
 	}
 }
 
