@@ -47,12 +47,32 @@ REMOVE frees 33.7G. REVIEW holds 4.8G more (--include-review).
 
 ## Install
 
-```bash
-go install github.com/PierreVieira/mobclean@latest
-```
+mobclean is written in [Go](https://go.dev) and installed with Go's own tool, so you need Go first.
 
-Needs macOS, git, and [`gh`](https://cli.github.com) signed in (without it, squash-merged worktrees
-show as REVIEW).
+1. Install Go 1.26 or newer, with [Homebrew](https://brew.sh) or the installer on
+   [go.dev/dl](https://go.dev/dl/):
+
+   ```bash
+   brew install go
+   ```
+
+2. Install mobclean:
+
+   ```bash
+   go install github.com/PierreVieira/mobclean@latest
+   ```
+
+3. `go install` puts the binary in `~/go/bin`. If `mobclean` is not found, add that folder to
+   your `PATH` (in `~/.zshrc`):
+
+   ```bash
+   export PATH="$PATH:$(go env GOPATH)/bin"
+   ```
+
+mobclean also needs macOS, git, and [`gh`](https://cli.github.com) signed in (`gh auth login`).
+Without `gh`, squash-merged worktrees show as REVIEW.
+
+To update, run the `go install` line again.
 
 ## Use
 
