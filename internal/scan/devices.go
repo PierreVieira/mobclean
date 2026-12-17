@@ -97,7 +97,8 @@ func parseSimctl(out string) []simDevice {
 	if json.Unmarshal([]byte(out), &parsed) != nil {
 		return nil
 	}
-	var res []simDevice
+	// Why: non-nil even when empty, so nil only means simctl could not be read.
+	res := []simDevice{}
 	for runtime, devs := range parsed.Devices {
 		for _, d := range devs {
 			d.Runtime = runtime
@@ -150,7 +151,7 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 		}
 		udid := d.UDID
 		items = append(items, &Item{
-			Category: CatSimulator, Name: d.Name, Path: dir, Verdict: verdict, Reason: reason,
+			Category: CatSimulator, Name: d.Name, Path: dir, Bytes: d.DataPathSize, Verdict: verdict, Reason: reason,
 			remove: func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "delete", udid); return err },
 		})
 	}

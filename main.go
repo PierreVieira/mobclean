@@ -78,7 +78,7 @@ func main() {
 	fs.Var((*listFlag)(&opts.WorktreeDirs), "worktree-dir", "extra folder, relative to a repo, where agents put worktrees (repeatable)")
 	fs.Var((*listFlag)(&opts.DevicePrefixes), "device-prefix", "only devices named <prefix><task> are task devices, e.g. MyApp_ (repeatable)")
 	fs.DurationVar(&opts.MinIdle, "min-idle", 24*time.Hour, "keep a worktree with no commits yet if it was active within this time")
-	fs.DurationVar(&opts.SimIdle, "sim-idle", 30*24*time.Hour, "list a simulator not tied to a task for review when unused this long")
+	fs.DurationVar(&opts.SimIdle, "sim-idle", 30*24*time.Hour, "list a simulator not tied to a task for review when unused this long (0 turns it off)")
 	fs.IntVar(&opts.PRLimit, "pr-limit", 500, "how many recent pull requests to look up per repository")
 	fs.BoolVar(&opts.All, "all", false, "also list devices and DerivedData that are kept")
 	fs.BoolVar(&includeReview, "include-review", false, "clean: also remove REVIEW items")

@@ -36,17 +36,24 @@ func scanXcode(procs ProcessIndex, simulators []simDevice, now time.Time) []*Ite
 // decideIdleSimulator is the verdict on a simulator not tied to a task.
 // include is false when it is not worth listing.
 func decideIdleSimulator(d simDevice, now time.Time, idle time.Duration) (verdict Verdict, reason string, include bool) {
-	if d.State == "Booted" {
+	switch {
+	case d.State == "Booted":
 		return Keep, "running", false
-	}
-	if d.LastUsedAt == "" {
-		if d.DataPathSize < idleSimulatorMinBytes {
-			return Keep, "never booted", false
-		}
+	case idle <= 0:
+		return Keep, "idle check off (--sim-idle 0)", false
+	case d.LastUsedAt == "" && d.DataPathSize == 0:
+		// Why: Xcode versions before 15 report neither field.
+		return Keep, "this Xcode does not report when it was used", false
+	case d.LastUsedAt == "" && d.DataPathSize < idleSimulatorMinBytes:
+		return Keep, "never booted", false
+	case d.LastUsedAt == "":
 		return Review, "no record of its last use", true
 	}
 	last, err := time.Parse(time.RFC3339, d.LastUsedAt)
-	if err != nil || now.Sub(last) < idle {
+	if err != nil {
+		return Keep, "last use unreadable: " + d.LastUsedAt, false
+	}
+	if now.Sub(last) < idle {
 		return Keep, "used recently", false
 	}
 	days := int(now.Sub(last).Hours() / 24)
@@ -133,7 +140,7 @@ func scanRuntimes(simulators []simDevice) []*Item {
 var supportVersion = regexp.MustCompile(`(\d+(?:\.\d+)+)`)
 
 // staleDeviceSupport returns, per device model, every DeviceSupport folder
-// older than the newest one: "iPhone15,4 27.2.1 (24B156)" or "17.2 (21C62)".
+// older than the newest one: "iPhone15,4 27.2.1 (24B156)".
 func staleDeviceSupport(names []string) []string {
 	type entry struct{ name, model, version string }
 	var entries []entry
@@ -144,6 +151,10 @@ func staleDeviceSupport(names []string) []string {
 			continue
 		}
 		e := entry{name: n, model: strings.TrimSpace(n[:loc[0]]), version: n[loc[0]:loc[1]]}
+		if e.model == "" {
+			// Why: the old "17.2 (21C62)" format does not say which device it came from.
+			continue
+		}
 		entries = append(entries, e)
 		if cur, ok := newest[e.model]; !ok || compareVersions(e.version, cur) > 0 {
 			newest[e.model] = e.version
@@ -176,8 +187,8 @@ func scanDeviceSupport(xcodeDir string) []*Item {
 		for _, n := range staleDeviceSupport(names) {
 			path := filepath.Join(p, n)
 			items = append(items, &Item{
-				Category: CatXcode, Name: filepath.Base(p) + "/" + n, Path: path, Verdict: Remove,
-				Reason: "symbols of a system version your device moved past (Xcode copies them again if a device on it connects)",
+				Category: CatXcode, Name: filepath.Base(p) + "/" + n, Path: path, Verdict: Review,
+				Reason: "symbols of an older system version of this device model (another device of it may still run that version; Xcode copies them again when it connects)",
 				remove: func() error { return os.RemoveAll(path) },
 			})
 		}
@@ -207,68 +218,103 @@ func scanArchives(root string, now time.Time) []*Item {
 }
 
 type ideApp struct {
-	path, version string
+	path, version, channel string
 }
 
-func appVersion(app string) string {
-	v, _ := gitx.Run("", nil, "plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", filepath.Join(app, "Contents", "Info.plist"))
-	return strings.TrimSpace(v)
+func plistValue(app, key string) (string, error) {
+	v, err := gitx.Run("", nil, "plutil", "-extract", key, "raw", "-o", "-", filepath.Join(app, "Contents", "Info.plist"))
+	return strings.TrimSpace(v), err
 }
 
-// olderApps returns every copy of an app but the newest one, and the one
-// that is current (Xcode's xcode-select), which is never older.
-func olderApps(apps []ideApp, current string) []ideApp {
-	if len(apps) < 2 {
-		return nil
+// ideBundles are the apps whose older copies are reported, by bundle identifier.
+var ideBundles = map[string]string{
+	"com.apple.dt.Xcode":        "Xcode",
+	"com.google.android.studio": "Android Studio",
+}
+
+// readIDEApp reads a copy of Xcode or Android Studio. ok is false for any
+// other app (Xcodes.app, a Preview with its own identifier), a symlink and a
+// bundle whose version cannot be read.
+func readIDEApp(path string) (app ideApp, label string, ok bool) {
+	if st, err := os.Lstat(path); err != nil || st.Mode()&os.ModeSymlink != 0 {
+		return app, "", false
 	}
-	newest := apps[0]
-	for _, a := range apps[1:] {
-		if compareVersions(a.version, newest.version) > 0 {
-			newest = a
+	id, err := plistValue(path, "CFBundleIdentifier")
+	if label = ideBundles[id]; err != nil || label == "" {
+		return app, "", false
+	}
+	version, err := plistValue(path, "CFBundleShortVersionString")
+	if err != nil || version == "" {
+		return app, "", false
+	}
+	channel := id
+	if n := strings.ToLower(filepath.Base(path)); strings.Contains(n, "beta") || strings.Contains(n, "preview") {
+		// Why: a beta is installed next to the release on purpose; each is compared with its own kind.
+		channel += "-beta"
+	}
+	return ideApp{path: path, version: version, channel: channel}, label, true
+}
+
+// olderApps returns, per release channel, every copy whose version is lower
+// than the newest one of that channel, except current (xcode-select's).
+func olderApps(apps []ideApp, current string) []ideApp {
+	newest := map[string]string{}
+	for _, a := range apps {
+		if cur, ok := newest[a.channel]; !ok || compareVersions(a.version, cur) > 0 {
+			newest[a.channel] = a.version
 		}
 	}
 	var res []ideApp
 	for _, a := range apps {
-		if a.path != newest.path && a.path != current {
+		if compareVersions(a.version, newest[a.channel]) < 0 && a.path != current {
 			res = append(res, a)
 		}
 	}
 	return res
 }
 
-// scanOldApps reports Xcode and Android Studio copies older than the newest
-// one installed, in /Applications and ~/Applications.
-func scanOldApps(procs ProcessIndex) []*Item {
-	current := ""
-	if out, err := gitx.Run("", nil, "xcode-select", "-p"); err == nil {
-		if i := strings.Index(out, ".app/"); i >= 0 {
-			current = out[:i+len(".app")]
-		}
+// selectedXcode is the real path of the Xcode xcode-select points to.
+func selectedXcode() string {
+	out, err := gitx.Run("", nil, "xcode-select", "-p")
+	if err != nil {
+		return ""
 	}
-	families := []struct{ glob, label string }{
-		{"Xcode*.app", "Xcode"},
-		{"Android Studio*.app", "Android Studio"},
+	if real, err := filepath.EvalSymlinks(strings.TrimSpace(out)); err == nil {
+		out = real
+	}
+	if i := strings.Index(out, ".app/"); i >= 0 {
+		return out[:i+len(".app")]
+	}
+	return ""
+}
+
+// scanOldApps reports copies of Xcode and Android Studio older than another
+// copy of the same channel, in /Applications and ~/Applications.
+func scanOldApps(procs ProcessIndex) []*Item {
+	var apps []ideApp
+	labels := map[string]string{}
+	for _, dir := range []string{"/Applications", filepath.Join(home(), "Applications")} {
+		for _, glob := range []string{"Xcode*.app", "Android Studio*.app"} {
+			found, _ := filepath.Glob(filepath.Join(dir, glob))
+			for _, p := range found {
+				if app, label, ok := readIDEApp(p); ok {
+					apps = append(apps, app)
+					labels[p] = label
+				}
+			}
+		}
 	}
 	var items []*Item
-	for _, f := range families {
-		var apps []ideApp
-		for _, dir := range []string{"/Applications", filepath.Join(home(), "Applications")} {
-			found, _ := filepath.Glob(filepath.Join(dir, f.glob))
-			for _, a := range found {
-				apps = append(apps, ideApp{path: a, version: appVersion(a)})
-			}
+	for _, a := range olderApps(apps, selectedXcode()) {
+		path := a.path
+		verdict, reason := Review, labels[path]+" "+a.version+", older than another copy installed"
+		if by := procs.inside(path); by != "" {
+			verdict, reason = Keep, "running ("+by+")"
 		}
-		for _, a := range olderApps(apps, current) {
-			path := a.path
-			verdict, reason := Review, f.label+" "+a.version+", older than another copy installed"
-			if by := procs.inside(path); by != "" {
-				verdict, reason = Keep, "running ("+by+")"
-			}
-			items = append(items, &Item{
-				Category: CatToolchain, Name: filepath.Base(path) + " " + a.version, Path: path, Verdict: verdict, Reason: reason,
-				remove: func() error { return os.RemoveAll(path) },
-			})
-		}
+		items = append(items, &Item{
+			Category: CatToolchain, Name: filepath.Base(path) + " " + a.version, Path: path, Verdict: verdict, Reason: reason,
+			remove: func() error { return os.RemoveAll(path) },
+		})
 	}
 	return items
 }

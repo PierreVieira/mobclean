@@ -92,10 +92,10 @@ mobclean scan --json                       # for scripts and agents
 | --- | --- |
 | `--repo DIR` | Repository to scan (repeatable). Default: the one you are in. |
 | `--scan-dir DIR` | Scan every repository directly inside DIR (repeatable). |
-| `--device-prefix P` | Devices named `P<task>` are task devices, e.g. `MyApp_`. Without it, mobclean matches device names to task names on its own and leaves unmatched devices alone. |
+| `--device-prefix P` | Devices named `P<task>` are task devices, e.g. `MyApp_`. Without it, mobclean matches device names to task names on its own and leaves unmatched devices alone, except simulators idle for `--sim-idle`. |
 | `--worktree-dir DIR` | Extra folder, relative to a repo, where agents put worktrees. `.claude/worktrees` and `.worktrees` are always checked. |
 | `--min-idle 24h` | Keep a worktree with no commits yet if it was active this recently. |
-| `--sim-idle 720h` | List a simulator not tied to a task for review once it has not been booted for this long. |
+| `--sim-idle 720h` | List a simulator not tied to a task for review once it has not been booted for this long; `0` turns it off. |
 | `--keep-branches` | Keep the local branch of a removed merged worktree. |
 | `--all` | Also list devices and DerivedData that are kept. |
 
@@ -120,7 +120,7 @@ used only if a scanned repository's wrapper names it.
 | iOS simulators | same as emulators | the simulator's runtime is unavailable; any other simulator not booted for `--sim-idle` |
 | Xcode DerivedData | its project folder no longer exists | |
 | Simulator runtimes | | no simulator is built on them (Xcode downloads them again when needed) |
-| Xcode DeviceSupport | versions older than the newest one of the same device model | |
+| Xcode DeviceSupport | | versions older than the newest one of the same device model |
 | Xcode archives | | older than 90 days: they hold the only copy of that build's dSYMs |
 | Xcode and Android Studio apps | | a copy older than another one installed (never the one `xcode-select` points to, nor a running one) |
 | Android Studio | caches and logs of versions you upgraded from | settings and plugins of those versions |
