@@ -83,6 +83,7 @@ private struct Confirm: View {
                 .buttonStyle(.glass)
             Button("Remove \(confirmation.items.count) items") { model.confirmClean() }
                 .keyboardShortcut(.defaultAction)
+                .disabled(!model.canClean)
                 .buttonStyle(.glassProminent)
                 .accessibilityIdentifier("sheet.remove")
         }

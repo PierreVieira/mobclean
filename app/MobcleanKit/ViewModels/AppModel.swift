@@ -353,6 +353,8 @@ public final class AppModel {
         guard let items = pendingConfirmation else { return }
         pendingConfirmation = nil
         startClean(items)
+        // A scan started meanwhile: nothing was cleaned, so the sheet has nothing to show.
+        if !isCleaning { showsCleanSheet = false }
     }
 
     /// Closes the clean sheet. Cleaning goes on in the menu bar; a finished clean is put away.
@@ -368,7 +370,10 @@ public final class AppModel {
 
     /// Back to the last results, once the user has seen how the clean went.
     public func dismissClean() {
-        if !isCleaning { cleanState = .idle }
+        guard !isCleaning else { return }
+        cleanState = .idle
+        // The sheet shows a clean's progress and result: with none, it closes.
+        if pendingConfirmation == nil { showsCleanSheet = false }
     }
 
     static func message(_ error: Error) -> String {

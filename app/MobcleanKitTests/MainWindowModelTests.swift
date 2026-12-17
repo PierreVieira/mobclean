@@ -150,5 +150,22 @@ struct MainWindowModelTests {
         try await eventually { !model.isCleaning }
         model.closeCleanSheet()
         #expect(model.cleanState == .idle)
+
+        // Done in the menu bar while the sheet shows the result closes the sheet too.
+        model.requestCleanConfirmation(of: model.checkedItems(in: .xcode))
+        model.confirmClean()
+        try await eventually { !model.isCleaning }
+        #expect(model.showsCleanSheet)
+        model.dismissClean()
+        #expect(!model.showsCleanSheet)
+
+        // A scan started while the confirmation was up: Remove cleans nothing and the sheet closes.
+        model.requestCleanConfirmation(of: model.checkedItems(in: .gradle))
+        await stub.holdNextScan()
+        model.startScan()
+        model.confirmClean()
+        #expect(!model.isCleaning && !model.showsCleanSheet)
+        try await eventually { await stub.isHolding }
+        await stub.release()
     }
 }
