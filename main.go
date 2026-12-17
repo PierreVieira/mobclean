@@ -1,6 +1,7 @@
 // Command mobclean frees the disk AI coding agents fill on a mobile developer's
 // Mac: worktrees whose PR merged, the Android emulators and iOS simulators made
-// for those tasks, and the Xcode DerivedData their builds left behind.
+// for those tasks, the Xcode DerivedData their builds left behind, and what
+// Xcode, Android Studio and Gradle keep for versions nothing uses anymore.
 package main
 
 import (
@@ -34,10 +35,14 @@ It looks at:
                        or when they hold no commits beyond the default branch
   Leftover folders     empty shells left in .claude/worktrees and similar
   Android emulators    AVDs named after a task (MyApp_<task>) whose task is done
-  iOS simulators       simulators named after a finished task, or whose runtime is gone
+  iOS simulators       simulators named after a finished task, whose runtime is gone,
+                       or not booted for --sim-idle
   Xcode DerivedData    folders whose project no longer exists
-  Old toolchains       Android Studio versions you upgraded from, system images no
-                       emulator uses, Gradle versions no scanned repository uses
+  Xcode leftovers      simulator runtimes no simulator uses, DeviceSupport of system
+                       versions your devices moved past, archives over 90 days old
+  Old toolchains       Android Studio versions you upgraded from, older copies of
+                       Xcode and Android Studio, system images no emulator uses,
+                       Gradle versions no scanned repository uses
   Agent data           large agent leftovers, such as Antigravity's browser recordings
 
 Verdicts:
@@ -73,6 +78,7 @@ func main() {
 	fs.Var((*listFlag)(&opts.WorktreeDirs), "worktree-dir", "extra folder, relative to a repo, where agents put worktrees (repeatable)")
 	fs.Var((*listFlag)(&opts.DevicePrefixes), "device-prefix", "only devices named <prefix><task> are task devices, e.g. MyApp_ (repeatable)")
 	fs.DurationVar(&opts.MinIdle, "min-idle", 24*time.Hour, "keep a worktree with no commits yet if it was active within this time")
+	fs.DurationVar(&opts.SimIdle, "sim-idle", 30*24*time.Hour, "list a simulator not tied to a task for review when unused this long (0 turns it off)")
 	fs.IntVar(&opts.PRLimit, "pr-limit", 500, "how many recent pull requests to look up per repository")
 	fs.BoolVar(&opts.All, "all", false, "also list devices and DerivedData that are kept")
 	fs.BoolVar(&includeReview, "include-review", false, "clean: also remove REVIEW items")

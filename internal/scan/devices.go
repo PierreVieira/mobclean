@@ -6,7 +6,9 @@ import (
 	"github.com/PierreVieira/mobclean/internal/gitx"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 )
 
 func slugOfPath(p string) string { return slug(filepath.Base(p)) }
@@ -81,6 +83,11 @@ type simDevice struct {
 	IsAvailable bool   `json:"isAvailable"`
 	Error       string `json:"availabilityError"`
 	DataPath    string `json:"dataPath"`
+	// DataPathSize and LastUsedAt are missing on older Xcode versions.
+	DataPathSize int64  `json:"dataPathSize"`
+	LastUsedAt   string `json:"lastUsedAt"`
+	// Runtime is the key simctl lists the device under.
+	Runtime string `json:"-"`
 }
 
 func parseSimctl(out string) []simDevice {
@@ -90,15 +97,20 @@ func parseSimctl(out string) []simDevice {
 	if json.Unmarshal([]byte(out), &parsed) != nil {
 		return nil
 	}
-	var res []simDevice
-	for _, devs := range parsed.Devices {
-		res = append(res, devs...)
+	// Why: non-nil even when empty, so nil only means simctl could not be read.
+	res := []simDevice{}
+	for runtime, devs := range parsed.Devices {
+		for _, d := range devs {
+			d.Runtime = runtime
+			res = append(res, d)
+		}
 	}
+	sort.Slice(res, func(i, j int) bool { return res[i].Name < res[j].Name })
 	return res
 }
 
-// scanSimulators reports simulators whose runtime is gone and simulators made for a task.
-func scanSimulators(tasks TaskIndex, opts Options) []*Item {
+// loadSimulators lists every simulator; nil when simctl cannot be read.
+func loadSimulators() []simDevice {
 	if !gitx.HasCommand("xcrun") {
 		return nil
 	}
@@ -106,8 +118,14 @@ func scanSimulators(tasks TaskIndex, opts Options) []*Item {
 	if err != nil {
 		return nil
 	}
+	return parseSimctl(out)
+}
+
+// scanSimulators reports simulators whose runtime is gone, simulators made for
+// a task and simulators nobody booted for a long time.
+func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Time) []*Item {
 	var items []*Item
-	for _, d := range parseSimctl(out) {
+	for _, d := range sims {
 		var verdict Verdict
 		var reason string
 		slugs := deviceTaskSlugs(d.Name, opts.DevicePrefixes)
@@ -120,10 +138,12 @@ func scanSimulators(tasks TaskIndex, opts Options) []*Item {
 			verdict, reason = Review, "unavailable ("+d.Error+"); reinstalling its runtime would bring it back"
 		case task != nil || prefixed:
 			verdict, reason = decideDevice(task, d.State == "Booted", prefixed)
-		case opts.All:
-			verdict, reason = Keep, "not tied to a task"
 		default:
-			continue
+			var include bool
+			verdict, reason, include = decideIdleSimulator(d, now, opts.SimIdle)
+			if !include && !opts.All {
+				continue
+			}
 		}
 		dir := filepath.Dir(d.DataPath)
 		if d.DataPath == "" {
@@ -131,7 +151,7 @@ func scanSimulators(tasks TaskIndex, opts Options) []*Item {
 		}
 		udid := d.UDID
 		items = append(items, &Item{
-			Category: CatSimulator, Name: d.Name, Path: dir, Verdict: verdict, Reason: reason,
+			Category: CatSimulator, Name: d.Name, Path: dir, Bytes: d.DataPathSize, Verdict: verdict, Reason: reason,
 			remove: func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "delete", udid); return err },
 		})
 	}
