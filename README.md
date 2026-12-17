@@ -101,10 +101,11 @@ mobclean scan --json                       # for scripts and agents
 | `--no-discover` | Count only the scanned repositories as Gradle users, not every project Spotlight finds. |
 
 A Gradle version counts as used when the wrapper of any project on the Mac names it, or of one of
-its worktrees: mobclean finds the projects with Spotlight, wherever they are, so you don't have to
-scan them all. Where Spotlight can't answer (indexing off), or with `--no-discover`, only the scanned
-repositories count, and a version that ran in the last two weeks is left for review. A version a
-running Gradle process uses is always kept.
+its repository's worktrees: mobclean finds the projects with Spotlight, wherever they are, so you
+don't have to scan them all. A version no project uses but that ran in the last three days is left
+for review, since Spotlight does not see an unplugged disk. Where Spotlight can't answer (indexing
+off), or with `--no-discover`, only the scanned repositories count, and that window is two weeks. A
+version a running Gradle process uses is kept.
 
 ### Verdicts
 
@@ -129,7 +130,7 @@ running Gradle process uses is always kept.
 | Xcode and Android Studio apps | | a copy older than another one installed (never the one `xcode-select` points to, nor a running one) |
 | Android Studio | caches and logs of versions you upgraded from | settings and plugins of those versions |
 | Android SDK system images | | no AVD uses them |
-| Gradle | `caches/<v>`, `daemon/<v>`, `wrapper/dists/gradle-<v>` of versions no project on the Mac uses | without Spotlight: those versions ran in the last two weeks |
+| Gradle | `caches/<v>`, `daemon/<v>`, `wrapper/dists/gradle-<v>` of versions no project on the Mac uses | those versions ran in the last three days (two weeks without Spotlight) |
 | Agent data | | Antigravity browser recordings and backups |
 
 Restoring uncommitted work saved by mobclean:

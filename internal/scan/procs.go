@@ -10,6 +10,7 @@ import (
 type ProcessIndex struct {
 	cwds     []procCwd
 	commands []string
+	psOK     bool      // the command lines could be read
 	exes     []procCwd // cwd holds the executable path
 }
 
@@ -24,6 +25,7 @@ func loadProcesses() ProcessIndex {
 	}
 	if out, err := gitx.Run("", nil, "ps", "-axo", "command="); err == nil {
 		idx.commands = strings.Split(out, "\n")
+		idx.psOK = true
 	}
 	if out, err := gitx.Run("", nil, "ps", "-axo", "pid=,comm="); err == nil {
 		idx.exes = parsePsExes(out)
@@ -95,13 +97,16 @@ func (p ProcessIndex) emulatorRunning(avd string) bool {
 	return false
 }
 
-// gradleRunning tells whether a Gradle process of this version runs: its
-// command line names the version's distribution (gradle-<v>/lib/...).
-func (p ProcessIndex) gradleRunning(version string) bool {
+// gradleRunning tells whether a Gradle process of this version runs: a
+// wrapper distribution's path (gradle-<v>/lib/...) or a daemon's version
+// argument (GradleDaemon <v>, for Homebrew or SDKMAN installs). known is false
+// when the processes could not be listed.
+func (p ProcessIndex) gradleRunning(version string) (running, known bool) {
 	for _, cmd := range p.commands {
-		if strings.Contains(cmd, "/gradle-"+version+"/") {
-			return true
+		if strings.Contains(cmd, "/gradle-"+version+"/") ||
+			strings.HasSuffix(cmd, "GradleDaemon "+version) || strings.Contains(cmd, "GradleDaemon "+version+" ") {
+			return true, p.psOK
 		}
 	}
-	return false
+	return false, p.psOK
 }
