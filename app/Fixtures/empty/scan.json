@@ -1,0 +1,55 @@
+{
+  "items": [
+    {
+      "id": "wt-ios-runner-retry",
+      "category": "Git worktrees",
+      "name": "ios-runner-retry",
+      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/ios-runner-retry",
+      "bytes": 900000000,
+      "verdict": "KEEP",
+      "reason": "PR #1010 open",
+      "reason_code": "pr_open"
+    },
+    {
+      "id": "avd-Medium_Phone",
+      "category": "Android emulators",
+      "name": "Medium_Phone",
+      "path": "~/.android/avd/Medium_Phone.avd",
+      "bytes": 13700000000,
+      "verdict": "KEEP",
+      "reason": "not tied to a task",
+      "reason_code": "not_task_device"
+    },
+    {
+      "id": "avd-Pixel_9",
+      "category": "Android emulators",
+      "name": "Pixel_9",
+      "path": "~/.android/avd/Pixel_9.avd",
+      "bytes": 12100000000,
+      "verdict": "KEEP",
+      "reason": "running now",
+      "reason_code": "running"
+    },
+    {
+      "id": "sim-5E6F7A8B",
+      "category": "iOS simulators",
+      "name": "iPhone 17",
+      "path": "~/Library/Developer/CoreSimulator/Devices/5E6F7A8B",
+      "bytes": 7700000000,
+      "verdict": "KEEP",
+      "reason": "used yesterday",
+      "reason_code": "recently_used"
+    },
+    {
+      "id": "tc-gradle-9.9.3",
+      "category": "Old toolchain versions",
+      "name": "Gradle 9.9.3",
+      "path": "~/.gradle/caches/9.9.3",
+      "bytes": 1200000000,
+      "verdict": "KEEP",
+      "reason": "used by bible-planner and blitz-split",
+      "reason_code": "gradle_used"
+    }
+  ],
+  "problems": []
+}

@@ -1,0 +1,31 @@
+import XCTest
+
+/// Launches the app on a fixture folder of app/Fixtures, never on the real CLI.
+enum AppHarness {
+    static var fixturesRoot: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures", isDirectory: true)
+    }
+
+    @MainActor
+    static func launch(fixture: String, delayMs: Int = 0, extraArguments: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["MOBCLEAN_FIXTURES"] = fixturesRoot.appendingPathComponent(fixture).path
+        app.launchEnvironment["MOBCLEAN_FIXTURE_DELAY_MS"] = String(delayMs)
+        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"] + extraArguments
+        app.launch()
+        return app
+    }
+}
+
+extension XCUIElement {
+    /// Waits for the element, and fails the test with its name if it never comes.
+    @MainActor
+    @discardableResult
+    func waitToAppear(timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        if !waitForExistence(timeout: timeout) {
+            XCTFail("\(self) did not appear", file: file, line: line)
+        }
+        return self
+    }
+}

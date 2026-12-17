@@ -1,0 +1,66 @@
+# mobclean for Mac
+
+The native Mac app of mobclean: a SwiftUI app for macOS 26 (Swift 6) with a menu bar extra, a main
+window and Settings. It runs the mobclean CLI and shows what it found; it never decides what to
+remove on its own.
+
+## Layout
+
+| Folder | What it holds |
+| --- | --- |
+| `project.yml` | The [XcodeGen](https://github.com/yonaskolb/XcodeGen) spec. The `.xcodeproj` is generated, not committed. |
+| `MobcleanKit/` | Everything that is not a view: the `ScannerClient` protocol and its CLI and fixture implementations, decoding, formatting, view models. Covered by the coverage gate. |
+| `Mobclean/` | The app: SwiftUI views and assets. |
+| `MobcleanKitTests/` | Unit tests, with Swift Testing. |
+| `MobcleanUITests/` | End-to-end tests, with XCUITest, on fixtures. |
+| `Fixtures/` | JSON shaped like the CLI's output (see `docs/cli-json.md`), one folder per scenario. |
+| `scripts/coverage-gate.sh` | Fails under 80% line coverage of `MobcleanKit`, measured with `xccov`. |
+
+## Why XcodeGen
+
+A plain YAML spec diffs and reviews well, there are no merge conflicts in a `project.pbxproj`, and
+it needs nothing but `brew install xcodegen`. Tuist would bring its own toolchain and cache for a
+project of four targets.
+
+## Build and test
+
+```bash
+brew install xcodegen
+cd app
+xcodegen generate
+xcodebuild build -project Mobclean.xcodeproj -scheme Mobclean -destination 'platform=macOS'
+```
+
+Unit tests and the coverage gate:
+
+```bash
+xcodebuild test -project Mobclean.xcodeproj -scheme MobcleanKit -destination 'platform=macOS' -resultBundlePath build/unit.xcresult
+scripts/coverage-gate.sh build/unit.xcresult 80
+```
+
+End-to-end tests (they launch the app; the e2e harness points it at `Fixtures/`):
+
+```bash
+xcodebuild test -project Mobclean.xcodeproj -scheme Mobclean -only-testing:MobcleanUITests -destination 'platform=macOS'
+```
+
+The `app` workflow in `.github/workflows/app.yml` runs all of this on a macOS runner.
+
+## Which mobclean it runs
+
+`ScannerFactory` picks the scanner at launch:
+
+- **Fixtures**, when `MOBCLEAN_FIXTURES=<folder>` is set or the app is launched with
+  `-fixtures <folder>`. `MOBCLEAN_FIXTURE_DELAY_MS` slows every step down, to see the scanning and
+  cleaning states. What each file of a fixture folder does is described in `FixtureScanner.swift`.
+- **The CLI** otherwise: the binary named by `MOBCLEAN_CLI`, or `mobclean` on the `PATH`, in
+  `/opt/homebrew/bin`, `/usr/local/bin` or `~/go/bin`. Bundling the CLI inside the app comes later.
+
+To run the app on fixtures from Xcode, add `-fixtures $(SRCROOT)/Fixtures/standard` to the scheme's
+launch arguments.
+
+## Sandbox and distribution
+
+Not decided here: `docs/distribution.md` says whether the Mac App Store sandbox works. Until then
+the app is not sandboxed. Launching the CLI and reading folders stay behind `ScannerClient`, so
+that decision changes one implementation, not the views.

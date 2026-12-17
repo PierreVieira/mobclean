@@ -1,0 +1,223 @@
+import Foundation
+
+/// How to make a removed emulator or simulator again.
+public struct DeviceConfig: Codable, Hashable, Sendable {
+    /// "android-emulator" or "ios-simulator".
+    public var kind: String
+    public var deviceType: String?
+    public var runtime: String?
+    /// The mobclean command that recreates it, empty.
+    public var recreate: String?
+    /// The same without mobclean.
+    public var manual: String?
+    /// What recreating does not bring back, or what it needs first.
+    public var note: String?
+
+    public init(kind: String, deviceType: String? = nil, runtime: String? = nil, recreate: String? = nil,
+                manual: String? = nil, note: String? = nil) {
+        self.kind = kind
+        self.deviceType = deviceType
+        self.runtime = runtime
+        self.recreate = recreate
+        self.manual = manual
+        self.note = note
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case kind, runtime, recreate, manual, note
+        case deviceType = "device_type"
+    }
+
+    public var isAndroid: Bool { kind == "android-emulator" }
+}
+
+/// What `clean --id … --yes --json` prints: one object, whatever happened.
+public struct CleanResult: Codable, Hashable, Sendable {
+    public struct Removed: Codable, Hashable, Sendable, Identifiable {
+        public var id: String
+        public var name: String
+        public var path: String
+        public var bytes: Int64
+        public var backupRef: String?
+        public var device: DeviceConfig?
+
+        public init(id: String, name: String, path: String = "", bytes: Int64, backupRef: String? = nil,
+                    device: DeviceConfig? = nil) {
+            self.id = id
+            self.name = name
+            self.path = path
+            self.bytes = bytes
+            self.backupRef = backupRef
+            self.device = device
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case id, name, path, bytes, device
+            case backupRef = "backup_ref"
+        }
+    }
+
+    public struct Failed: Codable, Hashable, Sendable, Identifiable {
+        public var id: String
+        public var name: String
+        public var error: String
+
+        public init(id: String, name: String, error: String) {
+            self.id = id
+            self.name = name
+            self.error = error
+        }
+    }
+
+    public struct Skipped: Codable, Hashable, Sendable, Identifiable {
+        public var id: String
+        public var name: String?
+        public var reason: String
+
+        public init(id: String, name: String? = nil, reason: String) {
+            self.id = id
+            self.name = name
+            self.reason = reason
+        }
+    }
+
+    public var removed: [Removed]
+    public var failed: [Failed]
+    public var skipped: [Skipped]
+    /// What the removals free, clones and hard links counted once.
+    public var freedBytes: Int64
+    /// Free space before and after; 0 when unknown.
+    public var freeBefore: Int64
+    public var freeAfter: Int64
+    /// Set when clean could not run at all; nothing was removed.
+    public var error: String?
+
+    public init(removed: [Removed] = [], failed: [Failed] = [], skipped: [Skipped] = [], freedBytes: Int64 = 0,
+                freeBefore: Int64 = 0, freeAfter: Int64 = 0, error: String? = nil) {
+        self.removed = removed
+        self.failed = failed
+        self.skipped = skipped
+        self.freedBytes = freedBytes
+        self.freeBefore = freeBefore
+        self.freeAfter = freeAfter
+        self.error = error
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case removed, failed, skipped, error
+        case freedBytes = "freed_bytes"
+        case freeBefore = "free_before"
+        case freeAfter = "free_after"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        removed = try c.decodeIfPresent([Removed].self, forKey: .removed) ?? []
+        failed = try c.decodeIfPresent([Failed].self, forKey: .failed) ?? []
+        skipped = try c.decodeIfPresent([Skipped].self, forKey: .skipped) ?? []
+        freedBytes = try c.decodeIfPresent(Int64.self, forKey: .freedBytes) ?? 0
+        freeBefore = try c.decodeIfPresent(Int64.self, forKey: .freeBefore) ?? 0
+        freeAfter = try c.decodeIfPresent(Int64.self, forKey: .freeAfter) ?? 0
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+    }
+
+    /// Every item went.
+    public var isComplete: Bool { error == nil && failed.isEmpty && skipped.isEmpty }
+}
+
+/// One record of `history --json`: an item clean removed, or a device made again.
+public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
+    public enum Event: String, Codable, Sendable {
+        case removed, recreated, restored
+
+        public init(from decoder: Decoder) throws {
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            self = Event(rawValue: raw) ?? .removed
+        }
+    }
+
+    public var id: String { "\(event.rawValue)|\(itemID)|\(time.timeIntervalSince1970)" }
+    public var time: Date
+    public var event: Event
+    public var itemID: String
+    public var category: String
+    public var name: String
+    public var path: String
+    public var bytes: Int64
+    public var backupRef: String?
+    public var device: DeviceConfig?
+
+    public init(time: Date, event: Event = .removed, itemID: String, category: String, name: String, path: String = "",
+                bytes: Int64 = 0, backupRef: String? = nil, device: DeviceConfig? = nil) {
+        self.time = time
+        self.event = event
+        self.itemID = itemID
+        self.category = category
+        self.name = name
+        self.path = path
+        self.bytes = bytes
+        self.backupRef = backupRef
+        self.device = device
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case time, event, category, name, path, bytes, device
+        case itemID = "id"
+        case backupRef = "backup_ref"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        time = try c.decode(Date.self, forKey: .time)
+        // Records before CLI 0.7.0 have no event: they are removals.
+        event = try c.decodeIfPresent(Event.self, forKey: .event) ?? .removed
+        itemID = try c.decode(String.self, forKey: .itemID)
+        category = try c.decodeIfPresent(String.self, forKey: .category) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? itemID
+        path = try c.decodeIfPresent(String.self, forKey: .path) ?? ""
+        bytes = try c.decodeIfPresent(Int64.self, forKey: .bytes) ?? 0
+        backupRef = try c.decodeIfPresent(String.self, forKey: .backupRef)
+        device = try c.decodeIfPresent(DeviceConfig.self, forKey: .device)
+    }
+
+    public static func decodeList(_ data: Data) throws -> [HistoryRecord] {
+        try JSONCoding.decoder.decode([HistoryRecord].self, from: data)
+    }
+}
+
+/// What `recreate --json` prints.
+public struct RecreateResult: Codable, Hashable, Sendable {
+    public var name: String
+    public var kind: String
+    public var id: String
+    public var path: String
+
+    public init(name: String, kind: String, id: String, path: String) {
+        self.name = name
+        self.kind = kind
+        self.id = id
+        self.path = path
+    }
+}
+
+enum JSONCoding {
+    /// The CLI writes Go's RFC 3339 times, with or without fractional seconds.
+    static var decoder: JSONDecoder {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .custom { decoder in
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            if let date = parseDate(raw) { return date }
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Bad date \(raw)"))
+        }
+        return d
+    }
+
+    static func parseDate(_ raw: String) -> Date? {
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = withFraction.date(from: raw) { return d }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        return plain.date(from: raw)
+    }
+}

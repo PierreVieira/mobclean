@@ -1,0 +1,212 @@
+{
+  "items": [
+    {
+      "id": "wt-watch-page-drag-minimize",
+      "category": "Git worktrees",
+      "name": "watch-page-drag-minimize",
+      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/watch-page-drag-minimize",
+      "bytes": 2100000000,
+      "verdict": "REMOVE",
+      "reason": "PR #1006 merged",
+      "reason_code": "pr_merged",
+      "details": {
+        "pr": "#1006",
+        "pr_state": "merged",
+        "branch": "feature/watch-page-drag",
+        "commits": 6,
+        "uncommitted": 0
+      }
+    },
+    {
+      "id": "wt-remove-compose-multiplatform",
+      "category": "Git worktrees",
+      "name": "remove-compose-multiplatform",
+      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/remove-compose-multiplatform",
+      "bytes": 3400000000,
+      "verdict": "REMOVE",
+      "reason": "PR #1011 merged",
+      "reason_code": "pr_merged"
+    },
+    {
+      "id": "wt-shared-strings",
+      "category": "Git worktrees",
+      "name": "shared-strings",
+      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/shared-strings",
+      "bytes": 1800000000,
+      "verdict": "REMOVE",
+      "reason": "PR #1008 merged",
+      "reason_code": "pr_merged"
+    },
+    {
+      "id": "wt-reader-prefetch",
+      "category": "Git worktrees",
+      "name": "reader-prefetch",
+      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/reader-prefetch",
+      "bytes": 20000000,
+      "verdict": "REMOVE",
+      "reason": "No commits beyond main, idle 3 days",
+      "reason_code": "no_commits"
+    },
+    {
+      "id": "wt-episode-parts",
+      "category": "Git worktrees",
+      "name": "episode-parts",
+      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/episode-parts",
+      "bytes": 1200000000,
+      "verdict": "REVIEW",
+      "reason": "PR #1009 merged, but 2 commits were made after it",
+      "reason_code": "commits_after_merge"
+    },
+    {
+      "id": "wt-mac-app-sandbox",
+      "category": "Git worktrees",
+      "name": "mac-app-sandbox",
+      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/mac-app-sandbox",
+      "bytes": 2100000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits"
+    },
+    {
+      "id": "wt-ios-runner-retry",
+      "category": "Git worktrees",
+      "name": "ios-runner-retry",
+      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/ios-runner-retry",
+      "bytes": 900000000,
+      "verdict": "KEEP",
+      "reason": "PR #1010 open",
+      "reason_code": "pr_open"
+    },
+    {
+      "id": "avd-BiblePlanner_watch_page_drag",
+      "category": "Android emulators",
+      "name": "BiblePlanner_watch_page_drag",
+      "path": "~/.android/avd/BiblePlanner_watch_page_drag.avd",
+      "bytes": 13700000000,
+      "verdict": "REMOVE",
+      "reason": "its task's PR #1006 merged",
+      "reason_code": "task_done"
+    },
+    {
+      "id": "avd-Medium_Phone",
+      "category": "Android emulators",
+      "name": "Medium_Phone",
+      "path": "~/.android/avd/Medium_Phone.avd",
+      "bytes": 13700000000,
+      "verdict": "KEEP",
+      "reason": "not tied to a task",
+      "reason_code": "not_task_device"
+    },
+    {
+      "id": "avd-Pixel_9",
+      "category": "Android emulators",
+      "name": "Pixel_9",
+      "path": "~/.android/avd/Pixel_9.avd",
+      "bytes": 12100000000,
+      "verdict": "KEEP",
+      "reason": "running now",
+      "reason_code": "running"
+    },
+    {
+      "id": "sim-9FB93EEE",
+      "category": "iOS simulators",
+      "name": "Store screenshots iphoneduo",
+      "path": "~/Library/Developer/CoreSimulator/Devices/9FB93EEE",
+      "bytes": 11600000000,
+      "verdict": "REVIEW",
+      "reason": "not used for 23 days",
+      "reason_code": "sim_idle"
+    },
+    {
+      "id": "sim-1A2B3C4D",
+      "category": "iOS simulators",
+      "name": "Store screenshots ipad13",
+      "path": "~/Library/Developer/CoreSimulator/Devices/1A2B3C4D",
+      "bytes": 9800000000,
+      "verdict": "REVIEW",
+      "reason": "not used for 23 days",
+      "reason_code": "sim_idle"
+    },
+    {
+      "id": "sim-5E6F7A8B",
+      "category": "iOS simulators",
+      "name": "iPhone 17",
+      "path": "~/Library/Developer/CoreSimulator/Devices/5E6F7A8B",
+      "bytes": 7700000000,
+      "verdict": "KEEP",
+      "reason": "used yesterday",
+      "reason_code": "recently_used"
+    },
+    {
+      "id": "dd-OldDemo-gkqfbwnt",
+      "category": "Xcode DerivedData",
+      "name": "OldDemo-gkqfbwnt",
+      "path": "~/Library/Developer/Xcode/DerivedData/OldDemo-gkqfbwnt",
+      "bytes": 1100000000,
+      "verdict": "REMOVE",
+      "reason": "its project is gone",
+      "reason_code": "project_gone"
+    },
+    {
+      "id": "xc-archive-app-6-1-26",
+      "category": "Xcode leftovers",
+      "name": "Archives / App 6-1-26",
+      "path": "~/Library/Developer/Xcode/Archives/2026-06-01/App 6-1-26.xcarchive",
+      "bytes": 6200000000,
+      "verdict": "REVIEW",
+      "reason": "older than 90 days",
+      "reason_code": "archive_old"
+    },
+    {
+      "id": "tc-xcode-26.4",
+      "category": "Old toolchain versions",
+      "name": "Xcode-26.4.app",
+      "path": "/Applications/Xcode-26.4.app",
+      "bytes": 11800000000,
+      "verdict": "REVIEW",
+      "reason": "older than Xcode 27.3, the one selected",
+      "reason_code": "old_xcode"
+    },
+    {
+      "id": "tc-gradle-9.8.2",
+      "category": "Old toolchain versions",
+      "name": "Gradle 9.8.2 caches",
+      "path": "~/.gradle/caches/9.8.2",
+      "bytes": 21300000000,
+      "verdict": "REMOVE",
+      "reason": "no project on this Mac uses 9.8.2",
+      "reason_code": "gradle_unused"
+    },
+    {
+      "id": "tc-gradle-9.9.1",
+      "category": "Old toolchain versions",
+      "name": "Gradle 9.9.1 caches",
+      "path": "~/.gradle/caches/9.9.1",
+      "bytes": 22200000000,
+      "verdict": "REMOVE",
+      "reason": "no project on this Mac uses 9.9.1",
+      "reason_code": "gradle_unused"
+    },
+    {
+      "id": "tc-AndroidStudio2026.1.1",
+      "category": "Old toolchain versions",
+      "name": "AndroidStudio2026.1.1",
+      "path": "~/Library/Application Support/Google/AndroidStudio2026.1.1",
+      "bytes": 1700000000,
+      "verdict": "REVIEW",
+      "reason": "settings of a version you upgraded from",
+      "reason_code": "studio_upgraded"
+    },
+    {
+      "id": "tc-gradle-9.9.3",
+      "category": "Old toolchain versions",
+      "name": "Gradle 9.9.3",
+      "path": "~/.gradle/caches/9.9.3",
+      "bytes": 1200000000,
+      "verdict": "KEEP",
+      "reason": "used by bible-planner and blitz-split",
+      "reason_code": "gradle_used"
+    }
+  ],
+  "problems": []
+}

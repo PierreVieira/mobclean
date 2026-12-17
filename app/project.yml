@@ -1,0 +1,108 @@
+# XcodeGen spec of the mobclean Mac app. The .xcodeproj is generated from this file
+# (`xcodegen generate`) and not committed. See app/README.md.
+name: Mobclean
+options:
+  bundleIdPrefix: io.github.pierrevieira
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+targets:
+  # Everything that is not a view: the CLI client, decoding, formatting and view models.
+  # The coverage gate measures this framework.
+  MobcleanKit:
+    type: framework
+    platform: macOS
+    sources:
+      - path: MobcleanKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.pierrevieira.mobclean.kit
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+        SKIP_INSTALL: YES
+  Mobclean:
+    type: application
+    platform: macOS
+    sources:
+      - path: Mobclean
+    dependencies:
+      - target: MobcleanKit
+    settings:
+      base:
+        PRODUCT_NAME: mobclean
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.pierrevieira.mobclean
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: mobclean
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Pierre Vieira"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_HARDENED_RUNTIME: YES
+        # The sandbox is decided in docs/distribution.md; process launching and folder
+        # access stay behind ScannerClient so that decision can change them.
+        ENABLE_APP_SANDBOX: NO
+  MobcleanKitTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: MobcleanKitTests
+      - path: Fixtures
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: MobcleanKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.pierrevieira.mobclean.kit-tests
+        GENERATE_INFOPLIST_FILE: YES
+  MobcleanUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: MobcleanUITests
+    dependencies:
+      - target: Mobclean
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.pierrevieira.mobclean.ui-tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Mobclean
+schemes:
+  Mobclean:
+    build:
+      targets:
+        Mobclean: all
+        MobcleanKit: all
+    test:
+      gatherCoverageData: true
+      coverageTargets:
+        - MobcleanKit
+      targets:
+        - MobcleanKitTests
+        - MobcleanUITests
+    run:
+      config: Debug
+  MobcleanKit:
+    build:
+      targets:
+        MobcleanKit: all
+    test:
+      gatherCoverageData: true
+      coverageTargets:
+        - MobcleanKit
+      targets:
+        - MobcleanKitTests

@@ -1,0 +1,123 @@
+import Foundation
+import Testing
+@testable import MobcleanKit
+
+@Suite("Decoding the CLI's JSON")
+struct DecodingTests {
+    @Test func scanEnvelopeWithReasonCodesAndDetails() throws {
+        let report = try ScanReport.decode(Fixtures.data("standard", "scan.json"))
+        #expect(report.items.count == 20)
+        #expect(report.problems.isEmpty)
+        let first = try #require(report.items.first)
+        #expect(first.id == "wt-watch-page-drag-minimize")
+        #expect(first.verdict == .remove)
+        #expect(first.reasonCode == "pr_merged")
+        #expect(first.details?["pr"] == .string("#1006"))
+        #expect(first.details?["commits"] == .number(6))
+        #expect(first.section == .worktrees)
+    }
+
+    @Test func legacyBareArray() throws {
+        let report = try ScanReport.decode(Fixtures.data("legacy-array", "scan.json"))
+        #expect(report.items.count == 4)
+        #expect(report.items.allSatisfy { $0.reasonCode == nil && $0.details == nil })
+    }
+
+    @Test func problems() throws {
+        let report = try ScanReport.decode(Fixtures.data("problems", "scan.json"))
+        #expect(report.problems.map(\.code) == ["gh_not_signed_in", "permission_denied"])
+        #expect(report.problems[1].path == "~/Library/Developer/CoreSimulator")
+    }
+
+    @Test func problemWithErrorFieldAndRoundTrip() throws {
+        let p = try JSONDecoder().decode(ScanProblem.self, from: Data(#"{"error":"boom"}"#.utf8))
+        #expect(p.message == "boom")
+        #expect(p.id == "boom")
+        let again = try JSONDecoder().decode(ScanProblem.self, from: JSONEncoder().encode(p))
+        #expect(again == p)
+    }
+
+    @Test func unknownVerdictIsKeptAndMissingFieldsDefault() throws {
+        let json = #"[{"id":"x","verdict":"MAYBE"},{"id":"y","verdict":"review"}]"#
+        let report = try ScanReport.decode(Data(json.utf8))
+        #expect(report.items[0].verdict == .keep)
+        #expect(report.items[0].name == "x")
+        #expect(report.items[0].bytes == 0)
+        #expect(report.items[1].verdict == .review)
+    }
+
+    @Test func oddDetailsDoNotFailTheScan() throws {
+        let json = #"[{"id":"x","verdict":"REMOVE","details":["not","an","object"]}]"#
+        let report = try ScanReport.decode(Data(json.utf8))
+        #expect(report.items[0].details == nil)
+    }
+
+    @Test func itemRoundTrips() throws {
+        let item = Item(id: "a", category: "Git worktrees", name: "a", path: "/a", bytes: 5, verdict: .review,
+                        reason: "r", reasonCode: "c", details: ["k": .bool(true)], backupRef: "refs/mobclean/a")
+        let again = try JSONDecoder().decode(Item.self, from: JSONEncoder().encode(item))
+        #expect(again == item)
+    }
+
+    @Test func brokenScanThrows() {
+        #expect(throws: (any Error).self) { try ScanReport.decode(Data("nope".utf8)) }
+    }
+
+    @Test func cleanResult() throws {
+        let r = try JSONDecoder().decode(CleanResult.self, from: Fixtures.data("clean-errors", "clean.json"))
+        #expect(r.removed.map(\.id) == ["wt-watch-page-drag-minimize"])
+        #expect(r.failed.first?.error.contains("running") == true)
+        #expect(r.freedBytes == 2_100_000_000)
+        #expect(r.freeBefore == 257_000_000_000)
+        #expect(!r.isComplete)
+        #expect(CleanResult(removed: [.init(id: "a", name: "a", bytes: 1)]).isComplete)
+    }
+
+    @Test func cleanResultWithOnlyAnError() throws {
+        let r = try JSONDecoder().decode(CleanResult.self, from: Data(#"{"error":"no such id"}"#.utf8))
+        #expect(r.removed.isEmpty && r.failed.isEmpty && r.skipped.isEmpty)
+        #expect(r.error == "no such id")
+        #expect(!r.isComplete)
+    }
+
+    @Test func history() throws {
+        let recs = try HistoryRecord.decodeList(Fixtures.data("standard", "history.json"))
+        #expect(recs.count == 2)
+        #expect(recs[0].backupRef == "refs/mobclean/bp-hero")
+        #expect(recs[1].device?.isAndroid == true)
+        #expect(recs[1].device?.recreate == "mobclean recreate avd-BiblePlanner_bp_hero")
+        #expect(recs[0].id != recs[1].id)
+    }
+
+    @Test func historyBeforeEventsAndFractionalTimes() throws {
+        let json = #"[{"time":"2026-12-01T10:00:00.123456789Z","id":"a"},{"time":"2026-12-01T10:00:00Z","id":"b","event":"recreated"},{"time":"2026-12-01T10:00:00Z","id":"c","event":"teleported"}]"#
+        let recs = try HistoryRecord.decodeList(Data(json.utf8))
+        #expect(recs.map(\.event) == [.removed, .recreated, .removed])
+        #expect(recs[0].name == "a")
+        #expect(abs(recs[0].time.timeIntervalSince(recs[1].time)) < 1)
+    }
+
+    @Test func historyWithBadTimeThrows() {
+        #expect(throws: (any Error).self) {
+            try HistoryRecord.decodeList(Data(#"[{"time":"yesterday","id":"a"}]"#.utf8))
+        }
+    }
+
+    @Test func historyRoundTrips() throws {
+        let rec = HistoryRecord(time: Date(timeIntervalSince1970: 1_800_000_000), itemID: "a", category: "c", name: "n",
+                                device: DeviceConfig(kind: "ios-simulator", deviceType: "t", runtime: "r"))
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .iso8601
+        let again = try HistoryRecord.decodeList(enc.encode([rec]))
+        #expect(again == [rec])
+        #expect(again[0].device?.isAndroid == false)
+    }
+
+    @Test func jsonValueText() throws {
+        let v = try JSONDecoder().decode(JSONValue.self, from: Data(#"{"b":[1,2.5,true,null],"a":"x"}"#.utf8))
+        #expect(v.displayText == "a: x, b: 1, 2.5, Yes, —")
+        #expect(JSONValue.bool(false).displayText == "No")
+        let again = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(v))
+        #expect(again == v)
+    }
+}
