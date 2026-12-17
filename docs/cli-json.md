@@ -186,7 +186,7 @@ comes with the verdict in its row, except when a [downgrade](#downgrades) lowere
 | `studio_old_caches` | REMOVE | Old toolchain versions | Caches of an Android Studio version you upgraded from. |
 | `studio_old_logs` | REMOVE | Old toolchain versions | Logs of an Android Studio version you upgraded from. |
 | `studio_old_settings` | REVIEW | Old toolchain versions | Settings and plugins of an Android Studio version you upgraded from. |
-| `image_unused` | REVIEW | Old toolchain versions | An Android system image no emulator uses, in `ANDROID_AVD_HOME` or the default `~/.android/avd`. None is listed when no emulator is found at all. |
+| `image_unused` | REVIEW | Old toolchain versions | An Android system image no emulator uses, in `ANDROID_AVD_HOME`, `$ANDROID_USER_HOME/avd` or `~/.android/avd` (each emulator found through its `.ini`, wherever its folder is). None is listed when no emulator is found at all (`avds_not_found`). |
 | `gradle_unused` | REMOVE | Old toolchain versions | A Gradle version no project uses. |
 | `gradle_recent_run` | REVIEW | Old toolchain versions | No known project uses it, but it ran recently. |
 | `gradle_running` | KEEP | Old toolchain versions | A Gradle process of that version is running. |
@@ -339,6 +339,7 @@ Problem codes:
 | `gh_unavailable` | Git worktrees, Android emulators, iOS simulators | `gh` failed for `path`: signed out, offline, or no GitHub remote. Same consequence. |
 | `simctl_failed` | iOS simulators, Xcode leftovers | Xcode is selected (`xcode-select -p`) but `xcrun simctl` failed, for example because the Xcode license is not accepted (`sudo xcodebuild -license`): no simulator and no simulator runtime is listed. |
 | `spotlight_off` | Old toolchain versions | Spotlight found no Gradle project and indexing is off on the Data volume, so only the scanned repositories count as using a Gradle version. |
+| `avds_not_found` | Old toolchain versions | The SDK has system images but no emulator was found (in `ANDROID_AVD_HOME`, `$ANDROID_USER_HOME/avd` or `~/.android/avd`): images are not checked, since every one would look unused. |
 | `history_unreadable` | Android emulators, iOS simulators | The history can't be read: devices that would be removed are downgraded to REVIEW (`downgrade: history_unreadable`). |
 
 ## device

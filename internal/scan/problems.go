@@ -30,11 +30,12 @@ const (
 	ProblemSimctlFailed      = "simctl_failed"
 	ProblemSpotlightOff      = "spotlight_off"
 	ProblemHistoryUnreadable = "history_unreadable"
+	ProblemAVDsNotFound      = "avds_not_found"
 )
 
 // ProblemCodes lists every code, for the docs test.
 var ProblemCodes = []string{ProblemFetchTimeout, ProblemFetchFailed, ProblemGHMissing, ProblemGHUnavailable,
-	ProblemSimctlFailed, ProblemSpotlightOff, ProblemHistoryUnreadable}
+	ProblemSimctlFailed, ProblemSpotlightOff, ProblemHistoryUnreadable, ProblemAVDsNotFound}
 
 // problems collects what a scan could not read.
 type problems struct{ list []Problem }
