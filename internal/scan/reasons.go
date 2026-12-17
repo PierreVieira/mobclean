@@ -49,6 +49,7 @@ const (
 	CodeNoUsageInfo       ReasonCode = "no_usage_info"
 	CodeLastUseUnreadable ReasonCode = "last_use_unreadable"
 	CodeRecreated         ReasonCode = "recreated"
+	CodeRestored          ReasonCode = "restored"
 )
 
 // Xcode DerivedData and leftovers.
@@ -105,7 +106,7 @@ var codeVerdicts = []struct {
 	{CodeTaskPROpen, Keep}, {CodeTaskPRMerged, Remove}, {CodeTaskPRClosed, Remove}, {CodeTaskDone, Remove},
 	{CodeTaskBranch, Keep}, {CodeTaskUnknown, Review}, {CodeSimUnavailable, Review},
 	{CodeIdleSimulator, Review}, {CodeIdleNoRecord, Review}, {CodeUsedRecently, Keep}, {CodeNeverBooted, Keep},
-	{CodeIdleCheckOff, Keep}, {CodeNoUsageInfo, Keep}, {CodeLastUseUnreadable, Keep}, {CodeRecreated, Keep},
+	{CodeIdleCheckOff, Keep}, {CodeNoUsageInfo, Keep}, {CodeLastUseUnreadable, Keep}, {CodeRecreated, Keep}, {CodeRestored, Keep},
 	{CodeProjectGone, Remove}, {CodeProjectExists, Keep}, {CodeRuntimeUnused, Review},
 	{CodeDeviceSupportOld, Review}, {CodeArchiveOld, Review}, {CodeOlderAppCopy, Review}, {CodeAppRunning, Keep},
 	{CodeStudioOldCaches, Remove}, {CodeStudioOldLogs, Remove}, {CodeStudioOldSettings, Review},

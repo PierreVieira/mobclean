@@ -108,6 +108,9 @@ type HistoryRecord struct {
 	// (records before 1.0 have neither).
 	Repo   string `json:"repo,omitempty"`
 	Branch string `json:"branch,omitempty"`
+	// Head is the commit a worktree was on, so restore can bring it back
+	// after clean deleted its branch.
+	Head string `json:"head,omitempty"`
 }
 
 // HistoryPath is where clean keeps what it removed: one JSON record per line.
@@ -142,7 +145,7 @@ func appendRecord(it *Item, event string, now time.Time) error {
 	rec := HistoryRecord{Time: JSONTime(now), Event: event, ID: it.ID, Category: it.Category, Name: it.Name, Path: it.Path,
 		Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device}
 	if it.Category == CatWorktree {
-		rec.Repo, rec.Branch = it.repo, it.Details.Branch
+		rec.Repo, rec.Branch, rec.Head = it.repo, it.Details.Branch, it.head
 	}
 	if err := json.NewEncoder(f).Encode(rec); err != nil {
 		f.Close()

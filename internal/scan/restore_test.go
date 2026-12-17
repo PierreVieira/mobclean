@@ -150,3 +150,118 @@ func TestFindRemovedWorktree(t *testing.T) {
 		t.Fatal("an emulator is no worktree")
 	}
 }
+
+// removedMergedWorktree removes a clean worktree whose PR merged, as clean
+// does: REMOVE, and its branch deleted.
+func removedMergedWorktree(t *testing.T) (repo string, rec HistoryRecord) {
+	t.Helper()
+	t.Setenv("MOBCLEAN_HOME", t.TempDir())
+	repo = newRepo(t)
+	wt := filepath.Join(repo, ".claude", "worktrees", "merged")
+	mustGit(t, repo, "worktree", "add", "-q", "-b", "feature/merged", wt)
+	writeFile(t, filepath.Join(wt, "b.txt"), "b")
+	mustGit(t, wt, "add", ".")
+	mustGit(t, wt, "commit", "-q", "-m", "work")
+	head := mustGit(t, wt, "rev-parse", "HEAD")
+	prs := PRIndex{byBranch: map[string]PR{"feature/merged": {Number: 5, State: "MERGED", HeadRefOid: head}}}
+	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
+	it := itemAt(t, items, wt)
+	if it.Verdict != Remove {
+		t.Fatalf("verdict %s", it.Verdict)
+	}
+	it.ID = "m1"
+	if err := it.Delete(); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendHistory(it, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if out := mustGit(t, repo, "branch", "--list", "feature/merged"); out != "" {
+		t.Fatal("clean keeps the branch of a merged worktree")
+	}
+	recs, _ := ReadHistory()
+	if rec, _ = FindRemovedWorktree(recs, "m1"); rec.Head != head {
+		t.Fatalf("record %+v, want head %s", rec, head)
+	}
+	return repo, rec
+}
+
+func TestRestoreBringsBackAMergedWorktreeWhoseBranchWasDeleted(t *testing.T) {
+	_, rec := removedMergedWorktree(t)
+	out, err := Restore(rec, RestoreOptions{}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(out.Path, "b.txt")); err != nil || out.Branch != "feature/merged" || out.Uncommitted != 0 {
+		t.Fatalf("restored %+v, b.txt: %v", out, err)
+	}
+}
+
+func TestARestoredWorktreeIsKeptUntilNamedByID(t *testing.T) {
+	repo, rec := removedMergedWorktree(t)
+	out, err := Restore(rec, RestoreOptions{}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Its PR merged, so a scan would say REMOVE; the user asked for it back.
+	head := mustGit(t, out.Path, "rev-parse", "HEAD")
+	prs := PRIndex{byBranch: map[string]PR{"feature/merged": {Number: 5, State: "MERGED", HeadRefOid: head}}}
+	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
+	it := itemAt(t, items, out.Path)
+	it.ID = itemID(CatWorktree, it.Path, inodeOf(it.Path))
+	recs, _ := ReadHistory()
+	keepRecreated(items, recs)
+	if it.Verdict != Keep || it.ReasonCode != CodeRestored {
+		t.Fatalf("verdict %s %s", it.Verdict, it.ReasonCode)
+	}
+	if targets, _ := Select(items, nil, true); len(targets) != 0 {
+		t.Fatal("a plain clean must not remove a restored worktree")
+	}
+	if targets, _ := Select(items, []string{it.ID}, false); len(targets) != 1 {
+		t.Fatal("clean --id removes it")
+	}
+}
+
+func TestRestoreOntoANewBranchFromTheOldOne(t *testing.T) {
+	// No saved work, its branch kept and checked out elsewhere.
+	t.Setenv("MOBCLEAN_HOME", t.TempDir())
+	repo := newRepo(t)
+	mustGit(t, repo, "branch", "feature/kept")
+	other := filepath.Join(t.TempDir(), "other")
+	mustGit(t, repo, "worktree", "add", "-q", other, "feature/kept")
+	rec := HistoryRecord{Event: EventRemoved, Category: CatWorktree, ID: "k1", Name: "kept",
+		Path: filepath.Join(repo, ".claude", "worktrees", "kept"), Repo: repo, Branch: "feature/kept"}
+	if _, err := Restore(rec, RestoreOptions{}, time.Now()); err == nil || !strings.Contains(err.Error(), "--branch") {
+		t.Fatalf("err %v", err)
+	}
+	out, err := Restore(rec, RestoreOptions{Branch: "feature/kept-2"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := mustGit(t, out.Path, "rev-parse", "HEAD"), mustGit(t, repo, "rev-parse", "feature/kept"); got != want {
+		t.Fatalf("new branch at %s, want the old branch's %s", got, want)
+	}
+}
+
+func TestAFailedRestoreLeavesNothingBehind(t *testing.T) {
+	_, rec := removedMergedWorktree(t)
+	parent := filepath.Join(t.TempDir(), "a")
+	// A worktree add that fails: a file sits where git must make a folder.
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(parent, "file"), "x")
+	if _, err := Restore(rec, RestoreOptions{Path: filepath.Join(parent, "file", "wt")}, time.Now()); err == nil {
+		t.Fatal("the restore should fail")
+	}
+	if out := mustGit(t, rec.Repo, "branch", "--list", "feature/merged"); out != "" {
+		t.Fatal("the branch a failed restore made was left behind")
+	}
+}
+
+func TestRestoreSaysWhyABranchIsMissing(t *testing.T) {
+	rec := HistoryRecord{Event: EventRemoved, Category: CatWorktree, Name: "detached", Path: "/nowhere/wt", Repo: newRepo(t)}
+	if _, err := Restore(rec, RestoreOptions{}, time.Now()); err == nil || !strings.Contains(err.Error(), "detached HEAD") {
+		t.Fatalf("err %v", err)
+	}
+}

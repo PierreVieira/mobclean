@@ -338,6 +338,8 @@ func history(asJSON bool) int {
 		fmt.Printf("%s  %-8s %s  (%s, id %s)\n", r.Time.Local().Format("2006-01-02 15:04"), report.HumanBytes(r.Bytes), r.Name, r.Category, r.ID)
 		if r.BackupRef != "" {
 			fmt.Printf("    uncommitted work saved: %s (mobclean restore %s)\n", r.BackupRef, r.ID)
+		} else if r.Category == scan.CatWorktree {
+			fmt.Printf("    bring it back: mobclean restore %s\n", r.ID)
 		}
 		if r.Device != nil && r.Device.Recreate != "" {
 			fmt.Printf("    recreate (empty): %s\n", r.Device.Recreate)

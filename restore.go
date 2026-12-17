@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/PierreVieira/mobclean/internal/report"
@@ -55,6 +57,11 @@ func restore(args []string) int {
 		if fs.NArg() == 0 {
 			break
 		}
+		// Why: after "--" everything is a name, even one starting with "-".
+		if consumed := rest[:len(rest)-fs.NArg()]; len(consumed) > 0 && consumed[len(consumed)-1] == "--" {
+			names = append(names, fs.Args()...)
+			break
+		}
 		names = append(names, fs.Arg(0))
 		rest = fs.Args()[1:]
 	}
@@ -69,6 +76,11 @@ func restore(args []string) int {
 	if err != nil {
 		return fail(err.Error(), 1)
 	}
+	// Why: restore is short and runs git shielded from Ctrl-C; held signals
+	// let it finish, or undo itself, rather than leave a half-made worktree.
+	held := make(chan os.Signal, 2)
+	signal.Notify(held, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(held)
 	out, err := scan.Restore(rec, opts, time.Now())
 	if err != nil && out == nil {
 		return fail(err.Error(), 1)

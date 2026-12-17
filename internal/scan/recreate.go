@@ -25,14 +25,13 @@ type Recreated struct {
 	Path string `json:"path"`
 }
 
-// FindRemovedDevice is the newest record of a removed device with this id,
-// or with this name when only one kind of device had it. A name two kinds of
-// device share (an emulator and a simulator named after the same task) is
-// ambiguous: the error lists their ids.
-func FindRemovedDevice(recs []HistoryRecord, nameOrID string) (HistoryRecord, error) {
+// findRemoved is the newest removed record with this id, or with this name
+// when every record of that name has the same key (one device kind, one
+// folder); otherwise the error lists their ids. what names the kind of item.
+func findRemoved(recs []HistoryRecord, nameOrID, what string, keep func(HistoryRecord) bool, key func(HistoryRecord) string) (HistoryRecord, error) {
 	var byName []HistoryRecord
 	for _, r := range recs { // newest first
-		if r.Event != EventRemoved || r.Device == nil {
+		if r.Event != EventRemoved || !keep(r) {
 			continue
 		}
 		if r.ID == nameOrID {
@@ -43,18 +42,28 @@ func FindRemovedDevice(recs []HistoryRecord, nameOrID string) (HistoryRecord, er
 		}
 	}
 	if len(byName) == 0 {
-		return HistoryRecord{}, fmt.Errorf("no removed emulator or simulator named %s in mobclean history", nameOrID)
+		return HistoryRecord{}, fmt.Errorf("no removed %s named %s in mobclean history", what, nameOrID)
 	}
 	for _, r := range byName[1:] {
-		if r.Category != byName[0].Category {
+		if key(r) != key(byName[0]) {
 			var ids []string
 			for _, x := range byName {
-				ids = append(ids, x.ID+" ("+string(x.Category)+", "+x.Time.Local().Format("Jan 2 15:04")+")")
+				ids = append(ids, x.ID+" ("+key(x)+", "+x.Time.Local().Format("Jan 2 15:04")+")")
 			}
-			return HistoryRecord{}, fmt.Errorf("more than one device was named %s; recreate one by id: %s", nameOrID, strings.Join(ids, ", "))
+			return HistoryRecord{}, fmt.Errorf("more than one %s was named %s; use its id: %s", what, nameOrID, strings.Join(ids, ", "))
 		}
 	}
 	return byName[0], nil
+}
+
+// FindRemovedDevice is the newest record of a removed device with this id,
+// or with this name when only one kind of device had it. A name two kinds of
+// device share (an emulator and a simulator named after the same task) is
+// ambiguous: the error lists their ids.
+func FindRemovedDevice(recs []HistoryRecord, nameOrID string) (HistoryRecord, error) {
+	return findRemoved(recs, nameOrID, "emulator or simulator",
+		func(r HistoryRecord) bool { return r.Device != nil },
+		func(r HistoryRecord) string { return string(r.Category) })
 }
 
 // SetRecreateCommands fills in each device's mobclean recreate command, by id
@@ -183,24 +192,38 @@ func recreateSimulator(name string, d *DeviceConfig) (*Recreated, error) {
 	return &Recreated{Name: name, Kind: "ios-simulator", ID: itemID(CatSimulator, path, inodeOf(path)), Path: path}, nil
 }
 
-// keepRecreated keeps devices the user recreated: their task may be done, but
-// they asked for them back. A recreated device has a new id (a new folder or
-// UDID), so this never reaches the device that was removed.
+// keepRecreated keeps devices the user recreated, and worktrees they
+// restored: their task may be done, but they asked for them back. A recreated
+// or restored item has a new id (a new folder, UDID or inode), so this never
+// reaches the one that was removed. Only clean --id removes it again.
 func keepRecreated(items []*Item, recs []HistoryRecord) {
-	when := map[string]time.Time{}
-	for _, r := range recs {
-		if r.Event == EventRecreated {
-			if _, seen := when[r.ID]; !seen {
-				when[r.ID] = r.Time
+	type mark struct {
+		event string
+		at    time.Time
+	}
+	marks := map[string]mark{}
+	for _, r := range recs { // newest first
+		if r.Event == EventRecreated || r.Event == EventRestored {
+			if _, seen := marks[r.ID]; !seen {
+				marks[r.ID] = mark{r.Event, r.Time}
 			}
 		}
 	}
 	for _, it := range items {
-		if t, ok := when[it.ID]; ok && (it.Category == CatAVD || it.Category == CatSimulator) {
+		m, ok := marks[it.ID]
+		switch {
+		case !ok:
+		case m.event == EventRecreated && (it.Category == CatAVD || it.Category == CatSimulator):
 			it.Verdict = Keep
 			it.recreated = true
 			it.ReasonCode = CodeRecreated
-			it.Reason = "you recreated it on " + t.Local().Format("Jan 2") + "; kept until you remove it (clean --id " + it.ID + ")"
+			it.Reason = "you recreated it on " + m.at.Local().Format("Jan 2") + "; kept until you remove it (clean --id " + it.ID + ")"
+		case m.event == EventRestored && it.Category == CatWorktree && it.Verdict != Keep:
+			// Why: a worktree kept for being in use or locked keeps that reason.
+			it.Verdict = Keep
+			it.recreated = true
+			it.ReasonCode = CodeRestored
+			it.Reason = "you restored it on " + m.at.Local().Format("Jan 2") + "; kept until you remove it (clean --id " + it.ID + ")"
 		}
 	}
 }

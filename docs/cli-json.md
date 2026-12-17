@@ -167,6 +167,7 @@ comes with the verdict in its row, except when a [downgrade](#downgrades) lowere
 | `task_branch` | KEEP | Android emulators, iOS simulators | Its task's branch still exists. |
 | `task_unknown` | REVIEW | Android emulators, iOS simulators | Its task has no worktree and no PR. |
 | `recreated` | KEEP | Android emulators, iOS simulators | You recreated it with `mobclean recreate`; only `clean --id` removes it. |
+| `restored` | KEEP | Git worktrees | You restored it with `mobclean restore`; only `clean --id` removes it (a restored worktree in use or locked keeps that code). |
 | `simulator_unavailable` | REVIEW | iOS simulators | `simctl` reports it unavailable: usually its runtime is not installed or its disk image is not mounted (the English `reason` quotes simctl's message). Reinstalling the runtime brings it back. |
 | `idle_simulator` | REVIEW | iOS simulators | Not booted for `--sim-idle`. |
 | `idle_no_record` | REVIEW | iOS simulators | Holds data but has no record of its last use. |
@@ -385,11 +386,12 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 | `event` | string | `removed` (by `clean`), `recreated` (by `recreate`) or `restored` (by `restore`). |
 | `id` | string | The item's id when it was removed; for `recreated` and `restored`, the id of the new device or worktree. |
 | `category`, `name`, `path` | string | As in the scan, at that time. |
-| `bytes` | int64 | What it freed; `0` for `recreated`. |
-| `backup_ref` | string | *omitempty.* A removed worktree's saved uncommitted work. |
+| `bytes` | int64 | What it freed; `0` for `recreated` and `restored`. |
+| `backup_ref` | string | *omitempty.* A removed worktree's saved uncommitted work; on a `restored` record, the saved work that was put back. |
 | `device` | object | *omitempty.* A removed device's [device](#device) record. |
 | `repo` | string | *omitempty.* A worktree's repository (records from 1.0 on). |
 | `branch` | string | *omitempty.* The branch a worktree was on when removed, or was restored onto (records from 1.0 on). |
+| `head` | string | *omitempty.* The commit a worktree was on, so `restore` can make its branch again after `clean` deleted it (records from 1.0 on). |
 
 Exit codes: 0 when the history was read (missing file: `[]`); 1 when it can't be read, with the
 message on stderr and nothing on stdout; 2 on a usage error (text on stderr).
@@ -404,8 +406,11 @@ Brings a worktree `clean` removed back, from its history record: by id, or by na
 folder had that name. It makes the worktree again on its branch (or `--branch NEW`), in the folder it
 was in (or `--path DIR`), and puts back the uncommitted files `clean` saved under `backup_ref`, as
 uncommitted changes (changed, deleted and untracked files as they were; what was staged comes back
-unstaged). When the branch is gone it is made again at the commit the worktree was on. It records a
-`restored` event in the history.
+unstaged). When the branch is gone (`clean` deletes the branch of a merged worktree) it is made
+again at the commit the worktree was on; `--branch NEW` starts the new branch there too, or from the
+old branch when nothing else is known. It records a `restored` event in the history, and later scans
+keep the worktree (`restored`) until `clean --id` removes it. Ctrl-C during a restore is held until it
+finishes or undoes itself.
 
 ```json
 {
@@ -436,8 +441,10 @@ It refuses, and changes nothing, when:
 - the folder exists: pick another with `--path DIR`;
 - the saved work no longer applies, because the branch moved on and changed the same lines:
   `--branch NEW` makes a new branch at the commit the worktree was on, where it applies;
-- the history has no branch for it (removed before 1.0) and `--branch` is not given;
-- the branch is gone and nothing was saved: there is nothing to restore.
+- the history has no branch for it (a detached HEAD, or removed before 1.0) and `--branch` is not
+  given;
+- the branch is gone, nothing was saved, and its commit is no longer in the repository (git prunes
+  unreachable commits after about two weeks).
 
 Exit codes:
 

@@ -64,12 +64,15 @@ type Item struct {
 
 	// repo is a worktree's repository, kept in the history so restore finds it.
 	repo string
+	// head is a worktree's commit, kept in the history so restore can make
+	// its branch again.
+	head string
 	// taskKey groups the items of one task, for Details.Linked.
 	taskKey string
 	// remove deletes the item. Nil for items that are only reported.
 	remove func() error
 	// recreated marks a KEEP that an explicit --id may still remove: the user
-	// asked for the device back, and can let it go again.
+	// asked for the device or worktree back, and can let it go again.
 	recreated bool
 	// usage is what removing it frees, kept to add up items that share APFS
 	// clones. Nil when the size came from elsewhere (simctl).
