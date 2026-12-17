@@ -36,6 +36,7 @@ Usage:
   mobclean clean [flags]    remove it, after a confirmation
   mobclean history [--json] what clean removed: backups and how to recreate devices
   mobclean recreate ID      make a removed emulator or simulator again, empty
+  mobclean restore ID       bring a removed worktree back, with its uncommitted work
   mobclean version
 
 It looks at:
@@ -89,6 +90,9 @@ func main() {
 	}
 	if cmd == "recreate" {
 		os.Exit(recreate(args))
+	}
+	if cmd == "restore" {
+		os.Exit(restore(args))
 	}
 	if cmd != "scan" && cmd != "clean" {
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", cmd)
@@ -327,9 +331,13 @@ func history(asJSON bool) int {
 			fmt.Printf("%s  %-8s %s  (%s, recreated)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category)
 			continue
 		}
+		if r.Event == scan.EventRestored {
+			fmt.Printf("%s  %-8s %s  (%s, restored at %s on %s)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category, r.Path, r.Branch)
+			continue
+		}
 		fmt.Printf("%s  %-8s %s  (%s, id %s)\n", r.Time.Local().Format("2006-01-02 15:04"), report.HumanBytes(r.Bytes), r.Name, r.Category, r.ID)
 		if r.BackupRef != "" {
-			fmt.Printf("    uncommitted work saved: %s\n", r.BackupRef)
+			fmt.Printf("    uncommitted work saved: %s (mobclean restore %s)\n", r.BackupRef, r.ID)
 		}
 		if r.Device != nil && r.Device.Recreate != "" {
 			fmt.Printf("    recreate (empty): %s\n", r.Device.Recreate)

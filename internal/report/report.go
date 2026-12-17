@@ -102,6 +102,12 @@ func JSON(w io.Writer, repos []string, items []*scan.Item, problems []scan.Probl
 	return WriteJSON(w, res)
 }
 
+// RestoreResult is what restore --json prints: the worktree, or why not.
+type RestoreResult struct {
+	*scan.Restored
+	Error string `json:"error,omitempty"`
+}
+
 // RecreateResult is what recreate --json prints: the new device, or why not.
 type RecreateResult struct {
 	*scan.Recreated

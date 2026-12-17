@@ -190,17 +190,23 @@ counts the bytes it changed, so a total can also come out a little low. Simulato
 | Gradle | `caches/<v>`, `daemon/<v>`, `wrapper/dists/gradle-<v>` of versions no project on the Mac uses | those versions ran in the last three days (two weeks without Spotlight) |
 | Agent data | | Antigravity browser recordings and backups |
 
-Restoring uncommitted work saved by mobclean:
+Restoring a worktree mobclean removed, with the uncommitted work it saved:
 
 ```bash
-git for-each-ref refs/mobclean/
-git worktree add ../restored refs/mobclean/<name>-<time>
+mobclean history                      # find its id
+mobclean restore ID                   # on its branch, where it was
+mobclean restore ID --branch NEW      # when its branch is checked out elsewhere
+mobclean restore ID --path ../other   # somewhere else
 ```
+
+The work is also a plain git ref, without mobclean: `git for-each-ref refs/mobclean/`, then
+`git worktree add ../restored refs/mobclean/<name>-<time>`.
 
 ### History
 
 `clean` records every item it removes in `~/Library/Application Support/mobclean/history.jsonl`
-(`MOBCLEAN_HOME` moves it). `mobclean history` lists them, newest first, with `--json` for scripts.
+(`MOBCLEAN_HOME` moves it). `mobclean history` lists them, newest first, with `--json` for scripts. `mobclean restore ID` brings a removed
+worktree back on its branch, with its uncommitted work; `history` lists that as `restored`.
 
 Emulators and simulators are not backed up: their disks are large and rebuilt from a system image.
 Before one goes, mobclean records its configuration: an emulator's whole `config.ini`, a simulator's

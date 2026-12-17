@@ -62,6 +62,8 @@ type Item struct {
 	// Details are the facts behind the verdict, by category.
 	Details Details `json:"details"`
 
+	// repo is a worktree's repository, kept in the history so restore finds it.
+	repo string
 	// taskKey groups the items of one task, for Details.Linked.
 	taskKey string
 	// remove deletes the item. Nil for items that are only reported.
