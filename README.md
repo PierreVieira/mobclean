@@ -184,16 +184,16 @@ git worktree add ../restored refs/mobclean/<name>-<time>
 (`MOBCLEAN_HOME` moves it). `mobclean history` lists them, newest first, with `--json` for scripts.
 
 Emulators and simulators are not backed up: their disks are large and rebuilt from a system image.
-Before one goes, mobclean records its configuration (an emulator's whole `config.ini`, a
-simulator's device type and runtime) and a command that makes an empty one like it. For an
-emulator it rebuilds the system image and device profile; memory, storage and other settings come
-back as the profile's defaults, and the old values stay in the record. `clean --json` returns the
-same `device` for each removed device:
+Before one goes, mobclean records its configuration: an emulator's whole `config.ini`, a simulator's
+device type and runtime. `mobclean recreate NAME` makes it again from that record, empty:
 
-```text
-2026-12-15 10:32  13.7G    BiblePlanner_watch_page_drag  (Android emulators)
-    recreate (empty): sdkmanager 'system-images;android-36;google_apis_playstore;arm64-v8a' && avdmanager create avd -n 'BiblePlanner_watch_page_drag' -k 'system-images;android-36;google_apis_playstore;arm64-v8a' -d 'pixel_9'
-```
+- an emulator comes back with every setting it had (memory, storage, device), written from its
+  saved `config.ini`; it needs neither `avdmanager` nor `sdkmanager`, only its system image, and
+  the emulator makes a fresh data disk on first boot;
+- a simulator is made with `simctl create`, with the same device type and runtime.
+
+Its task may be done, but you asked for it back: later scans keep a recreated device until you
+remove it. `clean --json` returns the same `device` for each removed device.
 
 ## Agent skill
 

@@ -21,7 +21,7 @@ func TestAVDConfigRecreatesWithTheSameImageAndProfile(t *testing.T) {
 	if d == nil || d.Kind != "android-emulator" || d.Config["hw.ramSize"] != "4096" {
 		t.Fatalf("got %+v", d)
 	}
-	want := "sdkmanager 'system-images;android-36;google_apis_playstore;arm64-v8a' && avdmanager create avd -n 'BiblePlanner_task' -k 'system-images;android-36;google_apis_playstore;arm64-v8a' -d 'pixel_9'"
+	want := "mobclean recreate 'BiblePlanner_task'"
 	if d.Recreate != want {
 		t.Fatalf("recreate\n got %s\nwant %s", d.Recreate, want)
 	}
@@ -32,7 +32,7 @@ func TestAVDConfigRecreatesWithTheSameImageAndProfile(t *testing.T) {
 
 func TestSimConfigRecreatesWithTheSameTypeAndRuntime(t *testing.T) {
 	d := simConfig(simDevice{Name: "iPhone 17", IsAvailable: true, DeviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17", Runtime: "com.apple.CoreSimulator.SimRuntime.iOS-27-2"})
-	want := "xcrun simctl create 'iPhone 17' 'com.apple.CoreSimulator.SimDeviceType.iPhone-17' 'com.apple.CoreSimulator.SimRuntime.iOS-27-2'"
+	want := "mobclean recreate 'iPhone 17'"
 	if d == nil || d.Recreate != want {
 		t.Fatalf("got %+v", d)
 	}

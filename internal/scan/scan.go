@@ -96,6 +96,9 @@ func All(repos []string, opts Options) []*Item {
 	for _, it := range items {
 		it.ID = itemID(it.Category, it.Path, inodeOf(it.Path))
 	}
+	if recs, err := ReadHistory(); err == nil {
+		keepRecreated(items, recs)
+	}
 	return items
 }
 

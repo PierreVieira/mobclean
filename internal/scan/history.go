@@ -43,12 +43,8 @@ func avdConfig(name, configIni string) *DeviceConfig {
 	// sdkmanager names it "system-images;android-36;google_apis_playstore;arm64-v8a".
 	pkg := strings.ReplaceAll(strings.Trim(cfg["image.sysdir.1"], "/"), "/", ";")
 	if pkg != "" {
-		cmd := "sdkmanager " + shellQuote(pkg) + " && avdmanager create avd -n " + shellQuote(name) + " -k " + shellQuote(pkg)
-		if dev := cfg["hw.device.name"]; dev != "" {
-			cmd += " -d " + shellQuote(dev)
-		}
-		d.Recreate = cmd
-		d.Note = "Recreates the system image and device profile; memory, storage and other settings come back as the profile's defaults (the old values are in config)."
+		d.Recreate = "mobclean recreate " + shellQuote(name)
+		d.Note = "Comes back empty, with every setting of config; needs its system image installed."
 	}
 	return d
 }
@@ -60,7 +56,7 @@ func simConfig(d simDevice) *DeviceConfig {
 	}
 	c := &DeviceConfig{
 		Kind: "ios-simulator", DeviceType: d.DeviceType, Runtime: d.Runtime,
-		Recreate: "xcrun simctl create " + shellQuote(d.Name) + " " + shellQuote(d.DeviceType) + " " + shellQuote(d.Runtime),
+		Recreate: "mobclean recreate " + shellQuote(d.Name),
 	}
 	if !d.IsAvailable {
 		c.Note = "Its runtime is not installed; install it first (Xcode > Settings > Components)."
@@ -84,9 +80,11 @@ func readIni(path string) map[string]string {
 	return out
 }
 
-// HistoryRecord is one item clean removed.
+// HistoryRecord is one item clean removed, or a device recreate made again.
 type HistoryRecord struct {
-	Time      time.Time     `json:"time"`
+	Time time.Time `json:"time"`
+	// Event is "" for a removal and EventRecreated for a device made again.
+	Event     string        `json:"event,omitempty"`
 	ID        string        `json:"id"`
 	Category  Category      `json:"category"`
 	Name      string        `json:"name"`
@@ -111,7 +109,9 @@ func HistoryPath() (string, error) {
 }
 
 // AppendHistory records a removed item.
-func AppendHistory(it *Item, now time.Time) error {
+func AppendHistory(it *Item, now time.Time) error { return appendRecord(it, "", now) }
+
+func appendRecord(it *Item, event string, now time.Time) error {
 	path, err := HistoryPath()
 	if err != nil {
 		return err
@@ -123,7 +123,7 @@ func AppendHistory(it *Item, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	rec := HistoryRecord{Time: now, ID: it.ID, Category: it.Category, Name: it.Name, Path: it.Path,
+	rec := HistoryRecord{Time: now, Event: event, ID: it.ID, Category: it.Category, Name: it.Name, Path: it.Path,
 		Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device}
 	if err := json.NewEncoder(f).Encode(rec); err != nil {
 		f.Close()
