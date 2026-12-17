@@ -1,86 +1,92 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"os"
-	"regexp"
-	"sort"
+	"reflect"
+	"strings"
 	"testing"
-	"time"
 
 	"github.com/PierreVieira/mobclean/internal/report"
 	"github.com/PierreVieira/mobclean/internal/scan"
 )
 
-// jsonKeys collects every object key of a JSON value, nested ones too.
-func jsonKeys(t *testing.T, v any) []string {
+// docSections splits docs/cli-json.md on its "## " headings.
+func docSections(t *testing.T) map[string]string {
 	t.Helper()
-	data, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var generic any
-	if err := json.Unmarshal(data, &generic); err != nil {
-		t.Fatal(err)
-	}
-	seen := map[string]bool{}
-	var walk func(any)
-	walk = func(x any) {
-		switch x := x.(type) {
-		case map[string]any:
-			for k, v := range x {
-				seen[k] = true
-				walk(v)
-			}
-		case []any:
-			for _, v := range x {
-				walk(v)
-			}
-		}
-	}
-	walk(generic)
-	var keys []string
-	for k := range seen {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-// TestJSONContractDocumented fails when a JSON output gains a field that
-// docs/cli-json.md does not describe: the Mac app codes against that file.
-func TestJSONContractDocumented(t *testing.T) {
 	doc, err := os.ReadFile("docs/cli-json.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev := &scan.DeviceConfig{Kind: "k", DeviceType: "t", Runtime: "r", Recreate: "c", Manual: "m", Note: "n"}
-	item := &scan.Item{ID: "i", Category: scan.CatWorktree, Name: "n", Path: "p", Bytes: 1, Reason: "r", BackupRef: "b"}
-	res := report.NewCleanResult()
-	res.Removed = append(res.Removed, report.Removed{ID: "i", Name: "n", Path: "p", Bytes: 1, BackupRef: "b", Device: dev})
-	res.Failed = append(res.Failed, report.Failed{ID: "i", Name: "n", Error: "e"})
-	res.Skipped = append(res.Skipped, scan.Skip{ID: "i", Name: "n", Reason: "r"})
-	res.Error = "e"
-	rec := scan.HistoryRecord{Time: time.Now(), Event: "e", ID: "i", Category: scan.CatAVD, Name: "n", Path: "p", Bytes: 1, BackupRef: "b", Device: dev}
-	type recreateResult struct {
-		*scan.Recreated
-		Error string `json:"error,omitempty"`
+	sections := map[string]string{}
+	for _, part := range strings.Split("\n"+string(doc), "\n## ")[1:] {
+		title, body, _ := strings.Cut(part, "\n")
+		sections[title] = body
 	}
-	var scanOut bytes.Buffer
-	if err := report.JSON(&scanOut, []*scan.Item{item}); err != nil {
-		t.Fatal(err)
+	return sections
+}
+
+// documented tells whether a section names the field, alone (`id`) or after
+// its parent (`pr.number`, `removed[].id`).
+func documented(section, key string) bool {
+	return strings.Contains(section, "`"+key+"`") || strings.Contains(section, "."+key+"`")
+}
+
+var marshaler = reflect.TypeFor[json.Marshaler]()
+
+// checkFields walks a printed type's JSON fields, nested ones too, and fails
+// for each one its section of the doc does not describe. Types in own are
+// described in a section of their own.
+func checkFields(t *testing.T, sections map[string]string, typ reflect.Type, section string, own map[reflect.Type]string, path string) {
+	t.Helper()
+	for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice || typ.Kind() == reflect.Array {
+		typ = typ.Elem()
 	}
-	var scanRows any
-	if err := json.Unmarshal(scanOut.Bytes(), &scanRows); err != nil {
-		t.Fatal(err)
+	if typ.Kind() != reflect.Struct || typ.Implements(marshaler) || reflect.PointerTo(typ).Implements(marshaler) {
+		return
 	}
-	rows := []any{scanRows, res, rec, recreateResult{Recreated: &scan.Recreated{Name: "n", Kind: "k", ID: "i", Path: "p"}, Error: "e"}}
-	for _, v := range rows {
-		for _, k := range jsonKeys(t, v) {
-			if !regexp.MustCompile("`" + regexp.QuoteMeta(k) + "`").Match(doc) {
-				t.Errorf("field %q is printed but not documented in docs/cli-json.md", k)
-			}
+	if s, ok := own[typ]; ok {
+		section = s
+	}
+	body, ok := sections[section]
+	if !ok {
+		t.Fatalf("docs/cli-json.md has no section %q", section)
+	}
+	for i := 0; i < typ.NumField(); i++ {
+		f := typ.Field(i)
+		if !f.IsExported() {
+			continue
 		}
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if name == "-" {
+			continue
+		}
+		if f.Anonymous && name == "" {
+			checkFields(t, sections, f.Type, section, own, path)
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		if !documented(body, name) {
+			t.Errorf("%s%s is printed but not described in section %q of docs/cli-json.md", path, name, section)
+		}
+		checkFields(t, sections, f.Type, section, own, path+name+".")
+	}
+}
+
+// TestJSONContractDocumented fails when a JSON output has a field its section
+// of docs/cli-json.md does not describe: the Mac app codes against that file.
+// It reads the types the commands print, so empty optional fields count too.
+func TestJSONContractDocumented(t *testing.T) {
+	sections := docSections(t)
+	own := map[reflect.Type]string{reflect.TypeFor[scan.DeviceConfig](): "device"}
+	for section, typ := range map[string]reflect.Type{
+		"scan --json":             reflect.TypeFor[[]report.ScanRow](),
+		"clean --yes --json":      reflect.TypeFor[report.CleanResult](),
+		"history --json":          reflect.TypeFor[[]scan.HistoryRecord](),
+		"recreate ID|NAME --json": reflect.TypeFor[report.RecreateResult](),
+	} {
+		checkFields(t, sections, typ, section, own, "")
 	}
 }

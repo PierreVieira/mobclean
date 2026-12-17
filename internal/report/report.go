@@ -72,17 +72,25 @@ func Table(w io.Writer, items []*scan.Item, repos []string) {
 	fmt.Fprintf(w, "\nREMOVE frees %s. REVIEW holds %s more (--include-review).\n", HumanBytes(remove), HumanBytes(review))
 }
 
-// JSON prints the items as a JSON array, the verdict as text.
+// ScanRow is one item of scan --json: the item, its verdict as text.
+type ScanRow struct {
+	*scan.Item
+	Verdict string `json:"verdict"`
+}
+
+// JSON prints the items as a JSON array of ScanRow.
 func JSON(w io.Writer, items []*scan.Item) error {
-	type row struct {
-		*scan.Item
-		Verdict string `json:"verdict"`
-	}
-	rows := make([]row, 0, len(items))
+	rows := make([]ScanRow, 0, len(items))
 	for _, it := range items {
-		rows = append(rows, row{Item: it, Verdict: it.Verdict.String()})
+		rows = append(rows, ScanRow{Item: it, Verdict: it.Verdict.String()})
 	}
 	return WriteJSON(w, rows)
+}
+
+// RecreateResult is what recreate --json prints: the new device, or why not.
+type RecreateResult struct {
+	*scan.Recreated
+	Error string `json:"error,omitempty"`
 }
 
 // Removed is an item clean deleted.

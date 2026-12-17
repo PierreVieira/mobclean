@@ -2,7 +2,10 @@
 
 This is what mobclean prints for programs: the Mac app, scripts and agents. Every command that
 takes `--json` prints **one JSON document on stdout** (an object or an array, indented) and nothing
-else there. Notes and warnings go to stderr as plain text; a program may show or ignore them.
+else there, except where an exit code table below says stdout is empty. Notes and warnings go to
+stderr as plain text; a program may show or ignore them. `--help` (or `-h`) prints usage on stderr,
+nothing on stdout, and exits 0, with or without `--json`. `--json=false` turns JSON off, as for any
+boolean flag; the last `--json` given wins.
 
 Rules a reader can rely on:
 
@@ -12,7 +15,7 @@ Rules a reader can rely on:
 - Sizes are bytes (`int64`). Times are RFC 3339 with a time zone (`2026-12-17T20:30:42.123-03:00`).
 - An `id` is 12 hex characters. It stays the same while the item stays where it is (same category,
   path and inode); an item removed and made again at the same path gets a new id.
-- Field marked *omitempty* are left out when empty.
+- Fields marked *omitempty* are left out when empty.
 
 Commands:
 
@@ -22,6 +25,7 @@ Commands:
 | `mobclean clean --yes --json` | one clean result | [clean](#clean---yes---json) |
 | `mobclean history --json` | array of history records | [history](#history---json) |
 | `mobclean recreate ID\|NAME --json` | one recreate result | [recreate](#recreate-idname---json) |
+| | a removed device's record, in clean and history | [device](#device) |
 | `mobclean version` | `mobclean <version>` as text | |
 
 ## scan --json
@@ -30,7 +34,8 @@ Commands:
 mobclean scan --json [--repo DIR]... [--scan-dir DIR]... [--all] [other scan flags]
 ```
 
-Prints an array of items, in category order, then in the order they were found. The table output
+Prints an array of items, grouped by category in the order of the table below, and within a
+category in the order they were found. The table output
 (without `--json`) sorts by verdict and size; the JSON does not, so sort as you need.
 
 ```json
@@ -53,7 +58,7 @@ Prints an array of items, in category order, then in the order they were found. 
 | `category` | string | One of the categories below. |
 | `name` | string | What to show: a worktree folder, a device name, a path relative to the home folder. Not unique. |
 | `path` | string | Absolute path of what removing the item deletes. For a worktree whose folder is already gone, the path it had. For a simulator runtime, its disk image. |
-| `bytes` | int64 | What removing this item alone frees (APFS clones and hard links shared with something outside it are not counted). `0` when unknown or empty. |
+| `bytes` | int64 | What removing this item alone frees (APFS clones and hard links shared with something outside it are not counted). `0` when unknown or empty. iOS simulators and simulator runtimes report the size `simctl` gives, which may count blocks shared with other items. |
 | `reason` | string | Why the verdict, in English, for people. Wording may change; don't parse it. |
 | `verdict` | string | `REMOVE`, `REVIEW` or `KEEP`. |
 | `backup_ref` | string | *omitempty.* Not set by a scan. |
@@ -64,7 +69,7 @@ Verdicts:
 | --- | --- | --- |
 | `REMOVE` | The work is merged, pushed or rebuilt on demand. | Yes |
 | `REVIEW` | Removing it may lose something. | With `--include-review`, or when named by `--id` |
-| `KEEP` | In use, running, locked, or still needed. Listed only with `--all` for devices and DerivedData. | Never (except a recreated device named by `--id`) |
+| `KEEP` | In use, running, locked, or still needed. Devices not tied to a task, recreated devices whose task is gone, and DerivedData are listed only with `--all`; other KEEP items always are. | Never (except a recreated device named by `--id`) |
 
 Categories (the values are fixed; the app may translate them):
 
@@ -86,8 +91,9 @@ Exit codes:
 | 0 | The scan ran, whatever it found. | The array (`[]` when nothing was found). |
 | 2 | Usage error: unknown flag, bad value, `--id` without `clean`. | Empty; the message is on stderr. |
 
-A scan that could not read something (no `gh`, `simctl` failing) still exits 0, with a note on
-stderr; the items it could not decide are missing or come out as REVIEW.
+A scan that could not read something still exits 0: without `gh` (or signed out), squash-merged
+worktrees come out as REVIEW, with a note on stderr; when `simctl` fails, simulators and runtimes
+are missing, with no note.
 
 ## clean --yes --json
 
@@ -148,7 +154,10 @@ Exit codes:
 Every removed item is also recorded in the [history](#history---json), including an item that
 failed after its folder was already gone.
 
-### device
+## device
+
+A removed emulator or simulator's record, in `clean --json` (`removed[].device`) and in
+`history --json` (`device`).
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -165,8 +174,9 @@ failed after its folder was already gone.
 mobclean history --json
 ```
 
-Prints every record of the history file (`~/Library/Application Support/mobclean/history.jsonl`,
-or `$MOBCLEAN_HOME/history.jsonl`), newest first. `[]` when nothing was removed yet.
+Prints the records of the history file (`~/Library/Application Support/mobclean/history.jsonl`,
+or `$MOBCLEAN_HOME/history.jsonl`), newest first. `[]` when nothing was removed yet. A line that
+does not parse (cut off by a crash while it was written) is skipped without a note.
 
 ```json
 [
@@ -227,5 +237,5 @@ Exit codes:
 | Code | When | Object |
 | --- | --- | --- |
 | 0 | Recreated and recorded. | The fields above. |
-| 1 | Not found in the history, not recreated (image or runtime missing, name taken), or recreated but not recorded. | Only `error`; or, when recreated but not recorded, the fields above and `error`. |
+| 1 | The history can't be read; no removed device has that id or name; the name belongs to more than one kind of device (an emulator and a simulator of one task: `error` lists their ids, so ask the user to pick one and pass its id); not recreated (image or runtime missing, name taken); or recreated but not recorded. | Only `error`; or, when recreated but not recorded, the fields above and `error`. |
 | 2 | Usage error (not exactly one ID or name, unknown flag). | Only `error`. |

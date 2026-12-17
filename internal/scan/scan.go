@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -103,7 +104,19 @@ func All(repos []string, opts Options) []*Item {
 		distrustDevices(items)
 	}
 	SetRecreateCommands(items)
+	sortByCategory(items)
 	return items
+}
+
+// sortByCategory puts the items in CategoryOrder, keeping the order they were
+// found in within a category: with several repositories, worktrees of each
+// repository are found in turn with its leftover folders.
+func sortByCategory(items []*Item) {
+	rank := map[Category]int{}
+	for i, c := range CategoryOrder {
+		rank[c] = i
+	}
+	sort.SliceStable(items, func(i, j int) bool { return rank[items[i].Category] < rank[items[j].Category] })
 }
 
 func verdictFor(items []*Item, path string) Verdict {

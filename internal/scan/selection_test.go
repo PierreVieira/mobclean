@@ -70,3 +70,14 @@ func TestSelect(t *testing.T) {
 		})
 	}
 }
+
+func TestSortByCategoryKeepsFoundOrder(t *testing.T) {
+	items := []*Item{
+		{ID: "wt-a", Category: CatWorktree}, {ID: "left-a", Category: CatLeftover},
+		{ID: "wt-b", Category: CatWorktree}, {ID: "left-b", Category: CatLeftover}, {ID: "avd", Category: CatAVD},
+	}
+	sortByCategory(items)
+	if got, want := names(items), []string{"wt-a", "wt-b", "left-a", "left-b", "avd"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
