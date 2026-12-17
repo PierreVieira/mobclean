@@ -68,10 +68,17 @@ public final class AppModel {
     /// How far the scanning screen's steps went; they only move forward.
     public private(set) var scanStepIndex = -1
 
-    public init(scanner: any ScannerClient, options: ScanOptions = ScanOptions()) {
+    /// The user's choices; when set, scans take their options from them.
+    public let preferences: Preferences?
+
+    public init(scanner: any ScannerClient, options: ScanOptions = ScanOptions(), preferences: Preferences? = nil) {
         self.scanner = scanner
         self.options = options
+        self.preferences = preferences
     }
+
+    /// What the next scan is told: the preferences' options, or `options`.
+    public var effectiveOptions: ScanOptions { preferences?.scanOptions ?? options }
 
     public var isScanning: Bool {
         if case .scanning = scanState { return true }
@@ -100,7 +107,7 @@ public final class AppModel {
         scanSectionsReached = []
         scanStepIndex = -1
         scanJustFinished = false
-        var opts = options
+        var opts = effectiveOptions
         opts.noFetch = opts.noFetch || noFetch
         let generation = scanGeneration
         scanTask = Task { await runScan(opts, generation: generation) }
@@ -131,7 +138,7 @@ public final class AppModel {
             lastScanOptions = opts
             scanFailedForMissingCLI = false
             previousReport = report
-            report = result
+            report = Self.applyingChoices(result, tieDevicesToTasks: preferences?.tieDevicesToTasks ?? true)
             checked = Set(result.items.filter { $0.verdict == .remove && !unticked.contains($0.id) }.map(\.id))
             focused = [:]
             lastScanDuration = .seconds(Date().timeIntervalSince(start))
@@ -271,7 +278,7 @@ public final class AppModel {
         guard case .cleaning(let start) = cleanState else { return }
         // The scan just fetched: the clean re-reads the repositories without fetching
         // again, with the folders and prefixes the scan used.
-        var opts = lastScanOptions ?? options
+        var opts = lastScanOptions ?? effectiveOptions
         opts.noFetch = true
         let items = start.items
         let summary: CleanSummary
@@ -320,6 +327,23 @@ public final class AppModel {
         } else {
             await refreshDiskAndHistory()
         }
+    }
+
+    /// With devices not tied to tasks, a device the CLI would remove because of its
+    /// task is kept: the app only ever makes the CLI's verdicts safer, never riskier.
+    static func applyingChoices(_ report: ScanReport, tieDevicesToTasks: Bool) -> ScanReport {
+        guard !tieDevicesToTasks else { return report }
+        var r = report
+        let taskCodes: Set = ["task_gone", "task_pr_merged", "task_pr_closed", "task_done", "task_unknown"]
+        r.items = r.items.map { item in
+            guard [.android, .ios].contains(item.section), taskCodes.contains(item.reasonCode ?? "") else { return item }
+            var kept = item
+            kept.verdict = .keep
+            kept.reason = String(localized: "tying devices to tasks is off")
+            kept.reasonCode = "tasks_off"
+            return kept
+        }
+        return r
     }
 
     static func outcome(of item: Item, in r: CleanResult) -> ItemOutcome {

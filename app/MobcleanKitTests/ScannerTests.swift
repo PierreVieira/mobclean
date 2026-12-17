@@ -5,12 +5,12 @@ import Testing
 @Suite("Finding and running the CLI")
 struct CLIScannerTests {
     @Test func locatorPrefersMobcleanCLI() {
-        let l = CLILocator(environment: ["MOBCLEAN_CLI": "/x/mobclean", "PATH": "/bin"], isExecutable: { _ in true })
+        let l = CLILocator(environment: ["MOBCLEAN_CLI": "/x/mobclean", "PATH": "/bin"], bundled: nil, isExecutable: { _ in true })
         #expect(l.locate()?.path == "/x/mobclean")
     }
 
     @Test func locatorDoesNotFallBackWhenMobcleanCLIIsWrong() {
-        let l = CLILocator(environment: ["MOBCLEAN_CLI": "/x/mobclean", "PATH": "/bin"], isExecutable: { $0 == "/bin/mobclean" })
+        let l = CLILocator(environment: ["MOBCLEAN_CLI": "/x/mobclean", "PATH": "/bin"], bundled: nil, isExecutable: { $0 == "/bin/mobclean" })
         #expect(l.locate() == nil)
     }
 
@@ -48,7 +48,7 @@ struct CLIScannerTests {
     }
 
     @Test func locatorIgnoresRelativePathEntries() {
-        let l = CLILocator(environment: ["PATH": ".:bin", "HOME": "/h"], isExecutable: { _ in true })
+        let l = CLILocator(environment: ["PATH": ".:bin", "HOME": "/h"], bundled: nil, isExecutable: { _ in true })
         #expect(l.locate()?.path == "/opt/homebrew/bin/mobclean")
     }
 

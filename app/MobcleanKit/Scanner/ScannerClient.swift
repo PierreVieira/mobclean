@@ -163,6 +163,61 @@ public protocol ScannerClient: Sendable {
     func recreate(id: String) async throws -> RecreateResult
     /// Free and total space of the volume the home folder is on.
     func diskSpace() async -> DiskSpace?
+    /// How many git repositories sit directly in a folder, as a scan would find them.
+    func inspect(folder: String) async -> FolderSummary
+    /// Whether the GitHub CLI is installed and signed in.
+    func gitHubStatus() async -> GitHubStatus
+    /// The tools mobclean reads: Xcode, the Android SDK, Spotlight.
+    func tools() async -> ToolsStatus
+    /// Whether `mobclean` in Terminal is this app's CLI.
+    func terminalCommand() async -> TerminalCommandStatus
+    /// Links or unlinks `mobclean` in Terminal to the CLI inside the app.
+    func setTerminalCommand(_ on: Bool) async throws -> TerminalCommandStatus
+}
+
+/// A project folder, as onboarding and Settings show it.
+public struct FolderSummary: Hashable, Sendable, Codable {
+    public var exists: Bool
+    public var repositories: Int
+
+    public init(exists: Bool, repositories: Int) {
+        self.exists = exists
+        self.repositories = repositories
+    }
+}
+
+/// The GitHub CLI on this Mac.
+public struct GitHubStatus: Hashable, Sendable, Codable {
+    public var installed: Bool
+    public var signedIn: Bool
+    public var account: String?
+
+    public init(installed: Bool, signedIn: Bool, account: String? = nil) {
+        self.installed = installed
+        self.signedIn = signedIn
+        self.account = account
+    }
+}
+
+/// The tools mobclean reads, as found on this Mac.
+public struct ToolsStatus: Hashable, Sendable, Codable {
+    /// "Xcode 27.3", or nil without Xcode's command line tools.
+    public var xcode: String?
+    /// The Android SDK's folder, or nil.
+    public var androidSDK: String?
+    /// Spotlight indexes the data volume; nil when unknown.
+    public var spotlight: Bool?
+
+    public init(xcode: String? = nil, androidSDK: String? = nil, spotlight: Bool? = nil) {
+        self.xcode = xcode
+        self.androidSDK = androidSDK
+        self.spotlight = spotlight
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case xcode, spotlight
+        case androidSDK = "android_sdk"
+    }
 }
 
 /// Space on a volume.
