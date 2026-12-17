@@ -28,6 +28,7 @@ Commands:
 | `mobclean history --json` | array of history records | [history](#history---json) |
 | `mobclean recreate ID\|NAME --json` | one recreate result | [recreate](#recreate-idname---json) |
 | | a removed device's record, in clean and history | [device](#device) |
+| `scan --progress`, `clean --progress` | events on stderr while it works | [progress](#progress) |
 | `mobclean version` | `mobclean <version>` as text | |
 
 ## scan --json
@@ -361,3 +362,75 @@ Exit codes:
 | 0 | Recreated and recorded. | The fields above. |
 | 1 | The history can't be read; no removed device has that id or name; the name belongs to more than one kind of device (an emulator and a simulator of one task: `error` lists their ids, so ask the user to pick one and pass its id); not recreated (image or runtime missing, name taken); or recreated but not recorded. | Only `error`; or, when recreated but not recorded, the fields above and `error`. |
 | 2 | Usage error (not exactly one ID or name, unknown flag). | Only `error`. |
+
+## progress
+
+```bash
+mobclean scan --json --progress
+mobclean clean --yes --json --progress --id ID
+```
+
+With `--progress`, `scan` and `clean` write what they are doing to **stderr**, one JSON object per
+line (NDJSON), as it happens; stdout is unchanged. Stderr can also carry plain-text notes
+(`note: ...`, `warning: ...`): parse only lines that start with `{`, and show or ignore the rest.
+
+```json
+{"event":"phase_start","time":"2026-12-17T21:46:11Z","phase":"measure","total":5}
+{"event":"measured","time":"2026-12-17T21:46:11Z","done":1,"total":5,"id":"bde035a4a6f8","name":"two","bytes":4096}
+{"event":"phase_end","time":"2026-12-17T21:46:11Z","phase":"measure","items":5,"elapsed_ms":28}
+{"event":"clean_start","time":"2026-12-17T21:46:11Z","total":2,"bytes":3153920}
+{"event":"item_started","time":"2026-12-17T21:46:11Z","done":0,"total":2,"id":"da991d3c3924","name":"one","bytes":3149824}
+{"event":"item_removed","time":"2026-12-17T21:46:11Z","done":1,"total":2,"id":"da991d3c3924","name":"one","bytes":3149824}
+{"event":"item_started","time":"2026-12-17T21:46:11Z","done":1,"total":2,"id":"bde035a4a6f8","name":"two","bytes":4096}
+{"event":"item_failed","time":"2026-12-17T21:46:11Z","done":2,"total":2,"id":"bde035a4a6f8","name":"two","error":"..."}
+{"event":"clean_end","time":"2026-12-17T21:46:11Z","total":2,"freed_bytes":3149824,"removed":1,"failed":1}
+```
+
+Every event has `event` and `time`; the other fields depend on the event, and are left out when
+they don't apply (a count of `0` is printed).
+
+| `event` | Fields | When |
+| --- | --- | --- |
+| `phase_start` | `phase`, `repo` (per-repository phases), `total` (`measure`: items to measure) | A step begins. |
+| `phase_end` | `phase`, `repo`, `items` (items the step found; for `measure`, items measured), `elapsed_ms` | The step ended. |
+| `measured` | `id`, `name`, `bytes`, `done`, `total` | One item's size is known (`measure` phase; `done` counts up). |
+| `clean_start` | `total` (items to remove), `bytes` (what they free together) | Removal begins. Not written when `clean` (without `--json`) has nothing to remove or the confirmation is declined. |
+| `item_started` | `id`, `name`, `bytes`, `done` (items finished before it), `total` | An item's removal begins. |
+| `item_removed` | `id`, `name`, `bytes`, `done`, `total` | It is gone. |
+| `item_failed` | `id`, `name`, `error`, `done`, `total` | It could not be removed. |
+| `clean_end` | `total`, `removed`, `failed`, `freed_bytes` (clones counted once) | Removal ended. |
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `event` | string | The kind of event, above. |
+| `time` | string | When it was written. |
+| `phase` | string | The step; see the phases below. |
+| `repo` | string | The repository of a per-repository phase. |
+| `items` | int | What the phase found. |
+| `elapsed_ms` | int | How long the phase took, in milliseconds. |
+| `done`, `total` | int | Progress through a phase or a clean. |
+| `id`, `name` | string | The item, as in the scan. |
+| `bytes` | int64 | The item's size; for `clean_start`, what all items free together. |
+| `freed_bytes` | int64 | What the clean freed. |
+| `removed`, `failed` | int | How many items went, and how many could not. |
+| `error` | string | Why an item failed. |
+
+Phases, in the order they run (`fetch`, `pull_requests`, `worktrees` and `leftovers` once per
+repository, with `repo`; `fetch` is skipped with `--no-fetch`):
+
+| `phase` | Command | What it does |
+| --- | --- | --- |
+| `processes` | scan, clean | Lists running processes, to keep what is in use. |
+| `fetch` | scan, clean | `git fetch --prune` of the repository. |
+| `pull_requests` | scan, clean | Reads its pull requests with `gh`. |
+| `worktrees` | scan, clean | Decides its worktrees. |
+| `leftovers` | scan, clean | Looks for leftover folders. |
+| `emulators` | scan, clean | Android emulators. |
+| `simulators` | scan, clean | iOS simulators (`simctl`). |
+| `deriveddata` | scan, clean | Xcode DerivedData. |
+| `xcode` | scan, clean | Runtimes, DeviceSupport, archives, older Xcode copies. |
+| `toolchain` | scan, clean | Android Studio, system images, Gradle (Spotlight). |
+| `agent_data` | scan, clean | Agent leftovers. |
+| `measure` | scan, clean | Sizes every item (`clean --id`: only the named ones). |
+| `settle` | clean | Waits for macOS to free the space, before reading `free_after`. |
+

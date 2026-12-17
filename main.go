@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/PierreVieira/mobclean/internal/progress"
 	"github.com/PierreVieira/mobclean/internal/report"
 	"github.com/PierreVieira/mobclean/internal/scan"
 )
@@ -93,7 +94,7 @@ func main() {
 	}
 
 	var opts scan.Options
-	var includeReview, yes, asJSON bool
+	var includeReview, yes, asJSON, withProgress bool
 	var match string
 	var ids []string
 	fs := flag.NewFlagSet("mobclean", flag.ContinueOnError)
@@ -111,6 +112,7 @@ func main() {
 	fs.BoolVar(&asJSON, "json", false, "print the report as JSON; with clean, needs --yes and prints what was removed")
 	fs.BoolVar(&opts.NoFetch, "no-fetch", false, "do not run git fetch --prune first")
 	fs.BoolVar(&opts.NoDiscover, "no-discover", false, "count only the scanned repositories as Gradle users, not every project Spotlight finds")
+	fs.BoolVar(&withProgress, "progress", false, "write progress to stderr as JSON lines (NDJSON), for apps")
 	fs.StringVar(&match, "match", "", "only items whose name or path contains this text")
 	fs.Var((*listFlag)(&ids), "id", "clean: remove exactly this item, by the id a scan printed, REVIEW ones too (repeatable)")
 	fs.Usage = func() {
@@ -145,6 +147,9 @@ func main() {
 		usageError(true, "clean --json needs --yes")
 	}
 
+	if withProgress {
+		opts.Progress = progress.New(os.Stderr)
+	}
 	repos := scan.ResolveRepos(opts)
 	items := scan.All(repos, opts)
 	if match != "" {
@@ -153,18 +158,18 @@ func main() {
 	if cmd == "clean" && len(ids) > 0 {
 		// Why: only the named items are shown and removed, so only they are measured.
 		targets, skipped := scan.Select(items, ids, includeReview)
-		scan.Measure(targets)
+		scan.Measure(targets, opts.Progress)
 		if asJSON {
-			os.Exit(cleanJSON(targets, skipped))
+			os.Exit(cleanJSON(targets, skipped, opts.Progress))
 		}
 		report.Table(os.Stdout, targets, repos)
-		os.Exit(clean(targets, skipped, yes))
+		os.Exit(clean(targets, skipped, yes, opts.Progress))
 	}
-	scan.Measure(items)
+	scan.Measure(items, opts.Progress)
 
 	if cmd == "clean" && asJSON {
 		targets, skipped := scan.Select(items, nil, includeReview)
-		os.Exit(cleanJSON(targets, skipped))
+		os.Exit(cleanJSON(targets, skipped, opts.Progress))
 	}
 	if asJSON {
 		_ = report.JSON(os.Stdout, items)
@@ -173,7 +178,7 @@ func main() {
 	}
 	if cmd == "clean" {
 		targets, skipped := scan.Select(items, nil, includeReview)
-		os.Exit(clean(targets, skipped, yes))
+		os.Exit(clean(targets, skipped, yes, opts.Progress))
 	}
 }
 
@@ -224,9 +229,20 @@ func usageError(asJSON bool, msg string) {
 	os.Exit(2)
 }
 
-// removeAll deletes the targets and returns what went and what failed.
-func removeAll(targets []*scan.Item, onRemoved func(*scan.Item), onFailed func(*scan.Item, error)) (removed []*scan.Item, failed int) {
-	for _, it := range targets {
+// removeAll deletes the targets and returns what went and what failed. rep,
+// when not nil, gets clean_start, item_* events for each item, and clean_end.
+func removeAll(targets []*scan.Item, rep *progress.Reporter, onRemoved func(*scan.Item), onFailed func(*scan.Item, error)) (removed []*scan.Item, failed int) {
+	total := len(targets)
+	if rep != nil {
+		rep.Emit(progress.Event{Event: progress.CleanStart, Total: progress.Int(total), Bytes: progress.Int64(scan.TotalBytes(targets))})
+		defer func() {
+			rep.Emit(progress.Event{Event: progress.CleanEnd, Total: progress.Int(total), Removed: progress.Int(len(removed)),
+				Failed: progress.Int(failed), FreedBytes: progress.Int64(scan.TotalBytes(removed))})
+		}()
+	}
+	for i, it := range targets {
+		rep.Emit(progress.Event{Event: progress.ItemStarted, ID: it.ID, Name: it.Name, Bytes: progress.Int64(it.Bytes),
+			Done: progress.Int(i), Total: progress.Int(total)})
 		if err := it.Delete(); err != nil {
 			failed++
 			if _, statErr := os.Lstat(it.Path); os.IsNotExist(statErr) {
@@ -236,6 +252,8 @@ func removeAll(targets []*scan.Item, onRemoved func(*scan.Item), onFailed func(*
 					fmt.Fprintf(os.Stderr, "  warning: %s is gone but not recorded in history: %v\n", it.Name, herr)
 				}
 			}
+			rep.Emit(progress.Event{Event: progress.ItemFailed, ID: it.ID, Name: it.Name, Error: err.Error(),
+				Done: progress.Int(i + 1), Total: progress.Int(total)})
 			onFailed(it, err)
 			continue
 		}
@@ -243,6 +261,8 @@ func removeAll(targets []*scan.Item, onRemoved func(*scan.Item), onFailed func(*
 		if err := scan.AppendHistory(it, time.Now()); err != nil {
 			fmt.Fprintf(os.Stderr, "  warning: %s was removed but not recorded in history: %v\n", it.Name, err)
 		}
+		rep.Emit(progress.Event{Event: progress.ItemRemoved, ID: it.ID, Name: it.Name, Bytes: progress.Int64(it.Bytes),
+			Done: progress.Int(i + 1), Total: progress.Int(total)})
 		onRemoved(it)
 	}
 	return removed, failed
@@ -289,11 +309,11 @@ func history(asJSON bool) int {
 }
 
 // cleanJSON removes the targets and prints one JSON object.
-func cleanJSON(targets []*scan.Item, skipped []scan.Skip) int {
+func cleanJSON(targets []*scan.Item, skipped []scan.Skip, rep *progress.Reporter) int {
 	res := report.NewCleanResult()
 	res.Skipped = append(res.Skipped, skipped...)
 	res.FreeBefore = scan.FreeBytes()
-	removed, failed := removeAll(targets,
+	removed, failed := removeAll(targets, rep,
 		func(it *scan.Item) {
 			res.Removed = append(res.Removed, report.Removed{ID: it.ID, Name: it.Name, Path: it.Path, Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device})
 		},
@@ -302,7 +322,9 @@ func cleanJSON(targets []*scan.Item, skipped []scan.Skip) int {
 		})
 	res.FreedBytes = scan.TotalBytes(removed)
 	if res.FreeBefore > 0 {
+		end := rep.Phase(scan.PhaseSettle, "", nil)
 		res.FreeAfter = scan.SettledFreeBytes(res.FreeBefore, res.FreedBytes, scan.FreeBytes, time.Sleep, scan.DefaultSettle())
+		end(0)
 	}
 	_ = report.WriteJSON(os.Stdout, res)
 	if failed > 0 || len(skipped) > 0 {
@@ -312,7 +334,7 @@ func cleanJSON(targets []*scan.Item, skipped []scan.Skip) int {
 }
 
 // clean removes the targets after a confirmation.
-func clean(targets []*scan.Item, skipped []scan.Skip, yes bool) int {
+func clean(targets []*scan.Item, skipped []scan.Skip, yes bool, rep *progress.Reporter) int {
 	for _, s := range skipped {
 		fmt.Fprintf(os.Stderr, "  skipped %s %s: %s\n", s.ID, s.Name, s.Reason)
 	}
@@ -333,7 +355,7 @@ func clean(targets []*scan.Item, skipped []scan.Skip, yes bool) int {
 		}
 	}
 	before := scan.FreeBytes()
-	removed, failed := removeAll(targets,
+	removed, failed := removeAll(targets, rep,
 		func(it *scan.Item) {
 			if it.BackupRef != "" {
 				fmt.Printf("  saved uncommitted work of %s to %s\n", it.Name, it.BackupRef)
@@ -347,7 +369,9 @@ func clean(targets []*scan.Item, skipped []scan.Skip, yes bool) int {
 		if freed > 0 {
 			fmt.Println("Waiting for macOS to free the space...")
 		}
+		end := rep.Phase(scan.PhaseSettle, "", nil)
 		after := scan.SettledFreeBytes(before, freed, scan.FreeBytes, time.Sleep, scan.DefaultSettle())
+		end(0)
 		fmt.Printf("Free space: %s -> %s.\n", report.HumanBytes(before), report.HumanBytes(after))
 	}
 	if failed > 0 || len(skipped) > 0 {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PierreVieira/mobclean/internal/progress"
 	"github.com/PierreVieira/mobclean/internal/report"
 	"github.com/PierreVieira/mobclean/internal/scan"
 )
@@ -87,6 +88,7 @@ func TestJSONContractDocumented(t *testing.T) {
 		"clean --yes --json":      reflect.TypeFor[report.CleanResult](),
 		"history --json":          reflect.TypeFor[[]scan.HistoryRecord](),
 		"recreate ID|NAME --json": reflect.TypeFor[report.RecreateResult](),
+		"progress":                reflect.TypeFor[progress.Event](),
 	} {
 		checkFields(t, sections, typ, section, own, "")
 	}
@@ -155,6 +157,22 @@ func TestReasonCodesDocumented(t *testing.T) {
 	for _, c := range scan.SkipCodes {
 		if !documented(sections["clean --yes --json"], string(c)) {
 			t.Errorf("skip code %q is not documented in the clean section of docs/cli-json.md", c)
+		}
+	}
+}
+
+// TestProgressEventsDocumented fails when an event kind or a phase is not in
+// the progress section of docs/cli-json.md.
+func TestProgressEventsDocumented(t *testing.T) {
+	section := docSections(t)["progress"]
+	for _, k := range progress.Kinds {
+		if !documented(section, k) {
+			t.Errorf("event %q is not documented", k)
+		}
+	}
+	for _, p := range scan.Phases {
+		if !documented(section, p) {
+			t.Errorf("phase %q is not documented", p)
 		}
 	}
 }

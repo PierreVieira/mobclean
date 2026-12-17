@@ -142,6 +142,10 @@ listed may not be found.
 It exits 0 when everything asked for was removed, 1 when an item failed or was skipped, and 2 on a
 usage error (then `error` says why).
 
+`--progress` makes `scan` and `clean` write what they are doing to stderr as it happens, one JSON
+object per line: each phase of the scan, each item measured, and each item removal started, removed or
+failed, with its size. An app reads it to show a live progress bar.
+
 ### Sizes
 
 Sizes are what removing an item frees, not what `du` counts. On APFS a file can share its blocks
