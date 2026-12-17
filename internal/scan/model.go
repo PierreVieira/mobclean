@@ -32,12 +32,13 @@ const (
 	CatAVD         Category = "Android emulators"
 	CatSimulator   Category = "iOS simulators"
 	CatDerivedData Category = "Xcode DerivedData"
+	CatXcode       Category = "Xcode leftovers"
 	CatToolchain   Category = "Old toolchain versions"
 	CatAgentData   Category = "Agent data"
 )
 
 // CategoryOrder is the order of the report.
-var CategoryOrder = []Category{CatWorktree, CatLeftover, CatAVD, CatSimulator, CatDerivedData, CatToolchain, CatAgentData}
+var CategoryOrder = []Category{CatWorktree, CatLeftover, CatAVD, CatSimulator, CatDerivedData, CatXcode, CatToolchain, CatAgentData}
 
 // Item is one thing mobclean can remove.
 type Item struct {

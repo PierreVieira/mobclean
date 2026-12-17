@@ -37,8 +37,10 @@ REMOVE frees 33.7G. REVIEW holds 4.8G more (--include-review).
   (`MyApp_<task>`) is removed when that task's PR merged or its worktree goes, and kept while the
   task is alive. With `--device-prefix`, a device whose task left no worktree, branch or PR at all
   goes too.
-- **Mobile toolchains.** DerivedData of projects that no longer exist, Android Studio versions you
-  upgraded from, system images no emulator uses, and Gradle versions no repository uses. It never
+- **Mobile toolchains.** DerivedData of projects that no longer exist, simulators nobody booted
+  for a month, simulator runtimes no simulator uses, DeviceSupport of iOS versions your devices
+  moved past, old Xcode archives, older copies of Xcode and Android Studio, Android Studio versions
+  you upgraded from, system images no emulator uses, and Gradle versions no repository uses. It never
   wipes the live caches of what you use: that only buys a slow next build.
 - **Never removes what is in use**: a worktree with a process working in it, or an app still
   running from its build, a locked worktree, a running emulator, a booted simulator.
@@ -93,6 +95,7 @@ mobclean scan --json                       # for scripts and agents
 | `--device-prefix P` | Devices named `P<task>` are task devices, e.g. `MyApp_`. Without it, mobclean matches device names to task names on its own and leaves unmatched devices alone. |
 | `--worktree-dir DIR` | Extra folder, relative to a repo, where agents put worktrees. `.claude/worktrees` and `.worktrees` are always checked. |
 | `--min-idle 24h` | Keep a worktree with no commits yet if it was active this recently. |
+| `--sim-idle 720h` | List a simulator not tied to a task for review once it has not been booted for this long. |
 | `--keep-branches` | Keep the local branch of a removed merged worktree. |
 | `--all` | Also list devices and DerivedData that are kept. |
 
@@ -114,8 +117,12 @@ used only if a scanned repository's wrapper names it.
 | Git worktrees | PR merged; or no commits beyond the default branch and idle for `--min-idle` | PR closed; unpushed commits; uncommitted changes; commits after the PR merged |
 | Leftover folders in `.claude/worktrees`, `.worktrees` | empty shells git no longer tracks | folders with files that are not worktrees |
 | Android emulators (AVDs) | the task's PR merged or closed, or its worktree is being removed | the task left nothing but its name |
-| iOS simulators | same as emulators | the simulator's runtime is unavailable |
+| iOS simulators | same as emulators | the simulator's runtime is unavailable; any other simulator not booted for `--sim-idle` |
 | Xcode DerivedData | its project folder no longer exists | |
+| Simulator runtimes | | no simulator is built on them (Xcode downloads them again when needed) |
+| Xcode DeviceSupport | versions older than the newest one of the same device model | |
+| Xcode archives | | older than 90 days: they hold the only copy of that build's dSYMs |
+| Xcode and Android Studio apps | | a copy older than another one installed (never the one `xcode-select` points to, nor a running one) |
 | Android Studio | caches and logs of versions you upgraded from | settings and plugins of those versions |
 | Android SDK system images | | no AVD uses them |
 | Gradle | `caches/<v>`, `daemon/<v>`, `wrapper/dists/gradle-<v>` of versions no scanned repository uses | those versions ran in the last two weeks |

@@ -20,6 +20,7 @@ type Options struct {
 	WorktreeDirs   []string
 	DevicePrefixes []string
 	MinIdle        time.Duration
+	SimIdle        time.Duration
 	PRLimit        int
 	All            bool
 	KeepBranches   bool
@@ -84,9 +85,12 @@ func All(repos []string, opts Options) []*Item {
 		items = append(items, scanLeftovers(repo, worktreeDirs)...)
 	}
 	items = append(items, scanAVDs(tasks, procs, opts)...)
-	items = append(items, scanSimulators(tasks, opts)...)
+	now := time.Now()
+	sims := loadSimulators()
+	items = append(items, scanSimulators(sims, tasks, opts, now)...)
 	items = append(items, scanDerivedData(opts)...)
-	items = append(items, scanToolchain(repos, time.Now())...)
+	items = append(items, scanXcode(procs, sims, now)...)
+	items = append(items, scanToolchain(repos, now)...)
 	items = append(items, scanAgentData()...)
 	return items
 }
@@ -111,11 +115,15 @@ func Filter(items []*Item, match string) []*Item {
 	return out
 }
 
-// Measure fills in sizes with du, a few folders at a time.
+// Measure fills in sizes with du, a few folders at a time. Items whose size
+// is already known (simulator runtimes, which du cannot read) keep it.
 func Measure(items []*Item) {
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 8)
 	for _, it := range items {
+		if it.Bytes > 0 {
+			continue
+		}
 		wg.Add(1)
 		go func(it *Item) {
 			defer wg.Done()
