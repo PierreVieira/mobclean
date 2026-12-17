@@ -28,7 +28,7 @@ struct CategoryScreen: View {
                 }
                 .frame(minWidth: 380, maxWidth: .infinity)
                 Divider()
-                if let focused = model.focusedItem(in: section) {
+                if let focused = model.focusedItem(in: section, filter: filter) {
                     ItemDetailPane(item: focused).frame(width: 340)
                 }
             }
@@ -107,7 +107,7 @@ private struct ItemRow: View {
         }
         .padding(.vertical, 6)
         .opacity(item.verdict == .keep ? 0.72 : 1)
-        .listRowBackground(model.focusedItem(in: section)?.id == item.id ? Color.accentColor.opacity(0.13) : Color.clear)
+        .listRowBackground(model.focused[section] == item.id ? Color.accentColor.opacity(0.13) : Color.clear)
     }
 }
 
@@ -291,6 +291,6 @@ enum ReasonText {
         if w.unpushed > 0 {
             return String(localized: "its \(w.unpushed) commits were never pushed. The branch stays, and uncommitted work is saved to refs/mobclean first.")
         }
-        return String(localized: "its uncommitted changes are saved to \(item.backupRefName) first.")
+        return String(localized: "its uncommitted changes are saved under refs/mobclean first.")
     }
 }

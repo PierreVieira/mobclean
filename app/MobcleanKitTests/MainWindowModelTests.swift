@@ -19,7 +19,8 @@ struct MainWindowModelTests {
         #expect(f.commitsAhead == 6 && f.unpushed == 0 && f.uncommitted == 0 && f.commitsAfterMerge == 0)
         #expect(f.lastActive != nil)
         #expect(f.linked == ["avd-BiblePlanner_watch_page_drag", "dd-OldDemo-gkqfbwnt"])
-        #expect(try item("wt-watch-page-drag-minimize").deletesMergedBranch)
+        #expect(try item("wt-watch-page-drag-minimize").deletesBranch)
+        #expect(try !item("wt-mac-app-sandbox").deletesBranch) // REVIEW: its branch is kept
     }
 
     @Test func detailsOfOtherKinds() throws {
@@ -38,7 +39,6 @@ struct MainWindowModelTests {
         #expect(sandbox == (3, 4))
         let parts = try #require(try item("wt-episode-parts").unsavedWork)
         #expect(parts == (2, 0))
-        #expect(try item("wt-mac-app-sandbox").backupRefName == "refs/mobclean/mac-app-sandbox")
     }
 
     @Test func keptGroups() throws {
@@ -52,14 +52,14 @@ struct MainWindowModelTests {
     }
 
     @Test func scanSteps() async throws {
-        #expect(ScanStep(phase: "prs") == .pullRequests)
-        #expect(ScanStep(phase: "emulators") == .worktrees)
-        #expect(ScanStep(phase: "agent") == .gradle)
-        #expect(ScanStep(phase: "sizes") == .sizes)
-        #expect(ScanStep(phase: "fetch")?.id == "fetch")
-        #expect(ScanStep(phase: "?") == nil)
-        #expect(ScanStep(phase: "simulators") == .simulators)
-        #expect(ScanStep(phase: "derived_data") == .xcode)
+        #expect(ScanPhase.step(of: "pull_requests") == .pullRequests)
+        #expect(ScanPhase.step(of: "emulators") == .worktrees)
+        #expect(ScanPhase.section(of: "emulators") == .android)
+        #expect(ScanPhase.step(of: "agent_data") == .gradle)
+        #expect(ScanPhase.step(of: "measure") == .sizes)
+        #expect(ScanPhase.step(of: "deriveddata") == .xcode)
+        #expect(ScanPhase.step(of: "clean") == nil)
+        #expect(ScanStep.fetch.id == "fetch")
         let stub = StubScanner()
         await stub.set(progress: [ScanProgress(phase: "simulators")])
         await stub.holdNextScan()
@@ -67,6 +67,9 @@ struct MainWindowModelTests {
         #expect(model.scanStepStatuses.allSatisfy { $0.status == .waiting })
         model.startScan()
         try await eventually { model.scanSectionsReached == [.ios] }
+        #expect(model.scanStepStatuses.map(\.status) == [.done, .done, .done, .running, .waiting, .waiting, .waiting])
+        // A phase of the next repository doesn't take the steps back.
+        model.receive(ScanProgress(phase: "fetch", repo: "/r2"), generation: model.scanGeneration)
         #expect(model.scanStepStatuses.map(\.status) == [.done, .done, .done, .running, .waiting, .waiting, .waiting])
         try await eventually { await stub.isHolding }
         await stub.release()
@@ -81,7 +84,7 @@ struct MainWindowModelTests {
         #expect(c.bytes == 10_620_000_000)
         #expect(c.freeAfter == Int64(10_620_000_100))
         #expect(c.warnings.map(\.item.name) == ["mac-app-sandbox", "episode-parts"])
-        #expect(c.mergedBranches == 3)
+        #expect(c.branchesDeleted == 3) // reader-prefetch has no branch in its details
         #expect(c == CleanConfirmation(items: picked.reversed(), freeBefore: 100))
         #expect(Set([c, c]).count == 1)
         #expect(CleanConfirmation(items: [], freeBefore: nil).freeAfter == nil)
@@ -103,19 +106,26 @@ struct MainWindowModelTests {
         #expect(model.linkedItems(of: wt).map(\.id) == ["avd-BiblePlanner_watch_page_drag"])
         #expect(model.openProblems.count == 3)
         #expect(model.openProblems[0].impact == .notChecked)
-        #expect(model.openProblems[0].section == .ios)
+        #expect(model.openProblems[0].sections == [.ios, .xcode])
         #expect(model.openProblems[0].command == "sudo xcodebuild -license accept")
+        #expect(model.openProblems[1].impact == .moreToReview)
+        #expect(model.openProblems[1].path == "/Users/me/StudioProjects/blitz-split")
         model.dismissProblems()
         #expect(model.openProblems.isEmpty)
+        // The sidebar's badges stay after the problems were set aside.
+        #expect(model.problems(in: .ios).map(\.code) == ["simctl_failed", "gh_unavailable"])
+        #expect(model.problems(in: .agent).isEmpty)
         await model.scan()
         #expect(model.openProblems.count == 3)
     }
 
     @Test func problemDefaultsAndRoundTrip() throws {
-        let p = try JSONDecoder().decode(ScanProblem.self, from: Data(#"{"message":"m","impact":"weird","section":"nowhere"}"#.utf8))
-        #expect(p.impact == .moreToReview && p.section == nil)
-        let full = ScanProblem(code: "c", message: "m", impact: .notChecked, section: .xcode, command: "x")
+        let p = try JSONDecoder().decode(ScanProblem.self, from: Data(#"{"message":"m","categories":"oops"}"#.utf8))
+        #expect(p.code == "" && p.categories.isEmpty && p.impact == .moreToReview && p.command == nil)
+        let full = ScanProblem(code: "gh_missing", message: "m", categories: ["Git worktrees"], path: "/r")
         #expect(try JSONDecoder().decode(ScanProblem.self, from: JSONEncoder().encode(full)) == full)
+        #expect(full.command == "brew install gh")
+        #expect(ScanProblem(code: "gh_unavailable", message: "").command == "gh auth login")
     }
 
     @Test func cleanSheetFlow() async throws {

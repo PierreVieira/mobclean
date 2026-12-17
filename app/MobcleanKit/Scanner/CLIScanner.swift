@@ -34,11 +34,11 @@ public struct CLILocator: Sendable {
 public struct CLIScanner: ScannerClient {
     public var locator: CLILocator
     public var runner: ProcessRunner
-    /// Passes `--progress`, for CLIs that print progress lines on standard error.
+    /// Passes `--progress`: the CLI writes NDJSON events on standard error.
     public var reportsProgress: Bool
 
     public init(locator: CLILocator = CLILocator(), runner: ProcessRunner = SystemProcessRunner(),
-                reportsProgress: Bool = false) {
+                reportsProgress: Bool = true) {
         self.locator = locator
         self.runner = runner
         self.reportsProgress = reportsProgress
@@ -59,12 +59,19 @@ public struct CLIScanner: ScannerClient {
         }
     }
 
-    public func clean(ids: [String], options: ScanOptions) async throws -> CleanResult {
+    public func clean(ids: [String], options: ScanOptions, stop: ProcessInterrupt?,
+                      progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
         precondition(!ids.isEmpty, "clean needs ids: the app never cleans by verdict alone")
         var args = ["clean"]
         for id in ids { args += ["--id", id] }
-        args += ["--yes", "--json"] + scanFlags(options)
-        let out = try await run(args)
+        args += ["--yes", "--json"]
+        if reportsProgress { args.append("--progress") }
+        args += scanFlags(options)
+        // Stopping sends SIGTERM: the CLI finishes the item it is removing, skips the
+        // rest and still prints its result (exit 143), with stopped and not_reached.
+        let out = try await run(args, interrupt: stop) { line in
+            if let p = Self.parseProgress(line) { progress(p) }
+        }
         // clean --json prints its result whatever happened, failures included.
         if let result = try? JSONDecoder().decode(CleanResult.self, from: out.stdout) {
             return result
@@ -120,7 +127,8 @@ public struct CLIScanner: ScannerClient {
         return path
     }
 
-    private func run(_ args: [String], onStderrLine: @escaping @Sendable (String) -> Void = { _ in }) async throws -> ProcessOutput {
+    private func run(_ args: [String], interrupt: ProcessInterrupt? = nil,
+                     onStderrLine: @escaping @Sendable (String) -> Void = { _ in }) async throws -> ProcessOutput {
         guard let cli = locator.locate() else { throw ScannerError.cliNotFound }
         var env = locator.environment
         // gh, git, xcrun and the Android tools are looked up on the PATH by the CLI.
@@ -129,7 +137,8 @@ public struct CLIScanner: ScannerClient {
         env["PATH"] = (current + extra.filter { !current.contains($0) }).joined(separator: ":")
         // The home folder, not the app's working directory (/ from Finder).
         let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory(), isDirectory: true)
-        return try await runner.run(executable: cli, arguments: args, environment: env, directory: home, onStderrLine: onStderrLine)
+        return try await runner.run(executable: cli, arguments: args, environment: env, directory: home,
+                                    interrupt: interrupt, onStderrLine: onStderrLine)
     }
 
     /// A progress line is one JSON object; anything else on standard error is not progress.

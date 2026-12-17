@@ -26,7 +26,7 @@ struct CLIScannerTests {
     @Test func scanPassesOptionsAndDecodes() async throws {
         let json = String(decoding: try Fixtures.data("standard", "scan.json"), as: UTF8.self)
         let runner = FakeRunner(stdout: json, stderrLines: [
-            #"{"phase":"worktrees","done":1,"total":2}"#, "mobclean: fetching", "  ",
+            #"{"event":"phase_start","phase":"worktrees","done":1,"total":2}"#, "mobclean: fetching", "  ",
         ])
         let scanner = CLIScanner(locator: .fake, runner: runner, reportsProgress: true)
         let seen = Collector<ScanProgress>()
@@ -43,7 +43,7 @@ struct CLIScannerTests {
 
     @Test func scanWithoutProgressFlag() async throws {
         let runner = FakeRunner(stdout: "[]")
-        _ = try await CLIScanner(locator: .fake, runner: runner).scan(options: ScanOptions()) { _ in }
+        _ = try await CLIScanner(locator: .fake, runner: runner, reportsProgress: false).scan(options: ScanOptions()) { _ in }
         #expect(runner.calls.first?.arguments == ["scan", "--json"])
     }
 
@@ -59,7 +59,7 @@ struct CLIScannerTests {
         let runner = FakeRunner(stdout: "[]")
         let locator = CLILocator(environment: ["MOBCLEAN_CLI": "/fake/mobclean", "HOME": home.path], isExecutable: { _ in true })
         _ = try await CLIScanner(locator: locator, runner: runner).scan(options: ScanOptions(noFetch: true)) { _ in }
-        #expect(runner.calls.first?.arguments == ["scan", "--json", "--scan-dir", home.path + "/StudioProjects",
+        #expect(runner.calls.first?.arguments == ["scan", "--json", "--progress", "--scan-dir", home.path + "/StudioProjects",
                                                   "--scan-dir", home.path + "/Documents/GitHub", "--no-fetch"])
     }
 
@@ -93,7 +93,7 @@ struct CLIScannerTests {
         let json = #"{"removed":[],"failed":[{"id":"a","name":"a","error":"it is running"}],"skipped":[]}"#
         let runner = FakeRunner(status: 1, stdout: json)
         let result = try await CLIScanner(locator: .fake, runner: runner).clean(ids: ["a", "b"], options: ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"]))
-        #expect(runner.calls.first?.arguments == ["clean", "--id", "a", "--id", "b", "--yes", "--json", "--scan-dir", "/p", "--device-prefix", "App_"])
+        #expect(runner.calls.first?.arguments == ["clean", "--id", "a", "--id", "b", "--yes", "--json", "--progress", "--scan-dir", "/p", "--device-prefix", "App_"])
         #expect(result.failed.count == 1)
     }
 
@@ -143,7 +143,7 @@ struct CLIScannerTests {
     }
 
     @Test func progressLines() {
-        #expect(CLIScanner.parseProgress(#" {"phase":"x","message":"m"} "#) == ScanProgress(phase: "x", message: "m"))
+        #expect(CLIScanner.parseProgress(#" {"event":"phase_start","phase":"x"} "#) == ScanProgress(phase: "x"))
         #expect(CLIScanner.parseProgress("plain text") == nil)
         #expect(CLIScanner.parseProgress("{broken") == nil)
     }
@@ -208,6 +208,36 @@ extension SystemProcessRunnerTests {
         #expect(state.launched() == true)
     }
 
+    @Test func interruptSendsSIGTERM() async throws {
+        let stop = ProcessInterrupt()
+        let task = Task {
+            try await SystemProcessRunner().run(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"],
+                                                environment: [:], directory: nil, interrupt: stop) { _ in }
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!stop.isRequested)
+        stop.request()
+        let out = try await task.value
+        #expect(out.status == 15)
+        // Asked before it started: it stops as it starts.
+        let early = ProcessInterrupt()
+        early.request()
+        let quick = try await SystemProcessRunner().run(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"],
+                                                        environment: [:], directory: nil, interrupt: early) { _ in }
+        #expect(quick.status == 15)
+    }
+
+    @Test func cleanPassesItsStopAndEvents() async throws {
+        let runner = FakeRunner(status: 143, stdout: #"{"removed":[],"failed":[],"skipped":[],"stopped":true,"not_reached":[{"id":"b","name":"b","bytes":3}]}"#,
+                                stderrLines: [#"{"event":"item_started","phase":"clean","id":"a"}"#, "note: x"])
+        let stop = ProcessInterrupt()
+        let seen = Collector<ScanProgress>()
+        let r = try await CLIScanner(locator: .fake, runner: runner).clean(ids: ["a", "b"], options: ScanOptions(), stop: stop) { seen.add($0) }
+        #expect(r.stopped && r.notReached.map(\.id) == ["b"] && !r.isComplete)
+        #expect(runner.interrupts.first! === stop)
+        #expect(seen.values.map(\.event) == ["item_started"])
+    }
+
     @Test func exitSignalAfterFiring() async {
         let s = ExitSignal()
         s.fire()
@@ -221,7 +251,7 @@ struct FixtureScannerTests {
         let scanner = FixtureScanner(directory: Fixtures.url("standard"), stepDelay: .milliseconds(1))
         let seen = Collector<ScanProgress>()
         let report = try await scanner.scan(options: ScanOptions()) { seen.add($0) }
-        #expect(seen.values.count == 4)
+        #expect(seen.values.count == 10)
         #expect(report.items.count == 21)
     }
 

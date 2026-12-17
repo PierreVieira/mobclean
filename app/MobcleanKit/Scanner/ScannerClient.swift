@@ -29,52 +29,100 @@ public struct ScanOptions: Hashable, Sendable {
     }
 }
 
-/// Where a running scan is.
+/// One `--progress` event of the CLI: a line of NDJSON on standard error.
 public struct ScanProgress: Hashable, Sendable, Decodable {
-    /// What it is looking at, such as "worktrees" or "simulators".
+    /// `phase_start`, `phase_end`, `measured`, `clean_start`, `item_started`,
+    /// `item_removed`, `item_failed` or `clean_end`.
+    public var event: String
+    /// The step, such as `fetch`, `simulators` or `measure`.
     public var phase: String
-    public var message: String?
-    /// Steps done and to do, when the CLI knows them.
+    public var repo: String?
     public var done: Int?
     public var total: Int?
-    /// What the scan found so far, when the CLI says.
-    public var removeBytes: Int64?
-    public var reviewBytes: Int64?
+    /// What a phase found.
+    public var items: Int?
+    public var id: String?
+    public var name: String?
+    public var bytes: Int64?
+    public var error: String?
+    public var freedBytes: Int64?
 
-    public init(phase: String, message: String? = nil, done: Int? = nil, total: Int? = nil,
-                removeBytes: Int64? = nil, reviewBytes: Int64? = nil) {
+    public init(event: String = "phase_start", phase: String, repo: String? = nil, done: Int? = nil, total: Int? = nil,
+                items: Int? = nil, id: String? = nil, name: String? = nil, bytes: Int64? = nil, error: String? = nil,
+                freedBytes: Int64? = nil) {
+        self.event = event
         self.phase = phase
-        self.message = message
+        self.repo = repo
         self.done = done
         self.total = total
-        self.removeBytes = removeBytes
-        self.reviewBytes = reviewBytes
+        self.items = items
+        self.id = id
+        self.name = name
+        self.bytes = bytes
+        self.error = error
+        self.freedBytes = freedBytes
     }
 
     enum CodingKeys: String, CodingKey {
-        case phase, message, done, total
-        case removeBytes = "remove_bytes"
-        case reviewBytes = "review_bytes"
+        case event, phase, repo, done, total, items, id, name, bytes, error
+        case freedBytes = "freed_bytes"
     }
 
-    /// The sidebar section a phase is about, if any.
-    public var section: SidebarSection? {
-        switch phase {
-        case "worktrees", "leftovers": .worktrees
-        case "emulators", "android": .android
-        case "simulators", "ios": .ios
-        case "xcode", "derived_data": .xcode
-        case "toolchains", "gradle": .gradle
-        case "agent", "agent_data": .agent
-        default: nil
-        }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        event = try c.decodeIfPresent(String.self, forKey: .event) ?? ""
+        phase = try c.decodeIfPresent(String.self, forKey: .phase) ?? ""
+        repo = try c.decodeIfPresent(String.self, forKey: .repo)
+        done = try c.decodeIfPresent(Int.self, forKey: .done)
+        total = try c.decodeIfPresent(Int.self, forKey: .total)
+        items = try c.decodeIfPresent(Int.self, forKey: .items)
+        id = try c.decodeIfPresent(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        bytes = try c.decodeIfPresent(Int64.self, forKey: .bytes)
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+        freedBytes = try c.decodeIfPresent(Int64.self, forKey: .freedBytes)
     }
+
+    /// The step of the scanning screen and the sidebar section of this event's phase.
+    public var step: ScanStep? { ScanPhase.step(of: phase) }
+    public var section: SidebarSection? { ScanPhase.section(of: phase) }
 
     /// 0…1, or nil when the total is unknown.
     public var fraction: Double? {
         guard let done, let total, total > 0 else { return nil }
         return min(1, max(0, Double(done) / Double(total)))
     }
+}
+
+/// The steps the scanning screen lists, in the order the CLI runs them.
+public enum ScanStep: String, CaseIterable, Sendable, Identifiable {
+    case fetch, pullRequests, worktrees, simulators, xcode, gradle, sizes
+
+    public var id: String { rawValue }
+}
+
+/// The CLI's phases (docs/cli-json.md, "progress"), in one table: the step each one
+/// belongs to, and the sidebar section it fills.
+public enum ScanPhase {
+    static let table: [String: (step: ScanStep, section: SidebarSection?)] = [
+        "processes": (.fetch, nil),
+        "fetch": (.fetch, nil),
+        "pull_requests": (.pullRequests, nil),
+        "branches": (.worktrees, nil),
+        "worktrees": (.worktrees, .worktrees),
+        "leftovers": (.worktrees, .worktrees),
+        "emulators": (.worktrees, .android),
+        "simulators": (.simulators, .ios),
+        "deriveddata": (.xcode, .xcode),
+        "xcode": (.xcode, .xcode),
+        "toolchain": (.gradle, .gradle),
+        "agent_data": (.gradle, .agent),
+        "history": (.sizes, nil),
+        "measure": (.sizes, nil),
+    ]
+
+    public static func step(of phase: String) -> ScanStep? { table[phase]?.step }
+    public static func section(of phase: String) -> SidebarSection? { table[phase]?.section }
 }
 
 /// Why the scanner could not do what it was asked. Nothing is removed on an error.
@@ -106,8 +154,10 @@ public enum ScannerError: Error, Hashable, Sendable, LocalizedError {
 public protocol ScannerClient: Sendable {
     func scan(options: ScanOptions, progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> ScanReport
     /// Removes exactly these items. REVIEW items named here go too; KEEP items never do.
-    /// `options` are the ones of the scan that listed the ids.
-    func clean(ids: [String], options: ScanOptions) async throws -> CleanResult
+    /// `options` are the ones of the scan that listed the ids. `progress` gets each item
+    /// as it starts, goes or fails; `stop` asks it to stop after the item being removed.
+    func clean(ids: [String], options: ScanOptions, stop: ProcessInterrupt?,
+               progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult
     func history() async throws -> [HistoryRecord]
     /// Makes a removed emulator or simulator again, empty.
     func recreate(id: String) async throws -> RecreateResult

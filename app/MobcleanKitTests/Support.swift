@@ -25,6 +25,8 @@ final class FakeRunner: ProcessRunner, @unchecked Sendable {
     private let lock = NSLock()
     private var _calls: [Call] = []
     private var _environments: [[String: String]] = []
+    private var _interrupts: [ProcessInterrupt?] = []
+    var interrupts: [ProcessInterrupt?] { lock.withLock { _interrupts } }
     var respond: @Sendable ([String]) -> (ProcessOutput, [String])
 
     init(respond: @escaping @Sendable ([String]) -> (ProcessOutput, [String])) {
@@ -39,7 +41,8 @@ final class FakeRunner: ProcessRunner, @unchecked Sendable {
     var environments: [[String: String]] { lock.withLock { _environments } }
 
     func run(executable: URL, arguments: [String], environment: [String: String], directory: URL?,
-             onStderrLine: @escaping @Sendable (String) -> Void) async throws -> ProcessOutput {
+             interrupt: ProcessInterrupt?, onStderrLine: @escaping @Sendable (String) -> Void) async throws -> ProcessOutput {
+        lock.withLock { _interrupts.append(interrupt) }
         lock.withLock {
             _calls.append(Call(executable: executable.path, arguments: arguments, directory: directory?.path))
             _environments.append(environment)
@@ -64,4 +67,11 @@ final class Collector<T: Sendable>: @unchecked Sendable {
     private var _values: [T] = []
     func add(_ v: T) { lock.withLock { _values.append(v) } }
     var values: [T] { lock.withLock { _values } }
+}
+
+extension ScannerClient {
+    /// A clean without progress or stop, for tests that only look at the result.
+    func clean(ids: [String], options: ScanOptions) async throws -> CleanResult {
+        try await clean(ids: ids, options: options, stop: nil) { _ in }
+    }
 }

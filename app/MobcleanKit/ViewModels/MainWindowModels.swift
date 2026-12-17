@@ -12,12 +12,16 @@ public enum KeptGroup: String, CaseIterable, Sendable, Identifiable {
     /// The group of a KEEP item, by its reason code. An unknown code is the user's.
     public init(reasonCode: String?) {
         switch reasonCode {
-        case "in_use", "device_running", "app_running", "gradle_running":
+        // In use, or locked: a locked worktree is one git is told to keep.
+        case "in_use", "device_running", "app_running", "gradle_running", "locked":
             self = .inUse
         case "pr_open", "task_open", "task_pr_open", "task_branch", "no_commits_active":
             self = .taskOpen
         case "project_exists":
             self = .projectNeedsIt
+        // Yours: emulators not tied to a task, devices you recreated, simulators kept
+        // by their use (used_recently, never_booted, idle_check_off, no_usage_info,
+        // last_use_unreadable), and any code this app doesn't know yet.
         default:
             self = .yours
         }
@@ -34,34 +38,13 @@ public enum KeptGroup: String, CaseIterable, Sendable, Identifiable {
     }
 }
 
-/// The steps the scanning screen lists, in the order the CLI runs them.
-public enum ScanStep: String, CaseIterable, Sendable, Identifiable {
-    case fetch, pullRequests, worktrees, simulators, xcode, gradle, sizes
-
-    public var id: String { rawValue }
-
-    /// The step a progress phase belongs to.
-    public init?(phase: String) {
-        switch phase {
-        case "fetch": self = .fetch
-        case "prs", "pull_requests": self = .pullRequests
-        case "worktrees", "leftovers", "emulators", "android": self = .worktrees
-        case "simulators", "ios": self = .simulators
-        case "xcode", "derived_data": self = .xcode
-        case "toolchains", "gradle", "agent", "agent_data": self = .gradle
-        case "sizes": self = .sizes
-        default: return nil
-        }
-    }
-}
-
 extension AppModel {
-    /// The scanning screen's steps: done, running or waiting, from the phases seen.
+    /// The scanning screen's steps: done, running or waiting. The steps only move
+    /// forward: a phase of the next repository doesn't take the list back.
     public var scanStepStatuses: [(step: ScanStep, status: StepStatus)] {
-        let current: ScanStep? = if case .scanning(let p?) = scanState { ScanStep(phase: p.phase) } else { nil }
-        let currentIndex = current.flatMap { ScanStep.allCases.firstIndex(of: $0) } ?? -1
+        let current = isScanning ? scanStepIndex : -1
         return ScanStep.allCases.enumerated().map { i, step in
-            (step, i < currentIndex ? .done : i == currentIndex ? .running : .waiting)
+            (step, i < current ? .done : i == current ? .running : .waiting)
         }
     }
 }
@@ -75,8 +58,8 @@ public struct CleanConfirmation: Hashable, Sendable {
     public var freeAfter: Int64? { freeBefore.map { $0 + bytes } }
     /// REVIEW items with work not saved anywhere else, and what it is.
     public var warnings: [(item: Item, unpushed: Int, uncommitted: Int)]
-    /// Merged worktrees whose branches are deleted with them.
-    public var mergedBranches: Int
+    /// REMOVE worktrees on a branch: clean deletes the branch with the worktree.
+    public var branchesDeleted: Int
 
     public init(items: [Item], freeBefore: Int64?) {
         self.items = items.filter(\.isSelectable).sorted { ($0.verdict, -$0.bytes, $0.name) < ($1.verdict, -$1.bytes, $1.name) }
@@ -86,7 +69,7 @@ public struct CleanConfirmation: Hashable, Sendable {
             guard item.verdict == .review, let w = item.unsavedWork else { return nil }
             return (item, w.unpushed, w.uncommitted)
         }
-        mergedBranches = self.items.filter(\.deletesMergedBranch).count
+        branchesDeleted = self.items.filter(\.deletesBranch).count
     }
 
     public static func == (a: CleanConfirmation, b: CleanConfirmation) -> Bool {
@@ -127,9 +110,14 @@ extension AppModel {
         return (report?.items ?? []).filter { ids.contains($0.id) }
     }
 
-    /// The scan's problems the user has not set aside yet.
+    /// The scan's problems the user has not set aside yet: the overview shows them first.
     public var openProblems: [ScanProblem] {
         guard let report, !problemsDismissed else { return [] }
         return report.problems
+    }
+
+    /// The last scan's problems about a section, set aside or not: its sidebar badge.
+    public func problems(in section: SidebarSection) -> [ScanProblem] {
+        (report?.problems ?? []).filter { $0.sections.contains(section) }
     }
 }

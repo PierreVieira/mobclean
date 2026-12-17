@@ -5,7 +5,7 @@ struct OverviewScreen: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let safe = model.checkedItems().filter { $0.verdict == .remove }
+        let safe = model.safeItems
         let summary = model.summary
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {

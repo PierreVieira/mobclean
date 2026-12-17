@@ -69,8 +69,8 @@ private struct Confirm: View {
             .background(.orange.opacity(0.15), in: .rect(cornerRadius: 16))
         }
         Group {
-            if confirmation.mergedBranches > 0 {
-                Text("Sizes count APFS clones once. The \(confirmation.mergedBranches) merged branches are deleted with their worktrees.")
+            if confirmation.branchesDeleted > 0 {
+                Text("Sizes count APFS clones once. The branches of \(confirmation.branchesDeleted) worktrees are deleted with them.")
             } else {
                 Text("Sizes count APFS clones once.")
             }
@@ -93,7 +93,7 @@ private struct Confirm: View {
         let head: Text = w.unpushed > 0
             ? Text("\(w.item.name) has \(w.unpushed) unpushed commits.").bold().foregroundStyle(.orange)
             : Text("\(w.item.name) has uncommitted changes.").bold().foregroundStyle(.orange)
-        return head + Text(" ") + Text("Its branch is kept, and uncommitted work is saved to \(w.item.backupRefName) first. You can bring it back from History.")
+        return head + Text(" ") + Text("Its branch is kept, and uncommitted work is saved under refs/mobclean first. You can bring it back from History.")
     }
 }
 
@@ -150,7 +150,7 @@ private struct ItemOutcomeList: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.name).lineLimit(1)
                             if item.id == currentID, item.unsavedWork?.uncommitted ?? 0 > 0 {
-                                Text("Saving uncommitted work to \(item.backupRefName)…").font(.caption).foregroundStyle(.secondary)
+                                Text("Saving uncommitted work under refs/mobclean…").font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         Spacer()
@@ -208,10 +208,6 @@ private struct Done: View {
         }
         RemovedList(summary: summary)
         HStack {
-            if let backup = summary.result.removed.first(where: { $0.backupRef != nil }) {
-                Button("Restore \(backup.name)…") { model.section = .history; model.closeCleanSheet() }
-                    .buttonStyle(.link)
-            }
             Spacer()
             Button("Done") { model.closeCleanSheet() }
                 .keyboardShortcut(.defaultAction)
@@ -260,8 +256,14 @@ private struct Errors: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Removed \(summary.removedCount) of \(summary.items.count) items · freed \(ByteFormat.string(summary.result.freedBytes))")
                     .font(.headline)
-                Text("\(summary.items.count - summary.removedCount) were kept as they were. Nothing is half deleted.")
-                    .foregroundStyle(.secondary)
+                Group {
+                    if let halfway = summary.items.first(where: { $0.id == summary.halfway }) {
+                        Text("mobclean stopped while removing \(halfway.name): part of it may be gone. The lists were read again.")
+                    } else {
+                        Text("\(summary.items.count - summary.removedCount) were kept as they were. Nothing is half deleted.")
+                    }
+                }
+                .foregroundStyle(.secondary)
             }
         }
         .containerID("sheet.errors")

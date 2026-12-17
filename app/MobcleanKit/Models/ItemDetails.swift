@@ -27,7 +27,7 @@ public struct ItemDetails: Hashable, Sendable {
     public init(_ raw: [String: JSONValue]?) {
         let raw = raw ?? [:]
         func int(_ key: String) -> Int? {
-            if case .number(let n)? = raw[key] { return Int(n) }
+            if case .number(let n)? = raw[key] { return Int(exactly: n) }
             return nil
         }
         func string(_ key: String) -> String? {
@@ -36,14 +36,14 @@ public struct ItemDetails: Hashable, Sendable {
         }
         func date(_ key: String) -> Date? { string(key).flatMap(JSONCoding.parseDate) }
 
-        if case .object(let o)? = raw["pr"], case .number(let n)? = o["number"] {
+        if case .object(let o)? = raw["pr"], case .number(let d)? = o["number"], let n = Int(exactly: d) {
             var url: URL?
             if case .string(let s)? = o["url"] { url = URL(string: s) }
             var state: String?
             if case .string(let s)? = o["state"] { state = s.uppercased() }
             var merged: Date?
             if case .string(let s)? = o["merged_at"] { merged = JSONCoding.parseDate(s) }
-            pr = PullRequest(number: Int(n), url: url, state: state, mergedAt: merged)
+            pr = PullRequest(number: n, url: url, state: state, mergedAt: merged)
         }
         branch = string("branch")
         commitsAhead = int("commits_ahead")
@@ -63,7 +63,6 @@ public struct ItemDetails: Hashable, Sendable {
 }
 
 extension Item {
-    public var facts: ItemDetails { ItemDetails(details) }
 
     /// Removing it may lose work: commits on no remote, or uncommitted changes.
     /// mobclean saves uncommitted work to refs/mobclean first; commits stay on the
@@ -75,11 +74,8 @@ extension Item {
         return unpushed > 0 || uncommitted > 0 ? (unpushed, uncommitted) : nil
     }
 
-    /// The backup ref clean saves a worktree's uncommitted work to.
-    public var backupRefName: String { "refs/mobclean/\(name)" }
-
-    /// A worktree whose PR merged: its branch goes with it.
-    public var deletesMergedBranch: Bool {
-        section == .worktrees && reasonCode == "pr_merged"
+    /// A REMOVE worktree on a branch: clean deletes the branch with it.
+    public var deletesBranch: Bool {
+        category == "Git worktrees" && verdict == .remove && facts.branch != nil
     }
 }

@@ -1,26 +1,51 @@
 [
   {
+    "event": "phase_start",
+    "phase": "processes"
+  },
+  {
+    "event": "phase_start",
+    "phase": "fetch",
+    "repo": "/Users/me/StudioProjects/bible-planner-mobile-client"
+  },
+  {
+    "event": "phase_start",
+    "phase": "pull_requests",
+    "repo": "/Users/me/StudioProjects/bible-planner-mobile-client"
+  },
+  {
+    "event": "phase_start",
     "phase": "worktrees",
-    "message": "Asking GitHub about 25 repositories",
-    "done": 1,
-    "total": 4
+    "repo": "/Users/me/StudioProjects/bible-planner-mobile-client"
   },
   {
-    "phase": "devices",
-    "message": "Android emulators and iOS simulators",
-    "done": 2,
-    "total": 4
+    "event": "phase_start",
+    "phase": "emulators"
   },
   {
-    "phase": "xcode",
-    "message": "DerivedData and Xcode leftovers",
-    "done": 3,
-    "total": 4
+    "event": "phase_start",
+    "phase": "simulators"
   },
   {
-    "phase": "toolchains",
-    "message": "Gradle projects found by Spotlight",
-    "done": 4,
-    "total": 4
+    "event": "phase_start",
+    "phase": "deriveddata"
+  },
+  {
+    "event": "phase_start",
+    "phase": "toolchain"
+  },
+  {
+    "event": "phase_start",
+    "phase": "measure",
+    "total": 20
+  },
+  {
+    "event": "measured",
+    "phase": "measure",
+    "done": 14,
+    "total": 20,
+    "id": "tc-gradle-9.8.2",
+    "name": "Gradle 9.8.2 caches",
+    "bytes": 21300000000
   }
 ]

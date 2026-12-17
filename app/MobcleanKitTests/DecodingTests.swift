@@ -25,12 +25,12 @@ struct DecodingTests {
 
     @Test func problems() throws {
         let report = try ScanReport.decode(Fixtures.data("problems", "scan.json"))
-        #expect(report.problems.map(\.code) == ["simctl_failed", "gh_unreachable", "spotlight_off"])
-        #expect(report.problems[2].path == "/")
+        #expect(report.problems.map(\.code) == ["simctl_failed", "gh_unavailable", "spotlight_off"])
+        #expect(report.problems[1].path == "/Users/me/StudioProjects/blitz-split")
     }
 
     @Test func problemWithErrorFieldAndRoundTrip() throws {
-        let p = try JSONDecoder().decode(ScanProblem.self, from: Data(#"{"error":"boom"}"#.utf8))
+        let p = try JSONDecoder().decode(ScanProblem.self, from: Data(#"{"message":"boom"}"#.utf8))
         #expect(p.message == "boom")
         let again = try JSONDecoder().decode(ScanProblem.self, from: JSONEncoder().encode(p))
         #expect(again == p)

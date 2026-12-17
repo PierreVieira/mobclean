@@ -1,4 +1,8 @@
 {
+  "repos": [
+    "/Users/me/StudioProjects/bible-planner-mobile-client",
+    "/Users/me/StudioProjects/blitz-split"
+  ],
   "items": [
     {
       "id": "wt-watch-page-drag-minimize",
@@ -160,23 +164,28 @@
   "problems": [
     {
       "code": "simctl_failed",
-      "impact": "not_checked",
-      "section": "ios",
-      "message": "iOS simulators weren't checked: simctl failed (the Xcode license may need accepting)",
-      "command": "sudo xcodebuild -license accept"
+      "message": "xcrun simctl failed: the Xcode license is not accepted (sudo xcodebuild -license): no simulator and no simulator runtime is listed",
+      "categories": [
+        "iOS simulators",
+        "Xcode leftovers"
+      ]
     },
     {
-      "code": "gh_unreachable",
-      "impact": "more_to_review",
-      "section": "worktrees",
-      "message": "GitHub couldn't be reached: squash-merged worktrees show as Review instead of Remove"
+      "code": "gh_unavailable",
+      "message": "gh failed for /Users/me/StudioProjects/blitz-split (offline?): squash-merged worktrees come out as REVIEW",
+      "categories": [
+        "Git worktrees",
+        "Android emulators",
+        "iOS simulators"
+      ],
+      "path": "/Users/me/StudioProjects/blitz-split"
     },
     {
       "code": "spotlight_off",
-      "impact": "more_to_review",
-      "section": "gradle",
-      "path": "/",
-      "message": "Spotlight is off for this disk: only your project folders count as Gradle users"
+      "message": "Spotlight found no Gradle project and indexing is off on the Data volume: only the scanned repositories count as using a Gradle version",
+      "categories": [
+        "Old toolchain versions"
+      ]
     }
   ]
 }

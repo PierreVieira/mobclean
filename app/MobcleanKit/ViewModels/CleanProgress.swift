@@ -123,15 +123,18 @@ public struct CleanSummary: Hashable, Sendable {
     public var error: String?
     /// What mobclean printed on standard error for an item that failed, by id.
     public var logs: [String: String]
+    /// The item mobclean was removing when it died, if any: part of it may be gone.
+    public var halfway: String?
 
     public init(items: [Item], outcomes: [String: ItemOutcome], result: CleanResult, stopped: Bool = false, error: String? = nil,
-                logs: [String: String] = [:]) {
+                logs: [String: String] = [:], halfway: String? = nil) {
         self.items = items
         self.outcomes = outcomes
         self.result = result
         self.stopped = stopped
         self.error = error
         self.logs = logs
+        self.halfway = halfway
     }
 
     /// The failures, with what mobclean printed, for "Show Log".
@@ -141,7 +144,7 @@ public struct CleanSummary: Hashable, Sendable {
             if let log = logs[f.item.id], !log.isEmpty { text += "\n" + log }
             return text
         }
-        .joined(separator: "\n\n")
+        .joined(separator: "\n\n") + (error.map { "\n\n" + $0 } ?? "") + (logs[""].map { "\n" + $0 } ?? "")
     }
 
     public var removedCount: Int { result.removed.count }

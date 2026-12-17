@@ -16,8 +16,8 @@ struct MainWindow: View {
             }
         }
         .task {
+            // The scan reads the disk and the history as it starts and ends.
             if case .idle = model.scanState { model.startScan() }
-            await model.refreshDiskAndHistory()
         }
         .sheet(isPresented: Binding(get: { model.showsCleanSheet }, set: { if !$0 { model.closeCleanSheet() } })) {
             CleanSheet()
@@ -35,15 +35,21 @@ private struct Detail: View {
                 ScanningScreen()
             } else if case .failed(let message, let log) = model.scanState, model.report == nil {
                 ScanFailedScreen(message: message, log: log)
-            } else if !model.openProblems.isEmpty, model.section != .history {
+            } else if !model.openProblems.isEmpty, model.section == .overview {
+                // The problems come first on the overview; the sidebar's sections stay reachable.
                 ScanIssuesScreen(problems: model.openProblems)
             } else {
-                switch model.section {
+                VStack(spacing: 0) {
+                    if case .failed(let message, let log) = model.scanState {
+                        RescanFailedBanner(message: message, log: log)
+                    }
+                    switch model.section {
                 case .overview:
                     if model.report?.isClean == true { EmptyScreen() } else { OverviewScreen() }
                 case .history: HistoryScreen()
                 case .agent where model.items(in: .agent).isEmpty: NothingLeftByAgents()
                 default: CategoryScreen(section: model.section)
+                    }
                 }
             }
         }
@@ -123,9 +129,36 @@ private struct SidebarRow: View {
     }
 
     private var problemBadge: (text: LocalizedStringKey, color: Color)? {
-        let problems = model.openProblems.filter { $0.section == section }
+        let problems = model.problems(in: section)
         if problems.contains(where: { $0.impact == .notChecked }) { return ("NOT CHECKED", .red) }
         return problems.isEmpty ? nil : ("PARTLY", .orange)
+    }
+}
+
+/// The last scan failed but older results are shown: say so, and how to go on.
+struct RescanFailedBanner: View {
+    @Environment(AppModel.self) private var model
+    let message: String
+    let log: String
+    @State private var showsLog = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("The last scan couldn’t finish: \(message)").fontWeight(.semibold)
+                Text("These are the results before it. Cleaning waits for a fresh scan.").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if !log.isEmpty { Button("Show Log…") { showsLog = true } }
+            if !model.scanFailedForMissingCLI { Button("Scan Without Updating") { model.startScan(noFetch: true) } }
+            Button("Try Again") { model.startScan() }.buttonStyle(.glassProminent)
+        }
+        .buttonStyle(.glass)
+        .padding(12)
+        .background(.orange.opacity(0.12))
+        .containerID("main.rescanFailed")
+        .sheet(isPresented: $showsLog) { LogSheet(text: log) }
     }
 }
 

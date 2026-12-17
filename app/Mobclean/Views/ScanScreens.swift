@@ -23,7 +23,7 @@ struct ScanningScreen: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 if let currentIndex {
-                    Text("Step \(currentIndex + 1) of \(steps.count) · \(progress?.message ?? "")")
+                    (Text("Step \(currentIndex + 1) of \(steps.count)") + Text(progress?.repo.map { " · \(($0 as NSString).lastPathComponent)" } ?? ""))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 ProgressView(value: Double((currentIndex ?? 0)) / Double(steps.count))
@@ -49,12 +49,6 @@ struct ScanningScreen: View {
                 }
             }
             .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
-            if let p = progress, p.removeBytes != nil || p.reviewBytes != nil {
-                HStack(spacing: 12) {
-                    SoFar(title: "Safe to remove so far", bytes: p.removeBytes ?? 0, tint: .accentColor)
-                    SoFar(title: "For your review so far", bytes: p.reviewBytes ?? 0, tint: .orange)
-                }
-            }
             Text("You can close this window: the scan keeps going in the menu bar.")
                 .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
@@ -63,22 +57,6 @@ struct ScanningScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .containerID("main.scanning")
         .navigationTitle("Scanning")
-    }
-
-    private struct SoFar: View {
-        let title: LocalizedStringKey
-        let bytes: Int64
-        let tint: Color
-
-        var body: some View {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.caption).foregroundStyle(.secondary)
-                Bytes(bytes).font(.title2.bold()).foregroundStyle(tint)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
-        }
     }
 }
 
@@ -138,11 +116,12 @@ struct ScanIssuesScreen: View {
                     .background((problem.impact == .notChecked ? Color.red : .orange).opacity(0.14), in: .rect(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(problem.message).font(.headline)
+                        problem.title.font(.headline)
                         Text(problem.impact == .notChecked ? "NOT CHECKED" : "MORE TO REVIEW")
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(problem.impact == .notChecked ? .red : .orange)
                     }
+                    Text(problem.message).foregroundStyle(.secondary)
                     if let path = problem.path {
                         Text(path).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                     }
@@ -172,6 +151,7 @@ struct ScanFailedScreen: View {
     @Environment(AppModel.self) private var model
     let message: String
     let log: String
+    @State private var showsLog = false
 
     var body: some View {
         ContentUnavailableView {
@@ -181,9 +161,31 @@ struct ScanFailedScreen: View {
             Text("Nothing was changed on your Mac.")
         } actions: {
             Button("Try Again") { model.startScan() }.buttonStyle(.glassProminent)
-            Button("Scan Without Updating") { model.startScan(noFetch: true) }.buttonStyle(.glass)
+            if !model.scanFailedForMissingCLI {
+                Button("Scan Without Updating") { model.startScan(noFetch: true) }.buttonStyle(.glass)
+            }
+            if !log.isEmpty {
+                Button("Show Scan Log…") { showsLog = true }.buttonStyle(.link)
+            }
         }
         .containerID("main.scanFailed")
+        .sheet(isPresented: $showsLog) { LogSheet(text: log) }
+    }
+}
+
+extension ScanProblem {
+    /// A short title by code; the CLI's message stays below it.
+    var title: Text {
+        switch code {
+        case "fetch_timeout": Text("A repository took too long to update")
+        case "fetch_failed": Text("A repository couldn’t be updated")
+        case "gh_missing": Text("The GitHub CLI isn’t installed")
+        case "gh_unavailable": Text("GitHub couldn’t be reached")
+        case "simctl_failed": Text("iOS simulators weren’t checked")
+        case "spotlight_off": Text("Spotlight is off for this disk")
+        case "history_unreadable": Text("The history couldn’t be read")
+        default: Text(message)
+        }
     }
 }
 

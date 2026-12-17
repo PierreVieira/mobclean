@@ -93,8 +93,10 @@ private struct ScanningContent: View {
             Ring(fraction: progress?.fraction ?? 0, label: progress?.fraction.map { "\(Int($0 * 100))%" })
             VStack(alignment: .leading, spacing: 2) {
                 Text("Scanning…").font(.title3.bold())
-                Text(progress?.message ?? String(localized: "Getting started"))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Group {
+                    if let step = progress?.step { step.title } else { Text("Getting started") }
+                }
+                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer()
             Button("Cancel") { model.cancelScan() }
@@ -105,12 +107,6 @@ private struct ScanningContent: View {
             switch step.status {
             case .running where step.total > 0: Text("\(step.done) of \(step.total)")
             default: EmptyView()
-            }
-        }
-        if let progress, progress.removeBytes != nil || progress.reviewBytes != nil {
-            HStack(spacing: 10) {
-                Figure(title: "Safe so far", bytes: progress.removeBytes ?? 0, tint: .accentColor)
-                Figure(title: "For review so far", bytes: progress.reviewBytes ?? 0, tint: .orange)
             }
         }
         Button {} label: { Text("Clean when the scan finishes").frame(maxWidth: .infinity) }
@@ -652,22 +648,6 @@ private struct Badge: View {
     }
 }
 
-private struct Figure: View {
-    let title: LocalizedStringKey
-    let bytes: Int64
-    let tint: Color
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Bytes(bytes).font(.title3.bold()).foregroundStyle(tint)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
-    }
-}
-
 struct Bytes: View {
     let value: Int64
     init(_ value: Int64) { self.value = value }
@@ -679,7 +659,7 @@ private struct LogText: Identifiable {
     let text: String
 }
 
-private struct LogSheet: View {
+struct LogSheet: View {
     @Environment(\.dismiss) private var dismiss
     let text: String
 
