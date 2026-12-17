@@ -52,6 +52,8 @@ type Item struct {
 	Reason   string   `json:"reason"`
 	// BackupRef is where clean saved a worktree's uncommitted work.
 	BackupRef string `json:"backup_ref,omitempty"`
+	// Device is how to make a removed emulator or simulator again.
+	Device *DeviceConfig `json:"device,omitempty"`
 
 	// remove deletes the item. Nil for items that are only reported.
 	remove func() error

@@ -29,6 +29,7 @@ const usage = `mobclean frees the disk AI coding agents fill on a mobile dev Mac
 Usage:
   mobclean [scan] [flags]   report what can go (changes nothing)
   mobclean clean [flags]    remove it, after a confirmation
+  mobclean history [--json]   what clean removed: backups and how to recreate devices
   mobclean version
 
 It looks at:
@@ -64,6 +65,9 @@ func main() {
 	if cmd == "version" {
 		fmt.Println("mobclean", version)
 		return
+	}
+	if cmd == "history" {
+		os.Exit(history(hasFlag(args, "json")))
 	}
 	if cmd != "scan" && cmd != "clean" {
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", cmd)
@@ -200,9 +204,43 @@ func removeAll(targets []*scan.Item, onRemoved func(*scan.Item), onFailed func(*
 			continue
 		}
 		removed = append(removed, it)
+		if err := scan.AppendHistory(it, time.Now()); err != nil {
+			fmt.Fprintf(os.Stderr, "  warning: %s was removed but not recorded in history: %v\n", it.Name, err)
+		}
 		onRemoved(it)
 	}
 	return removed, failed
+}
+
+// history prints what clean removed, newest first.
+func history(asJSON bool) int {
+	recs, err := scan.ReadHistory()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "mobclean:", err)
+		return 1
+	}
+	if asJSON {
+		if recs == nil {
+			recs = []scan.HistoryRecord{}
+		}
+		_ = report.WriteJSON(os.Stdout, recs)
+		return 0
+	}
+	if len(recs) == 0 {
+		fmt.Println("Nothing removed yet.")
+		return 0
+	}
+	for _, r := range recs {
+		fmt.Printf("%s  %-8s %s  (%s)\n", r.Time.Local().Format("2006-01-02 15:04"), report.HumanBytes(r.Bytes), r.Name, r.Category)
+		if r.BackupRef != "" {
+			fmt.Printf("    uncommitted work saved: %s\n", r.BackupRef)
+		}
+		if r.Device != nil && r.Device.Recreate != "" {
+			fmt.Printf("    recreate (empty): %s\n", r.Device.Recreate)
+		}
+	}
+	fmt.Printf("\nHistory file: %s\n", scan.HistoryPath())
+	return 0
 }
 
 // cleanJSON removes the targets and prints one JSON object.
