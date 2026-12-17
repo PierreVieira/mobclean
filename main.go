@@ -148,12 +148,14 @@ func clean(items []*scan.Item, includeReview, yes bool) int {
 		freed += it.Bytes
 		fmt.Printf("  removed %s\n", it.Name)
 	}
-	fmt.Printf("Removed %s.", report.HumanBytes(freed))
+	fmt.Printf("Removed %s.\n", report.HumanBytes(freed))
 	if before > 0 {
-		after := scan.SettledFreeBytes(before, freed, scan.FreeBytes, time.Sleep, scan.DefaultSettle)
-		fmt.Printf(" Free space: %s -> %s.", report.HumanBytes(before), report.HumanBytes(after))
+		if freed > 0 {
+			fmt.Println("Waiting for macOS to free the space...")
+		}
+		after := scan.SettledFreeBytes(before, freed, scan.FreeBytes, time.Sleep, scan.DefaultSettle())
+		fmt.Printf("Free space: %s -> %s.\n", report.HumanBytes(before), report.HumanBytes(after))
 	}
-	fmt.Println()
 	if failed > 0 {
 		return 1
 	}
