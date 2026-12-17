@@ -118,13 +118,12 @@ func main() {
 // clean removes the REMOVE items, and the REVIEW ones when asked, after a confirmation.
 func clean(items []*scan.Item, includeReview, yes bool) int {
 	var targets []*scan.Item
-	var size int64
 	for _, it := range items {
 		if it.CanRemove() && (it.Verdict == scan.Remove || (includeReview && it.Verdict == scan.Review)) {
 			targets = append(targets, it)
-			size += it.Bytes
 		}
 	}
+	size := scan.TotalBytes(targets)
 	if len(targets) == 0 {
 		fmt.Println("Nothing to remove.")
 		return 0
@@ -139,16 +138,17 @@ func clean(items []*scan.Item, includeReview, yes bool) int {
 	}
 	before := scan.FreeBytes()
 	failed := 0
-	var freed int64
+	var removed []*scan.Item
 	for _, it := range targets {
 		if err := it.Delete(); err != nil {
 			failed++
 			fmt.Fprintf(os.Stderr, "  failed %s: %v\n", it.Name, err)
 			continue
 		}
-		freed += it.Bytes
+		removed = append(removed, it)
 		fmt.Printf("  removed %s\n", it.Name)
 	}
+	freed := scan.TotalBytes(removed)
 	fmt.Printf("Removed %s.\n", report.HumanBytes(freed))
 	if before > 0 {
 		if freed > 0 {
