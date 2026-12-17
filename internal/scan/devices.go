@@ -3,6 +3,7 @@ package scan
 import (
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
 	"github.com/PierreVieira/mobclean/internal/gitx"
 	"io"
 	"os"
@@ -180,14 +181,33 @@ func parseSimctl(out string) []simDevice {
 
 // loadSimulators lists every simulator; nil when simctl cannot be read.
 func loadSimulators() []simDevice {
+	sims, _ := readSimulators()
+	return sims
+}
+
+// readSimulators lists every simulator. nil, nil without xcrun (not a Mac,
+// no developer tools); nil and why when simctl fails, such as when the Xcode
+// license is not accepted.
+func readSimulators() ([]simDevice, error) {
 	if !gitx.HasCommand("xcrun") {
-		return nil
+		return nil, nil
+	}
+	// Why: /usr/bin/xcrun is there on every Mac; with only the Command Line
+	// Tools (xcode-select points outside an Xcode.app) there is no simctl, and
+	// no simulator to miss. xcode-select answers even before the Xcode
+	// license is accepted, unlike xcrun.
+	if dev, err := gitx.Run("", nil, "xcode-select", "-p"); err != nil || !strings.Contains(dev, ".app/") {
+		return nil, nil
 	}
 	out, err := gitx.Run("", nil, "xcrun", "simctl", "list", "devices", "--json")
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	return parseSimctl(out)
+	sims := parseSimctl(out)
+	if sims == nil {
+		return nil, fmt.Errorf("simctl printed a device list mobclean can't read")
+	}
+	return sims, nil
 }
 
 // scanSimulators reports simulators whose runtime is gone, simulators made for

@@ -78,13 +78,28 @@ type ScanRow struct {
 	Verdict string `json:"verdict"`
 }
 
-// JSON prints the items as a JSON array of ScanRow.
-func JSON(w io.Writer, items []*scan.Item) error {
-	rows := make([]ScanRow, 0, len(items))
-	for _, it := range items {
-		rows = append(rows, ScanRow{Item: it, Verdict: it.Verdict.String()})
+// ScanResult is what scan --json prints.
+type ScanResult struct {
+	// Repos are the repositories scanned.
+	Repos []string  `json:"repos"`
+	Items []ScanRow `json:"items"`
+	// Problems are what the scan could not read.
+	Problems []scan.Problem `json:"problems"`
+}
+
+// JSON prints a ScanResult.
+func JSON(w io.Writer, repos []string, items []*scan.Item, problems []scan.Problem) error {
+	res := ScanResult{Repos: repos, Items: make([]ScanRow, 0, len(items)), Problems: problems}
+	if res.Repos == nil {
+		res.Repos = []string{}
 	}
-	return WriteJSON(w, rows)
+	if res.Problems == nil {
+		res.Problems = []scan.Problem{}
+	}
+	for _, it := range items {
+		res.Items = append(res.Items, ScanRow{Item: it, Verdict: it.Verdict.String()})
+	}
+	return WriteJSON(w, res)
 }
 
 // RecreateResult is what recreate --json prints: the new device, or why not.
@@ -128,6 +143,8 @@ type CleanResult struct {
 	// it was removing; NotReached are the items it did not get to.
 	Stopped    bool         `json:"stopped"`
 	NotReached []NotReached `json:"not_reached"`
+	// Problems are what the scan before the removal could not read.
+	Problems []scan.Problem `json:"problems"`
 	// FreedBytes is what the removals free, clones and hard links counted once.
 	FreedBytes int64 `json:"freed_bytes"`
 	// Free space on the data volume before and after; 0 when unknown.
@@ -145,5 +162,5 @@ func WriteJSON(w io.Writer, v any) error {
 
 // NewCleanResult has empty lists, not nulls, so readers need no nil check.
 func NewCleanResult() *CleanResult {
-	return &CleanResult{Removed: []Removed{}, Failed: []Failed{}, Skipped: []scan.Skip{}, NotReached: []NotReached{}}
+	return &CleanResult{Removed: []Removed{}, Failed: []Failed{}, Skipped: []scan.Skip{}, NotReached: []NotReached{}, Problems: []scan.Problem{}}
 }

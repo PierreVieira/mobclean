@@ -22,6 +22,9 @@ type PRIndex struct {
 	byBranch map[string]PR
 	bySlug   map[string]PR
 	ok       bool
+	// missing is true when gh is not installed; err is why gh failed otherwise.
+	missing bool
+	err     error
 }
 
 // loadPRs lists the repository's pull requests with gh. When gh is missing or not
@@ -30,15 +33,18 @@ type PRIndex struct {
 func loadPRs(repo string, limit int) PRIndex {
 	idx := PRIndex{byBranch: map[string]PR{}, bySlug: map[string]PR{}}
 	if !gitx.HasCommand("gh") {
+		idx.missing = true
 		return idx
 	}
 	out, err := gitx.Run(repo, nil, "gh", "pr", "list", "--state", "all", "--limit", itoa(limit),
 		"--json", "number,state,headRefName,headRefOid,url,mergedAt")
 	if err != nil {
+		idx.err = err
 		return idx
 	}
 	var prs []PR
-	if json.Unmarshal([]byte(out), &prs) != nil {
+	if err := json.Unmarshal([]byte(out), &prs); err != nil {
+		idx.err = err
 		return idx
 	}
 	idx.ok = true
