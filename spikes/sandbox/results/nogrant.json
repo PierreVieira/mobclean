@@ -1,0 +1,242 @@
+[
+  {
+    "detail" : "container ~/Library/Containers/dev.mobclean.spike.sandbox/Data",
+    "name" : "sandboxed",
+    "ok" : true
+  },
+  {
+    "detail" : "The file “Developer” couldn’t be opened because you don’t have permission to view it.",
+    "name" : "list ~/Library/Developer",
+    "ok" : false
+  },
+  {
+    "detail" : "The file “.gradle” couldn’t be opened because you don’t have permission to view it.",
+    "name" : "list ~/.gradle",
+    "ok" : false
+  },
+  {
+    "detail" : "The file “.android” couldn’t be opened because you don’t have permission to view it.",
+    "name" : "list ~/.android",
+    "ok" : false
+  },
+  {
+    "detail" : "The file “StudioProjects” couldn’t be opened because you don’t have permission to view it.",
+    "name" : "list ~/StudioProjects",
+    "ok" : false
+  },
+  {
+    "detail" : "The file “<user>” couldn’t be opened because you don’t have permission to view it.",
+    "name" : "list ~",
+    "ok" : false
+  },
+  {
+    "detail" : "not readable",
+    "name" : "read ~/.android/avd",
+    "ok" : false
+  },
+  {
+    "detail" : "not readable",
+    "name" : "read ~/.config/gh/hosts.yml",
+    "ok" : false
+  },
+  {
+    "detail" : "not readable",
+    "name" : "read ~/.ssh",
+    "ok" : false
+  },
+  {
+    "detail" : "cannot list ~/.android/avd",
+    "name" : "read avd ini",
+    "ok" : false
+  },
+  {
+    "detail" : "“mobclean-spike” couldn’t be removed because you don’t have permission to access it.",
+    "name" : "delete ~/Library/Developer/mobclean-spike",
+    "ok" : false
+  },
+  {
+    "detail" : "“mobclean-spike” couldn’t be removed because you don’t have permission to access it.",
+    "name" : "delete ~/.gradle/mobclean-spike",
+    "ok" : false
+  },
+  {
+    "detail" : "“MobcleanSpike.avd” couldn’t be removed because you don’t have permission to access it.",
+    "name" : "delete ~/.android/avd/MobcleanSpike.avd",
+    "ok" : false
+  },
+  {
+    "detail" : "“MobcleanSpike.ini” couldn’t be removed because you don’t have permission to access it.",
+    "name" : "delete ~/.android/avd/MobcleanSpike.ini",
+    "ok" : false
+  },
+  {
+    "detail" : "“to-trash” couldn’t be moved to the trash because you don’t have permission to access it.",
+    "name" : "trash ~/StudioProjects/mobclean-spike-fixture/to-trash",
+    "ok" : false
+  },
+  {
+    "detail" : "returned forkattr bits 0x1308",
+    "name" : "getattrlist clone attrs",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 1: xcrun: error: cannot be used within an App Sandbox.",
+    "name" : "git via /usr/bin shim",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 0: git version 2.54.0 (Apple Git-157)",
+    "name" : "git from Xcode",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: git version 2.54.0 (Apple Git-157)",
+    "name" : "git from CommandLineTools",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: /Applications/Xcode.app/Contents/Developer",
+    "name" : "xcode-select -p",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 128: fatal: unable to access '~/.gitconfig': Operation not permitted",
+    "name" : "git with the real HOME and the user's ~/.gitconfig",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 128: fatal: Unable to read current working directory: Operation not permitted",
+    "name" : "git worktree list",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 128: fatal: Unable to read current working directory: Operation not permitted",
+    "name" : "git status in worktree",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 128: fatal: Unable to read current working directory: Operation not permitted",
+    "name" : "git worktree remove",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 128: fatal: Unable to read current working directory: Operation not permitted",
+    "name" : "git fetch https",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 128: fatal: Unable to read current working directory: Operation not permitted",
+    "name" : "git fetch ssh",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 1: xcrun: error: cannot be used within an App Sandbox.",
+    "name" : "xcrun simctl list (shim)",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 0: 218 lines; first: {You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a Terminal window to review and agree to the Xcode and Apple SDKs license.",
+    "name" : "simctl list (direct)",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a Terminal window to review and agree to the Xcode and Apple SDKs license.",
+    "name" : "simctl delete (direct)",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: 0 lines; first:",
+    "name" : "mdfind whole Mac",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 0: 0 lines; first:",
+    "name" : "mdfind -onlyin projects",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 1: lsof: can't get PID byte count: Operation not permitted",
+    "name" : "lsof cwd of all processes",
+    "ok" : false
+  },
+  {
+    "detail" : "exit -1: Error Domain=NSPOSIXErrorDomain Code=1 \"Operation not permitted\"",
+    "name" : "ps -axo command",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 1: du: ~/.gradle: Operation not permitted",
+    "name" : "du -sk ~/.gradle",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 0: 27.3",
+    "name" : "plutil Xcode Info.plist",
+    "ok" : true
+  },
+  {
+    "detail" : "exit -1: Error Domain=NSCocoaErrorDomain Code=4 \"The file “gh” doesn’t exist.\" UserInfo={NSFilePath=/opt/homebrew/bin/gh}",
+    "name" : "gh --version",
+    "ok" : false
+  },
+  {
+    "detail" : "exit -1: Error Domain=NSCocoaErrorDomain Code=4 \"The file “gh” doesn’t exist.\" UserInfo={NSFilePath=/opt/homebrew/bin/gh}",
+    "name" : "gh auth status",
+    "ok" : false
+  },
+  {
+    "detail" : "exit -1: Error Domain=NSCocoaErrorDomain Code=4 \"The file “gh” doesn’t exist.\" UserInfo={NSFilePath=/opt/homebrew/bin/gh}",
+    "name" : "gh pr list",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 1: rm: ~/StudioProjects/mobclean-spike-fixture/child-delete: Operation not permitted",
+    "name" : "child rm -rf in grant",
+    "ok" : false
+  },
+  {
+    "detail" : "0 pids",
+    "name" : "proc_listallpids",
+    "ok" : false
+  },
+  {
+    "detail" : "cwd readable for 0, denied for 0",
+    "name" : "proc_pidinfo cwd of other processes",
+    "ok" : false
+  },
+  {
+    "detail" : "path readable for 0 of 0",
+    "name" : "proc_pidpath of other processes",
+    "ok" : false
+  },
+  {
+    "detail" : "147 apps with a bundle URL",
+    "name" : "NSWorkspace.runningApplications",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0: mobclean dev",
+    "name" : "helper mobclean version",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 0; items: []",
+    "name" : "helper mobclean scan --json --all (as is)",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 0; items: []",
+    "name" : "helper mobclean scan --json --all (real HOME, Xcode git first, no global git config)",
+    "ok" : false
+  },
+  {
+    "detail" : "exit 0: 2 lines; first: gh version 2.106.1 (2026-12-03)",
+    "name" : "embedded gh --version",
+    "ok" : true
+  },
+  {
+    "detail" : "exit 1: You are not logged into any GitHub hosts. To log in, run: gh auth login",
+    "name" : "embedded gh auth status",
+    "ok" : false
+  }
+]

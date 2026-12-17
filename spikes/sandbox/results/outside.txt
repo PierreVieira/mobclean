@@ -1,0 +1,2 @@
+mdfind whole Mac, outside the sandbox: 68 results
+embedded helper launched from Terminal: exit 133

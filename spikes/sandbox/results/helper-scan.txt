@@ -1,0 +1,37 @@
+Repositories: ~/StudioProjects/FileKit, ~/StudioProjects/Nuplist, ~/StudioProjects/Shortner, ~/StudioProjects/Sketchy, ~/StudioProjects/TV-Maze, ~/StudioProjects/auth, ~/StudioProjects/blitz-split-mobile, ~/StudioProjects/claude-review, ~/StudioProjects/connectivity-kt, ~/StudioProjects/copied-code-check, ~/StudioProjects/ktlint-rules, ~/StudioProjects/loadable-kt, ~/StudioProjects/mobclean, ~/StudioProjects/nav3-recipes, ~/StudioProjects/quare-investment-analysis, ~/StudioProjects/store-screenshots, ~/StudioProjects/supabase-kt
+
+Git worktrees
+  REVIEW  176.2M  mac-app-5a588f                           1 unpushed commit(s), no PR
+  REVIEW   42.1M  app-store-spike-cbf0b9                   pushed branch without a PR
+  REVIEW  352.0K  cli-1-0-4f1ed6                           2 unpushed commit(s), no PR
+
+Android emulators
+  KEEP     13.7G  Medium_Phone                             not tied to a task
+  KEEP     12.7G  Pixel_Tablet                             not tied to a task
+  KEEP     12.1G  Pixel_9                                  not tied to a task
+  KEEP      2.4G  BiblePlanner_subscription_plan_switch    not tied to a task
+  KEEP      1.5G  BlitzSplit_Wear_Large_Round              not tied to a task
+
+Xcode DerivedData
+  KEEP      1.8G  iosApp-gtuklozprzwvbieygzxadhyyeliy      project still exists
+
+REMOVE frees 0B. REVIEW holds 218.6M more (--include-review).
+note: no pull requests read for ~/StudioProjects/FileKit (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/Nuplist (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/Shortner (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/Sketchy (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/TV-Maze (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/auth (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/blitz-split-mobile (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/claude-review (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/connectivity-kt (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/copied-code-check (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/ktlint-rules (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/loadable-kt (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/mobclean (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/nav3-recipes (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/quare-investment-analysis (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/store-screenshots (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+note: no pull requests read for ~/StudioProjects/supabase-kt (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW
+
+exit 0
