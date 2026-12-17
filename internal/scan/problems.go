@@ -1,7 +1,6 @@
 package scan
 
 import (
-	"fmt"
 	"os"
 	"strings"
 
@@ -17,8 +16,9 @@ type Problem struct {
 	Message string `json:"message"`
 	// Categories are the categories it affects.
 	Categories []Category `json:"categories"`
-	// Repo is the repository it happened in, for per-repository problems.
-	Repo string `json:"repo,omitempty"`
+	// Repo is the repository it happened in, for per-repository problems
+	// (the folder the Mac app shows it under).
+	Repo string `json:"path,omitempty"`
 }
 
 // Problem codes.
@@ -36,8 +36,7 @@ const (
 var ProblemCodes = []string{ProblemFetchTimeout, ProblemFetchFailed, ProblemGHMissing, ProblemGHUnavailable,
 	ProblemSimctlFailed, ProblemSpotlightOff, ProblemHistoryUnreadable}
 
-// problems collects what a scan could not read, and prints each as a note on
-// stderr, for people reading the table.
+// problems collects what a scan could not read.
 type problems struct{ list []Problem }
 
 func (p *problems) add(pr Problem) {
@@ -45,14 +44,13 @@ func (p *problems) add(pr Problem) {
 		pr.Categories = []Category{}
 	}
 	p.list = append(p.list, pr)
-	fmt.Fprintln(os.Stderr, "note:", pr.Message)
 }
 
 // firstLine is the first line of an error, without the command that failed:
 // gitx errors read "<command>: exit status 1: <stderr>".
 func firstLine(err error) string {
 	msg := err.Error()
-	if i := strings.LastIndex(msg, ": exit status "); i >= 0 {
+	if i := strings.Index(msg, ": exit status "); i >= 0 {
 		if _, rest, ok := strings.Cut(msg[i+2:], ": "); ok && strings.TrimSpace(rest) != "" {
 			msg = rest
 		}
@@ -61,11 +59,17 @@ func firstLine(err error) string {
 	return msg
 }
 
-// spotlightOff tells whether Spotlight indexing is off for the startup disk.
+// spotlightOff tells whether Spotlight indexing is off for the volume user
+// files are on: the Data volume on macOS 10.15 and later (/ is the sealed
+// system volume), else the startup disk.
 func spotlightOff() bool {
 	if !gitx.HasCommand("mdutil") {
 		return false
 	}
-	out, err := gitx.Run("", nil, "mdutil", "-s", "/")
+	vol := "/System/Volumes/Data"
+	if _, err := os.Stat(vol); err != nil {
+		vol = "/"
+	}
+	out, err := gitx.Run("", nil, "mdutil", "-s", vol)
 	return err == nil && strings.Contains(strings.ToLower(out), "disabled")
 }

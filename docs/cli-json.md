@@ -316,7 +316,7 @@ the items of the categories a problem names may be missing, or decided with less
   "code": "fetch_timeout",
   "message": "git fetch of /Users/me/StudioProjects/app took more than 1m0s and was skipped: worktrees are decided from what was fetched before (--fetch-timeout)",
   "categories": ["Git worktrees"],
-  "repo": "/Users/me/StudioProjects/app"
+  "path": "/Users/me/StudioProjects/app"
 }
 ```
 
@@ -325,18 +325,18 @@ the items of the categories a problem names may be missing, or decided with less
 | `code` | string | Stable code, below; translate by it. |
 | `message` | string | English, for people: what happened, what it changes, and how to fix it when there is a fix. |
 | `categories` | array of string | The [categories](#categories) it affects. |
-| `repo` | string | *omitempty.* The repository, for a per-repository problem. |
+| `path` | string | *omitempty.* The repository, for a per-repository problem. |
 
 Problem codes:
 
 | `code` | Categories | Meaning |
 | --- | --- | --- |
-| `fetch_timeout` | Git worktrees | `git fetch` of `repo` took longer than `--fetch-timeout` (default 60s) and was stopped; worktrees are decided from the last fetch. |
-| `fetch_failed` | Git worktrees | `git fetch` of `repo` failed (offline, no access); same consequence. |
-| `gh_missing` | Git worktrees, Android emulators, iOS simulators | `gh` is not installed: no PR is read, so squash-merged worktrees come out as REVIEW and task devices can't follow their PR. |
-| `gh_unavailable` | Git worktrees, Android emulators, iOS simulators | `gh` failed for `repo`: signed out, offline, or no GitHub remote. Same consequence. |
-| `simctl_failed` | iOS simulators, Xcode leftovers | `xcrun simctl` failed, for example because the Xcode license is not accepted (`sudo xcodebuild -license`): no simulator and no simulator runtime is listed. |
-| `spotlight_off` | Old toolchain versions | Spotlight indexing is off, so only the scanned repositories count as using a Gradle version. |
+| `fetch_timeout` | Git worktrees | `git fetch` of `path` took longer than `--fetch-timeout` (default 60s) and was stopped (SIGTERM, so git removes its lock files, then SIGKILL); worktrees are decided from the last fetch. |
+| `fetch_failed` | Git worktrees | `git fetch` of `path` failed (offline, no access); same consequence. |
+| `gh_missing` | Git worktrees, Android emulators, iOS simulators | `gh` is not installed (listed once, with no `path`): no PR is read, so squash-merged worktrees come out as REVIEW and task devices can't follow their PR. |
+| `gh_unavailable` | Git worktrees, Android emulators, iOS simulators | `gh` failed for `path`: signed out, offline, or no GitHub remote. Same consequence. |
+| `simctl_failed` | iOS simulators, Xcode leftovers | Xcode is selected (`xcode-select -p`) but `xcrun simctl` failed, for example because the Xcode license is not accepted (`sudo xcodebuild -license`): no simulator and no simulator runtime is listed. |
+| `spotlight_off` | Old toolchain versions | Spotlight found no Gradle project and indexing is off on the Data volume, so only the scanned repositories count as using a Gradle version. |
 | `history_unreadable` | Android emulators, iOS simulators | The history can't be read: devices that would be removed are downgraded to REVIEW (`downgrade: history_unreadable`). |
 
 ## device
@@ -487,7 +487,7 @@ once per repository, with `repo`; `fetch` is skipped with `--no-fetch`):
 | `phase` | Command | What it does |
 | --- | --- | --- |
 | `processes` | scan, clean | Lists running processes, to keep what is in use. |
-| `fetch` | scan, clean | `git fetch --prune` of the repository. |
+| `fetch` | scan, clean | `git fetch --prune` of the repository. Runs for every repository first, up to four at once, so `fetch` events of several repositories interleave. |
 | `pull_requests` | scan, clean | Reads its pull requests with `gh`. |
 | `branches` | scan, clean | Reads its branches, to tie devices to tasks. |
 | `worktrees` | scan, clean | Decides its worktrees. |

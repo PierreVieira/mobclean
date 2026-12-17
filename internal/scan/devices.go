@@ -192,6 +192,13 @@ func readSimulators() ([]simDevice, error) {
 	if !gitx.HasCommand("xcrun") {
 		return nil, nil
 	}
+	// Why: /usr/bin/xcrun is there on every Mac; with only the Command Line
+	// Tools (xcode-select points outside an Xcode.app) there is no simctl, and
+	// no simulator to miss. xcode-select answers even before the Xcode
+	// license is accepted, unlike xcrun.
+	if dev, err := gitx.Run("", nil, "xcode-select", "-p"); err != nil || !strings.Contains(dev, ".app/") {
+		return nil, nil
+	}
 	out, err := gitx.Run("", nil, "xcrun", "simctl", "list", "devices", "--json")
 	if err != nil {
 		return nil, err

@@ -117,22 +117,23 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 		end(len(found))
 	}
 	worktreeDirs := append([]string{".claude/worktrees", ".worktrees"}, opts.WorktreeDirs...)
-	for _, repo := range repos {
-		if !opts.NoFetch {
-			end := rep.Phase(PhaseFetch, repo, nil)
-			if p := fetch(repo, opts.FetchTimeout); p != nil {
-				probs.add(*p)
-			}
-			end(0)
+	if !opts.NoFetch {
+		for _, p := range fetchAll(repos, opts.FetchTimeout, rep) {
+			probs.add(p)
 		}
+	}
+	devices := []Category{CatWorktree, CatAVD, CatSimulator}
+	if len(repos) > 0 && !gitx.HasCommand("gh") {
+		probs.add(Problem{Code: ProblemGHMissing, Categories: devices,
+			Message: "no pull requests read: gh is not installed (brew install gh, then gh auth login); squash-merged worktrees show as REVIEW"})
+	}
+	for _, repo := range repos {
 		end := rep.Phase(PhasePullRequests, repo, nil)
 		prs := loadPRs(repo, opts.PRLimit)
 		end(0)
-		devices := []Category{CatWorktree, CatAVD, CatSimulator}
 		switch {
 		case prs.missing:
-			probs.add(Problem{Code: ProblemGHMissing, Repo: repo, Categories: devices,
-				Message: fmt.Sprintf("no pull requests read for %s: gh is not installed (brew install gh, then gh auth login); squash-merged worktrees show as REVIEW", repo)})
+			// Said once above, for the whole Mac.
 		case !prs.ok:
 			probs.add(Problem{Code: ProblemGHUnavailable, Repo: repo, Categories: devices,
 				Message: fmt.Sprintf("no pull requests read for %s (%s): gh is signed out, offline, or the repository has no GitHub remote; squash-merged worktrees show as REVIEW", repo, firstLine(prs.err))})
@@ -189,6 +190,34 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 		probs.list = []Problem{}
 	}
 	return items, probs.list
+}
+
+// fetchAll fetches the repositories a few at a time, so unreachable remotes
+// cost about one timeout, not one each. It returns their problems in the
+// order of repos.
+func fetchAll(repos []string, timeout time.Duration, rep *progress.Reporter) []Problem {
+	found := make([]*Problem, len(repos))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 4)
+	for i, repo := range repos {
+		wg.Add(1)
+		go func(i int, repo string) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			end := rep.Phase(PhaseFetch, repo, nil)
+			found[i] = fetch(repo, timeout)
+			end(0)
+		}(i, repo)
+	}
+	wg.Wait()
+	var out []Problem
+	for _, p := range found {
+		if p != nil {
+			out = append(out, *p)
+		}
+	}
+	return out
 }
 
 // fetch runs git fetch --prune in repo, stopped after timeout (0: no limit).

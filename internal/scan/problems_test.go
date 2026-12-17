@@ -41,3 +41,26 @@ func TestFirstLineDropsTheCommand(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestFetchAllRunsTogetherAndKeepsTheOrder(t *testing.T) {
+	var repos []string
+	for i := 0; i < 3; i++ {
+		repo := newRepo(t)
+		mustGit(t, repo, "config", "protocol.ext.allow", "always")
+		mustGit(t, repo, "remote", "set-url", "origin", "ext::sleep 30")
+		repos = append(repos, repo)
+	}
+	start := time.Now()
+	probs := fetchAll(repos, time.Second, nil)
+	if took := time.Since(start); took > 2500*time.Millisecond {
+		t.Fatalf("took %s: three timeouts one after the other, not together", took)
+	}
+	if len(probs) != 3 {
+		t.Fatalf("problems %+v", probs)
+	}
+	for i, p := range probs {
+		if p.Code != ProblemFetchTimeout || p.Repo != repos[i] {
+			t.Errorf("problem %d: %+v", i, p)
+		}
+	}
+}

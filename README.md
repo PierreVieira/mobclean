@@ -101,7 +101,7 @@ mobclean clean --id 56dfee93291d --yes --json  # and print what was removed as J
 | `--keep-branches` | Keep the local branch of a removed merged worktree. |
 | `--all` | Also list devices and DerivedData that are kept. |
 | `--id ID` | `clean`: remove exactly this item, by the `id` a scan printed (repeatable, or comma-separated). See [Scripts and apps](#scripts-and-apps). |
-| `--fetch-timeout 60s` | Skip a repository's `git fetch` when it takes longer than this, and go on with the last fetch (`0`: no limit). |
+| `--fetch-timeout 60s` | Stop a repository's `git fetch` when it takes longer than this, and go on with the last fetch. Repositories are fetched four at a time. With a limit, the fetch can't ask for a password on the terminal: use an ssh agent or a credential helper. `0`: no limit. |
 | `--no-discover` | Count only the scanned repositories as Gradle users, not every project Spotlight finds. |
 
 A Gradle version counts as used when the wrapper of any project on the Mac names it, or of one of

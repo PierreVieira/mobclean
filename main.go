@@ -157,6 +157,9 @@ func main() {
 	}
 	repos := scan.ResolveRepos(opts)
 	items, problems := scan.All(repos, opts)
+	for _, p := range problems {
+		fmt.Fprintln(os.Stderr, "note:", p.Message)
+	}
 	if match != "" {
 		items = scan.Filter(items, match)
 	}
