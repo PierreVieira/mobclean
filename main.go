@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/PierreVieira/mobclean/internal/progress"
@@ -149,6 +151,8 @@ func main() {
 
 	if withProgress {
 		opts.Progress = progress.New(os.Stderr)
+		// Why: a reader that closes stderr must not kill a clean halfway.
+		signal.Ignore(syscall.SIGPIPE)
 	}
 	repos := scan.ResolveRepos(opts)
 	items := scan.All(repos, opts)
@@ -233,16 +237,32 @@ func usageError(asJSON bool, msg string) {
 // when not nil, gets clean_start, item_* events for each item, and clean_end.
 func removeAll(targets []*scan.Item, rep *progress.Reporter, onRemoved func(*scan.Item), onFailed func(*scan.Item, error)) (removed []*scan.Item, failed int) {
 	total := len(targets)
+	// emit writes an item event; nothing is built when progress is off.
+	emit := func(kind string, it *scan.Item, done int, err error) {
+		if rep == nil {
+			return
+		}
+		e := progress.Event{Event: kind, Phase: scan.PhaseClean, ID: it.ID, Name: it.Name, Done: progress.Int(done), Total: progress.Int(total)}
+		if err != nil {
+			e.Error = err.Error()
+		} else {
+			e.Bytes = progress.Int64(it.Bytes)
+		}
+		rep.Emit(e)
+	}
 	if rep != nil {
-		rep.Emit(progress.Event{Event: progress.CleanStart, Total: progress.Int(total), Bytes: progress.Int64(scan.TotalBytes(targets))})
+		var sum int64
+		for _, it := range targets {
+			sum += it.Bytes
+		}
+		rep.Emit(progress.Event{Event: progress.CleanStart, Phase: scan.PhaseClean, Total: progress.Int(total), Bytes: progress.Int64(sum)})
 		defer func() {
-			rep.Emit(progress.Event{Event: progress.CleanEnd, Total: progress.Int(total), Removed: progress.Int(len(removed)),
+			rep.Emit(progress.Event{Event: progress.CleanEnd, Phase: scan.PhaseClean, Total: progress.Int(total), Removed: progress.Int(len(removed)),
 				Failed: progress.Int(failed), FreedBytes: progress.Int64(scan.TotalBytes(removed))})
 		}()
 	}
 	for i, it := range targets {
-		rep.Emit(progress.Event{Event: progress.ItemStarted, ID: it.ID, Name: it.Name, Bytes: progress.Int64(it.Bytes),
-			Done: progress.Int(i), Total: progress.Int(total)})
+		emit(progress.ItemStarted, it, i, nil)
 		if err := it.Delete(); err != nil {
 			failed++
 			if _, statErr := os.Lstat(it.Path); os.IsNotExist(statErr) {
@@ -252,8 +272,7 @@ func removeAll(targets []*scan.Item, rep *progress.Reporter, onRemoved func(*sca
 					fmt.Fprintf(os.Stderr, "  warning: %s is gone but not recorded in history: %v\n", it.Name, herr)
 				}
 			}
-			rep.Emit(progress.Event{Event: progress.ItemFailed, ID: it.ID, Name: it.Name, Error: err.Error(),
-				Done: progress.Int(i + 1), Total: progress.Int(total)})
+			emit(progress.ItemFailed, it, i+1, err)
 			onFailed(it, err)
 			continue
 		}
@@ -261,8 +280,7 @@ func removeAll(targets []*scan.Item, rep *progress.Reporter, onRemoved func(*sca
 		if err := scan.AppendHistory(it, time.Now()); err != nil {
 			fmt.Fprintf(os.Stderr, "  warning: %s was removed but not recorded in history: %v\n", it.Name, err)
 		}
-		rep.Emit(progress.Event{Event: progress.ItemRemoved, ID: it.ID, Name: it.Name, Bytes: progress.Int64(it.Bytes),
-			Done: progress.Int(i + 1), Total: progress.Int(total)})
+		emit(progress.ItemRemoved, it, i+1, nil)
 		onRemoved(it)
 	}
 	return removed, failed
@@ -322,15 +340,21 @@ func cleanJSON(targets []*scan.Item, skipped []scan.Skip, rep *progress.Reporter
 		})
 	res.FreedBytes = scan.TotalBytes(removed)
 	if res.FreeBefore > 0 {
-		end := rep.Phase(scan.PhaseSettle, "", nil)
-		res.FreeAfter = scan.SettledFreeBytes(res.FreeBefore, res.FreedBytes, scan.FreeBytes, time.Sleep, scan.DefaultSettle())
-		end(0)
+		res.FreeAfter = settle(rep, res.FreeBefore, res.FreedBytes)
 	}
 	_ = report.WriteJSON(os.Stdout, res)
 	if failed > 0 || len(skipped) > 0 {
 		return 1
 	}
 	return 0
+}
+
+// settle is the free space once macOS has freed what was removed, in the
+// settle phase.
+func settle(rep *progress.Reporter, before, freed int64) int64 {
+	end := rep.Phase(scan.PhaseSettle, "", nil)
+	defer end(0)
+	return scan.SettledFreeBytes(before, freed, scan.FreeBytes, time.Sleep, scan.DefaultSettle())
 }
 
 // clean removes the targets after a confirmation.
@@ -369,9 +393,7 @@ func clean(targets []*scan.Item, skipped []scan.Skip, yes bool, rep *progress.Re
 		if freed > 0 {
 			fmt.Println("Waiting for macOS to free the space...")
 		}
-		end := rep.Phase(scan.PhaseSettle, "", nil)
-		after := scan.SettledFreeBytes(before, freed, scan.FreeBytes, time.Sleep, scan.DefaultSettle())
-		end(0)
+		after := settle(rep, before, freed)
 		fmt.Printf("Free space: %s -> %s.\n", report.HumanBytes(before), report.HumanBytes(after))
 	}
 	if failed > 0 || len(skipped) > 0 {

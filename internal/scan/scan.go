@@ -21,6 +21,7 @@ const (
 	PhaseProcesses    = "processes"
 	PhaseFetch        = "fetch"
 	PhasePullRequests = "pull_requests"
+	PhaseBranches     = "branches"
 	PhaseWorktrees    = "worktrees"
 	PhaseLeftovers    = "leftovers"
 	PhaseEmulators    = "emulators"
@@ -29,14 +30,19 @@ const (
 	PhaseXcode        = "xcode"
 	PhaseToolchain    = "toolchain"
 	PhaseAgentData    = "agent_data"
-	PhaseMeasure      = "measure"
+	// PhaseHistory gives the items their ids, keeps the devices the user
+	// recreated, and links each task's items.
+	PhaseHistory = "history"
+	PhaseMeasure = "measure"
+	// PhaseClean is the removal itself: the phase of clean_* and item_* events.
+	PhaseClean = "clean"
 	// PhaseSettle is clean waiting for macOS to free the space.
 	PhaseSettle = "settle"
 )
 
 // Phases lists every phase, for the contract test and the docs.
-var Phases = []string{PhaseProcesses, PhaseFetch, PhasePullRequests, PhaseWorktrees, PhaseLeftovers,
-	PhaseEmulators, PhaseSimulators, PhaseDerivedData, PhaseXcode, PhaseToolchain, PhaseAgentData, PhaseMeasure, PhaseSettle}
+var Phases = []string{PhaseProcesses, PhaseFetch, PhasePullRequests, PhaseBranches, PhaseWorktrees, PhaseLeftovers,
+	PhaseEmulators, PhaseSimulators, PhaseDerivedData, PhaseXcode, PhaseToolchain, PhaseAgentData, PhaseHistory, PhaseMeasure, PhaseClean, PhaseSettle}
 
 // Options are what the command line can change.
 type Options struct {
@@ -108,21 +114,20 @@ func All(repos []string, opts Options) []*Item {
 	worktreeDirs := append([]string{".claude/worktrees", ".worktrees"}, opts.WorktreeDirs...)
 	for _, repo := range repos {
 		if !opts.NoFetch {
-			step(PhaseFetch, repo, func() []*Item {
-				_, _ = gitx.Git(repo, "fetch", "--quiet", "--prune", "origin")
-				return nil
-			})
+			end := rep.Phase(PhaseFetch, repo, nil)
+			_, _ = gitx.Git(repo, "fetch", "--quiet", "--prune", "origin")
+			end(0)
 		}
-		var prs PRIndex
-		step(PhasePullRequests, repo, func() []*Item {
-			prs = loadPRs(repo, opts.PRLimit)
-			return nil
-		})
+		end := rep.Phase(PhasePullRequests, repo, nil)
+		prs := loadPRs(repo, opts.PRLimit)
+		end(0)
 		if !prs.ok {
 			fmt.Fprintf(os.Stderr, "note: no pull requests read for %s (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW\n", repo)
 		}
+		end = rep.Phase(PhaseBranches, repo, nil)
 		tasks.addPRs(prs)
 		tasks.addBranches(repo)
+		end(0)
 		step(PhaseWorktrees, repo, func() []*Item {
 			wtItems, facts := scanWorktrees(repo, prs, procs, opts)
 			for _, f := range facts {
@@ -148,6 +153,8 @@ func All(repos []string, opts Options) []*Item {
 	step(PhaseXcode, "", func() []*Item { return scanXcode(procs, sims, now) })
 	step(PhaseToolchain, "", func() []*Item { return scanToolchain(repos, procs, opts, now) })
 	step(PhaseAgentData, "", scanAgentData)
+	end = rep.Phase(PhaseHistory, "", nil)
+	defer func() { end(len(items)) }()
 	for _, it := range items {
 		it.ID = itemID(it.Category, it.Path, inodeOf(it.Path))
 	}
@@ -222,11 +229,14 @@ func Measure(items []*Item, rep *progress.Reporter) {
 				// Why: only items that may be removed are added up together.
 				it.usage = u
 			}
+			if rep == nil {
+				return
+			}
 			// Why: under the lock, so done counts up in the order events are written.
 			mu.Lock()
 			done++
-			rep.Emit(progress.Event{Event: progress.Measured, ID: it.ID, Name: it.Name, Bytes: progress.Int64(it.Bytes),
-				Done: progress.Int(done), Total: progress.Int(len(todo))})
+			rep.Emit(progress.Event{Event: progress.Measured, Phase: PhaseMeasure, ID: it.ID, Name: it.Name,
+				Bytes: progress.Int64(it.Bytes), Done: progress.Int(done), Total: progress.Int(len(todo))})
 			mu.Unlock()
 		}(it)
 	}

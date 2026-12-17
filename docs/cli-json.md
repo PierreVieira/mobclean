@@ -373,32 +373,34 @@ mobclean clean --yes --json --progress --id ID
 With `--progress`, `scan` and `clean` write what they are doing to **stderr**, one JSON object per
 line (NDJSON), as it happens; stdout is unchanged. Stderr can also carry plain-text notes
 (`note: ...`, `warning: ...`): parse only lines that start with `{`, and show or ignore the rest.
+Read stderr while the command runs, not after stdout ends: a reader that leaves it unread can fill
+the pipe and stall mobclean. A reader that closes stderr only ends the events; the command goes on.
 
 ```json
 {"event":"phase_start","time":"2026-12-17T21:46:11Z","phase":"measure","total":5}
-{"event":"measured","time":"2026-12-17T21:46:11Z","done":1,"total":5,"id":"bde035a4a6f8","name":"two","bytes":4096}
+{"event":"measured","time":"2026-12-17T21:46:11Z","phase":"measure","done":1,"total":5,"id":"bde035a4a6f8","name":"two","bytes":4096}
 {"event":"phase_end","time":"2026-12-17T21:46:11Z","phase":"measure","items":5,"elapsed_ms":28}
-{"event":"clean_start","time":"2026-12-17T21:46:11Z","total":2,"bytes":3153920}
-{"event":"item_started","time":"2026-12-17T21:46:11Z","done":0,"total":2,"id":"da991d3c3924","name":"one","bytes":3149824}
-{"event":"item_removed","time":"2026-12-17T21:46:11Z","done":1,"total":2,"id":"da991d3c3924","name":"one","bytes":3149824}
-{"event":"item_started","time":"2026-12-17T21:46:11Z","done":1,"total":2,"id":"bde035a4a6f8","name":"two","bytes":4096}
-{"event":"item_failed","time":"2026-12-17T21:46:11Z","done":2,"total":2,"id":"bde035a4a6f8","name":"two","error":"..."}
-{"event":"clean_end","time":"2026-12-17T21:46:11Z","total":2,"freed_bytes":3149824,"removed":1,"failed":1}
+{"event":"clean_start","time":"2026-12-17T21:46:11Z","phase":"clean","total":2,"bytes":3153920}
+{"event":"item_started","time":"2026-12-17T21:46:11Z","phase":"clean","done":0,"total":2,"id":"da991d3c3924","name":"one","bytes":3149824}
+{"event":"item_removed","time":"2026-12-17T21:46:11Z","phase":"clean","done":1,"total":2,"id":"da991d3c3924","name":"one","bytes":3149824}
+{"event":"item_started","time":"2026-12-17T21:46:11Z","phase":"clean","done":1,"total":2,"id":"bde035a4a6f8","name":"two","bytes":4096}
+{"event":"item_failed","time":"2026-12-17T21:46:11Z","phase":"clean","done":2,"total":2,"id":"bde035a4a6f8","name":"two","error":"..."}
+{"event":"clean_end","time":"2026-12-17T21:46:11Z","phase":"clean","total":2,"freed_bytes":3149824,"removed":1,"failed":1}
 ```
 
-Every event has `event` and `time`; the other fields depend on the event, and are left out when
+Every event has `event`, `time` and `phase` (the step it belongs to); the other fields depend on the event, and are left out when
 they don't apply (a count of `0` is printed).
 
 | `event` | Fields | When |
 | --- | --- | --- |
 | `phase_start` | `phase`, `repo` (per-repository phases), `total` (`measure`: items to measure) | A step begins. |
-| `phase_end` | `phase`, `repo`, `items` (items the step found; for `measure`, items measured), `elapsed_ms` | The step ended. |
-| `measured` | `id`, `name`, `bytes`, `done`, `total` | One item's size is known (`measure` phase; `done` counts up). |
-| `clean_start` | `total` (items to remove), `bytes` (what they free together) | Removal begins. Not written when `clean` (without `--json`) has nothing to remove or the confirmation is declined. |
-| `item_started` | `id`, `name`, `bytes`, `done` (items finished before it), `total` | An item's removal begins. |
+| `phase_end` | `phase`, `repo`, `items` (items the step found, before `--match` and `--id` narrow them; for `measure`, items measured; for `history`, all items), `elapsed_ms` | The step ended. |
+| `measured` | `phase` (`measure`), `id`, `name`, `bytes`, `done`, `total` | One item's size is known (`done` counts up). |
+| `clean_start` | `phase` (`clean`), `total` (items to remove), `bytes` (the sum of their `bytes`: add up `item_removed.bytes` against it for a progress bar) | Removal begins. Not written when `clean` (without `--json`) has nothing to remove or the confirmation is declined. |
+| `item_started` | `phase` (`clean`), `id`, `name`, `bytes`, `done` (items finished before it), `total` | An item's removal begins. |
 | `item_removed` | `id`, `name`, `bytes`, `done`, `total` | It is gone. |
 | `item_failed` | `id`, `name`, `error`, `done`, `total` | It could not be removed. |
-| `clean_end` | `total`, `removed`, `failed`, `freed_bytes` (clones counted once) | Removal ended. |
+| `clean_end` | `phase` (`clean`), `total`, `removed`, `failed`, `freed_bytes` (what was freed, clones shared between removed items counted once, so it can differ from the sum) | Removal ended. |
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -410,19 +412,20 @@ they don't apply (a count of `0` is printed).
 | `elapsed_ms` | int | How long the phase took, in milliseconds. |
 | `done`, `total` | int | Progress through a phase or a clean. |
 | `id`, `name` | string | The item, as in the scan. |
-| `bytes` | int64 | The item's size; for `clean_start`, what all items free together. |
-| `freed_bytes` | int64 | What the clean freed. |
+| `bytes` | int64 | The item's size; for `clean_start`, the sum of the items' sizes. |
+| `freed_bytes` | int64 | What the clean freed in all; only in `clean_end`. |
 | `removed`, `failed` | int | How many items went, and how many could not. |
 | `error` | string | Why an item failed. |
 
-Phases, in the order they run (`fetch`, `pull_requests`, `worktrees` and `leftovers` once per
-repository, with `repo`; `fetch` is skipped with `--no-fetch`):
+Phases, in the order they run (`fetch`, `pull_requests`, `branches`, `worktrees` and `leftovers`
+once per repository, with `repo`; `fetch` is skipped with `--no-fetch`):
 
 | `phase` | Command | What it does |
 | --- | --- | --- |
 | `processes` | scan, clean | Lists running processes, to keep what is in use. |
 | `fetch` | scan, clean | `git fetch --prune` of the repository. |
 | `pull_requests` | scan, clean | Reads its pull requests with `gh`. |
+| `branches` | scan, clean | Reads its branches, to tie devices to tasks. |
 | `worktrees` | scan, clean | Decides its worktrees. |
 | `leftovers` | scan, clean | Looks for leftover folders. |
 | `emulators` | scan, clean | Android emulators. |
@@ -431,6 +434,8 @@ repository, with `repo`; `fetch` is skipped with `--no-fetch`):
 | `xcode` | scan, clean | Runtimes, DeviceSupport, archives, older Xcode copies. |
 | `toolchain` | scan, clean | Android Studio, system images, Gradle (Spotlight). |
 | `agent_data` | scan, clean | Agent leftovers. |
-| `measure` | scan, clean | Sizes every item (`clean --id`: only the named ones). |
+| `history` | scan, clean | Gives items their ids, keeps devices you recreated, links each task's items. |
+| `measure` | scan, clean | Sizes the items whose size is not known yet (`clean --id`: only the named ones). Simulators and runtimes are sized by `simctl` and get no `measured` event, so `total` can be less than the number of items. |
+| `clean` | clean | Removes the items: the phase of `clean_start`, `item_*` and `clean_end`, which have no `phase_start`/`phase_end` of their own. |
 | `settle` | clean | Waits for macOS to free the space, before reading `free_after`. |
 

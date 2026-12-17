@@ -61,4 +61,9 @@ func TestRemoveAllWritesProgress(t *testing.T) {
 	if e := events[5]; *e.Removed != 1 || *e.Failed != 1 || *e.FreedBytes != 10 {
 		t.Errorf("clean_end %+v", e)
 	}
+	for _, e := range events {
+		if e.Phase != scan.PhaseClean {
+			t.Errorf("%s has phase %q, want clean", e.Event, e.Phase)
+		}
+	}
 }

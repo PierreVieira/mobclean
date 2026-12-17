@@ -14,7 +14,7 @@ import (
 type Event struct {
 	Event string    `json:"event"`
 	Time  time.Time `json:"time"`
-	// Phase is the step of a scan or clean, for phase_start and phase_end.
+	// Phase is the step of a scan or clean the event belongs to; every event has one.
 	Phase string `json:"phase,omitempty"`
 	// Repo is the repository a per-repository phase works on.
 	Repo string `json:"repo,omitempty"`
@@ -31,7 +31,7 @@ type Event struct {
 	Name string `json:"name,omitempty"`
 	// Bytes is an item's size, or what a clean will free in all (clean_start).
 	Bytes *int64 `json:"bytes,omitempty"`
-	// FreedBytes is what clean freed so far, clones counted once.
+	// FreedBytes is what the clean freed in all, clones counted once; only in clean_end.
 	FreedBytes *int64 `json:"freed_bytes,omitempty"`
 	// Removed and Failed count a clean's results (clean_end).
 	Removed *int `json:"removed,omitempty"`
@@ -57,9 +57,10 @@ var Kinds = []string{PhaseStart, PhaseEnd, Measured, CleanStart, ItemStarted, It
 
 // Reporter writes events. A nil Reporter writes nothing, so callers need no check.
 type Reporter struct {
-	mu  sync.Mutex
-	w   io.Writer
-	now func() time.Time
+	mu     sync.Mutex
+	w      io.Writer
+	now    func() time.Time
+	broken bool // a write failed: the reader is gone, so stop writing
 }
 
 // New writes events to w.
@@ -74,12 +75,19 @@ func (r *Reporter) Emit(e Event) {
 	defer r.mu.Unlock()
 	// Why: UTC whole seconds, like every time mobclean prints; elapsed_ms
 	// carries the precision.
+	if r.broken {
+		return
+	}
 	e.Time = r.now().UTC().Truncate(time.Second)
 	b, err := json.Marshal(e)
 	if err != nil {
 		return
 	}
-	_, _ = r.w.Write(append(b, '\n'))
+	// Why: progress is a side channel; a reader that went away must not stop
+	// a clean halfway, so a failed write only ends the events.
+	if _, err := r.w.Write(append(b, '\n')); err != nil {
+		r.broken = true
+	}
 }
 
 // Phase writes phase_start, and returns the function that writes its

@@ -161,8 +161,8 @@ func TestReasonCodesDocumented(t *testing.T) {
 	}
 }
 
-// TestProgressEventsDocumented fails when an event kind or a phase is not in
-// the progress section of docs/cli-json.md.
+// TestProgressEventsDocumented fails when an event kind is not in the
+// progress section, or the phases table and the phases differ.
 func TestProgressEventsDocumented(t *testing.T) {
 	section := docSections(t)["progress"]
 	for _, k := range progress.Kinds {
@@ -170,9 +170,14 @@ func TestProgressEventsDocumented(t *testing.T) {
 			t.Errorf("event %q is not documented", k)
 		}
 	}
+	rows := tableRows(t, section, "once per repository, with `repo`; `fetch` is skipped with `--no-fetch`):")
 	for _, p := range scan.Phases {
-		if !documented(section, p) {
-			t.Errorf("phase %q is not documented", p)
+		if _, ok := rows[p]; !ok {
+			t.Errorf("phase %q has no row in the phases table", p)
 		}
+		delete(rows, p)
+	}
+	for p := range rows {
+		t.Errorf("the phases table has a row for %q, which is no phase", p)
 	}
 }

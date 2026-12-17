@@ -3,6 +3,7 @@ package progress
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -59,5 +60,23 @@ func TestEmitFromManyGoroutinesKeepsLinesWhole(t *testing.T) {
 		if !json.Valid([]byte(l)) {
 			t.Fatalf("broken line %q", l)
 		}
+	}
+}
+
+type brokenWriter struct{ writes int }
+
+func (b *brokenWriter) Write(p []byte) (int, error) {
+	b.writes++
+	return 0, errors.New("broken pipe")
+}
+
+func TestAReaderThatLeftEndsTheEventsOnly(t *testing.T) {
+	w := &brokenWriter{}
+	r := New(w)
+	for i := 0; i < 3; i++ {
+		r.Emit(Event{Event: ItemStarted})
+	}
+	if w.writes != 1 {
+		t.Fatalf("%d writes after the first failed, want none", w.writes-1)
 	}
 }
