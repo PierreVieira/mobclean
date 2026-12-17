@@ -51,6 +51,25 @@ type Item struct {
 
 	// remove deletes the item. Nil for items that are only reported.
 	remove func() error
+	// usage is what removing it frees, kept to add up items that share APFS
+	// clones. Nil when the size came from elsewhere (simctl).
+	usage *usage
+}
+
+// TotalBytes is what removing all the items frees. It can be more than the
+// sum of their sizes: blocks cloned between two items are freed only when
+// both go, so neither item's own size counts them.
+func TotalBytes(items []*Item) int64 {
+	var sets []*usage
+	var other int64
+	for _, it := range items {
+		if it.usage != nil {
+			sets = append(sets, it.usage)
+		} else {
+			other += it.Bytes
+		}
+	}
+	return other + freedTogether(sets...)
 }
 
 // CanRemove tells whether mobclean knows how to delete the item.

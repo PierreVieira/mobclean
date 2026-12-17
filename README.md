@@ -107,6 +107,15 @@ for review, since Spotlight does not see an unplugged disk. Where Spotlight can'
 off), or with `--no-discover`, only the scanned repositories count, and that window is two weeks. A
 version a running Gradle process uses is kept.
 
+### Sizes
+
+Sizes are what removing an item frees, not what `du` counts. On APFS a file can share its blocks
+with clones (Xcode build products, Finder duplicates, Android Studio carrying its plugins over to a
+new version), and `du` counts those blocks once per copy. mobclean reads the clone attributes of
+each file, so an item's size leaves out blocks a clone elsewhere keeps. The totals add up the items
+together: blocks cloned between two items are freed when both go, so a total can be more than the
+sum of its rows. Simulator sizes come from `simctl`.
+
 ### Verdicts
 
 | Verdict | Meaning | `clean` |

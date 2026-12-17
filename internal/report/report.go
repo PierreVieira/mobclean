@@ -25,17 +25,20 @@ func HumanBytes(b int64) string {
 	return fmt.Sprintf("%.1f%c", float64(b)/float64(div), "KMGTPE"[exp])
 }
 
-// Totals sums the REMOVE and REVIEW sizes.
+// Totals is what removing the REMOVE items frees, and the REVIEW items on top.
 func Totals(items []*scan.Item) (remove, review int64) {
+	var rm, all []*scan.Item
 	for _, it := range items {
 		switch it.Verdict {
 		case scan.Remove:
-			remove += it.Bytes
+			rm = append(rm, it)
+			all = append(all, it)
 		case scan.Review:
-			review += it.Bytes
+			all = append(all, it)
 		}
 	}
-	return
+	remove = scan.TotalBytes(rm)
+	return remove, scan.TotalBytes(all) - remove
 }
 
 // Table prints the items by category, the largest REMOVE first.

@@ -116,8 +116,10 @@ func Filter(items []*Item, match string) []*Item {
 	return out
 }
 
-// Measure fills in sizes with du, a few folders at a time. Items whose size
-// is already known (simulator runtimes, which du cannot read) keep it.
+// Measure fills in what removing each item alone frees, a few at a time.
+// Unlike du, blocks shared with an APFS clone outside the item do not count.
+// Items whose size is already known (simulators and runtimes, from simctl)
+// keep it.
 func Measure(items []*Item) {
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 8)
@@ -130,10 +132,8 @@ func Measure(items []*Item) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			out, _ := gitx.Run("", nil, "du", "-sk", it.Path)
-			if f := strings.Fields(out); len(f) > 0 {
-				it.Bytes = int64(atoiOr0(f[0])) * 1024
-			}
+			it.usage = measureUsage(it.Path)
+			it.Bytes = freedTogether(it.usage)
 		}(it)
 	}
 	wg.Wait()
