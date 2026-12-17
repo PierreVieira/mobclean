@@ -22,6 +22,12 @@ func clone(id uint64, refcnt uint32, alloc int64) fileUsage {
 	return fileUsage{alloc: alloc, cloneInfo: true, cloneID: id, refcnt: refcnt, mayShare: true}
 }
 
+func onDev(f fileUsage, dev uint64) fileUsage { f.dev = dev; return f }
+
+func link(ino uint64, nlink uint32, alloc int64) fileUsage {
+	return fileUsage{alloc: alloc, ino: ino, nlink: nlink}
+}
+
 func TestFreedTogether(t *testing.T) {
 	plain := fileUsage{alloc: 10 * mib, cloneInfo: true, priv: 10 * mib}
 	noInfo := fileUsage{alloc: 7 * mib} // not APFS: counted as du does
@@ -38,6 +44,10 @@ func TestFreedTogether(t *testing.T) {
 		{"clones split over two items free the blocks once, together", []*usage{usageOf(clone(1, 2, 10*mib)), usageOf(clone(1, 2, 10*mib))}, 10 * mib},
 		{"a third clone left behind keeps the blocks", []*usage{usageOf(clone(1, 3, 10*mib)), usageOf(clone(1, 3, 10*mib))}, 0},
 		{"nil sets (sizes from simctl) are skipped", []*usage{nil, usageOf(plain)}, 10 * mib},
+		{"the same clone ID on two volumes is two groups",
+			[]*usage{usageOf(onDev(clone(1, 2, 10*mib), 1)), usageOf(onDev(clone(1, 2, 10*mib), 2))}, 0},
+		{"a hard link whose other link stays frees nothing", []*usage{usageOf(link(9, 2, 10*mib))}, 0},
+		{"both hard links removed free the blocks once", []*usage{usageOf(link(9, 2, 10*mib)), usageOf(link(9, 2, 10*mib))}, 10 * mib},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -80,7 +90,7 @@ func TestMeasureUsageOfRealClones(t *testing.T) {
 	}
 	ua, ub := measureUsage(a), measureUsage(b)
 	if len(ua.groups) == 0 {
-		t.Skip("the volume reports no clone attributes")
+		t.Fatal("cp -c made a clone but measureUsage read no clone attributes")
 	}
 	if alone := freedTogether(ua); alone >= mib {
 		t.Fatalf("removing a alone frees %d bytes; its blocks stay in b's clone", alone)

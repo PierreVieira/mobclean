@@ -11,6 +11,10 @@ import (
 // forward), and du counts those blocks once per copy.
 type fileUsage struct {
 	alloc int64 // blocks allocated, as du counts them
+	dev   uint64
+	// ino and nlink group hard links: their blocks go with the last link.
+	ino   uint64
+	nlink uint32
 	// Set when the clone attributes could be read (APFS on macOS).
 	cloneInfo bool
 	priv      int64  // bytes freed by deleting this file alone
@@ -26,29 +30,44 @@ type cloneGroup struct {
 	n      uint32
 }
 
+// groupKey names files whose blocks go only when all of them go: pure
+// clones (one clone ID) or hard links (one inode). IDs are per volume.
+type groupKey struct {
+	dev, id uint64
+	link    bool
+}
+
 // usage is what removing a set of files frees.
 type usage struct {
 	plain  int64 // files that share nothing, and the bytes no clone holds
-	groups map[uint64]*cloneGroup
+	groups map[groupKey]*cloneGroup
 }
 
-func newUsage() *usage { return &usage{groups: map[uint64]*cloneGroup{}} }
+func newUsage() *usage { return &usage{groups: map[groupKey]*cloneGroup{}} }
 
+func (u *usage) join(k groupKey, refcnt uint32, alloc, priv int64) {
+	g := u.groups[k]
+	if g == nil {
+		g = &cloneGroup{refcnt: refcnt, alloc: alloc}
+		u.groups[k] = g
+	}
+	g.n++
+	g.priv += priv
+}
+
+// add counts a file once per path: the walk calls it for each hard link.
 func (u *usage) add(f fileUsage) {
 	switch {
+	case f.nlink > 1:
+		u.join(groupKey{dev: f.dev, id: f.ino, link: true}, f.nlink, f.alloc, 0)
 	case !f.cloneInfo || !f.mayShare:
 		u.plain += f.alloc
 	case f.refcnt > 1:
-		g := u.groups[f.cloneID]
-		if g == nil {
-			g = &cloneGroup{refcnt: f.refcnt, alloc: f.alloc}
-			u.groups[f.cloneID] = g
-		}
-		g.n++
-		g.priv += f.priv
+		u.join(groupKey{dev: f.dev, id: f.cloneID}, f.refcnt, f.alloc, f.priv)
 	default:
-		// Why: a modified clone shares part of its blocks; only its own bytes
-		// are sure to be freed.
+		// Why: a modified clone shares part of its blocks with files APFS does
+		// not name; only its own bytes are sure to be freed, so a source and its
+		// modified copy removed together count low.
 		u.plain += f.priv
 	}
 }
@@ -57,7 +76,7 @@ func (u *usage) add(f fileUsage) {
 // clones frees its blocks, once, only when all of its members go.
 func freedTogether(sets ...*usage) int64 {
 	var total int64
-	merged := map[uint64]*cloneGroup{}
+	merged := map[groupKey]*cloneGroup{}
 	for _, u := range sets {
 		if u == nil {
 			continue
@@ -86,7 +105,6 @@ func freedTogether(sets ...*usage) int64 {
 // measureUsage walks a folder (or file) without following links.
 func measureUsage(root string) *usage {
 	u := newUsage()
-	seen := map[uint64]bool{} // inodes, so hard links count once
 	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -95,14 +113,10 @@ func measureUsage(root string) *usage {
 		if syscall.Lstat(path, &st) != nil {
 			return nil
 		}
-		ino := uint64(st.Ino)
-		if st.Nlink > 1 && !d.IsDir() {
-			if seen[ino] {
-				return nil
-			}
-			seen[ino] = true
+		f := fileUsage{alloc: int64(st.Blocks) * 512, dev: uint64(st.Dev), ino: uint64(st.Ino)}
+		if !d.IsDir() && st.Nlink > 1 {
+			f.nlink = uint32(st.Nlink)
 		}
-		f := fileUsage{alloc: int64(st.Blocks) * 512}
 		if d.Type().IsRegular() {
 			readCloneInfo(path, &f)
 		}

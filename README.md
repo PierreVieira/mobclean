@@ -112,9 +112,11 @@ version a running Gradle process uses is kept.
 Sizes are what removing an item frees, not what `du` counts. On APFS a file can share its blocks
 with clones (Xcode build products, Finder duplicates, Android Studio carrying its plugins over to a
 new version), and `du` counts those blocks once per copy. mobclean reads the clone attributes of
-each file, so an item's size leaves out blocks a clone elsewhere keeps. The totals add up the items
-together: blocks cloned between two items are freed when both go, so a total can be more than the
-sum of its rows. Simulator sizes come from `simctl`.
+each file, so an item's size leaves out blocks a clone or a hard link elsewhere keeps. The totals add
+up the items together: blocks of pure clones (or hard links) split between two items are freed when
+both go, so a total can be more than the sum of its rows. A clone that was modified afterwards only
+counts the bytes it changed, so a total can also come out a little low. Simulator sizes come from
+`simctl`.
 
 ### Verdicts
 

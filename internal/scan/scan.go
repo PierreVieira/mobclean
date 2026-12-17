@@ -132,8 +132,12 @@ func Measure(items []*Item) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			it.usage = measureUsage(it.Path)
-			it.Bytes = freedTogether(it.usage)
+			u := measureUsage(it.Path)
+			it.Bytes = freedTogether(u)
+			if it.Verdict != Keep {
+				// Why: only items that may be removed are added up together.
+				it.usage = u
+			}
 		}(it)
 	}
 	wg.Wait()
