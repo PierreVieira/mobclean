@@ -81,8 +81,8 @@ final class MainWindowTests: XCTestCase {
         XCTAssertTrue(app.shows("Your Mac is clean"))
         el(app, "empty.keptWhy").click()
         el(app, "kept.title").waitToAppear()
-        XCTAssertTrue(app.shows("In use right now"))
-        XCTAssertTrue(app.shows("Its task is still open"))
+        XCTAssertTrue(el(app, "kept.group.inUse").exists)
+        XCTAssertTrue(el(app, "kept.group.taskOpen").exists)
     }
 
     @MainActor

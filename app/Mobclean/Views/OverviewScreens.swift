@@ -218,6 +218,7 @@ struct KeptWhyScreen: View {
                         }
                         .fontWeight(.semibold)
                     }
+                    .containerID("kept.group.\(g.group.rawValue)")
                 }
                 Text("Think one of these should go? Remove it yourself in Finder, or change how mobclean decides in Settings › Projects.")
                     .font(.caption).foregroundStyle(.secondary)
