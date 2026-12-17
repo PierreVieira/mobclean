@@ -95,3 +95,9 @@ func (it *Item) CanRemove() bool { return it.remove != nil }
 
 // Delete removes the item from the disk.
 func (it *Item) Delete() error { return it.remove() }
+
+// NewItem makes an item that remove deletes, for tests of code that removes
+// items outside this package.
+func NewItem(id, name, path string, verdict Verdict, code ReasonCode, remove func() error) *Item {
+	return &Item{ID: id, Name: name, Path: path, Verdict: verdict, ReasonCode: code, remove: remove}
+}

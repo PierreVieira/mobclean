@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PierreVieira/mobclean/internal/progress"
 	"github.com/PierreVieira/mobclean/internal/report"
 	"github.com/PierreVieira/mobclean/internal/scan"
 )
@@ -87,6 +88,7 @@ func TestJSONContractDocumented(t *testing.T) {
 		"clean --yes --json":      reflect.TypeFor[report.CleanResult](),
 		"history --json":          reflect.TypeFor[[]scan.HistoryRecord](),
 		"recreate ID|NAME --json": reflect.TypeFor[report.RecreateResult](),
+		"progress":                reflect.TypeFor[progress.Event](),
 	} {
 		checkFields(t, sections, typ, section, own, "")
 	}
@@ -156,5 +158,26 @@ func TestReasonCodesDocumented(t *testing.T) {
 		if !documented(sections["clean --yes --json"], string(c)) {
 			t.Errorf("skip code %q is not documented in the clean section of docs/cli-json.md", c)
 		}
+	}
+}
+
+// TestProgressEventsDocumented fails when an event kind is not in the
+// progress section, or the phases table and the phases differ.
+func TestProgressEventsDocumented(t *testing.T) {
+	section := docSections(t)["progress"]
+	for _, k := range progress.Kinds {
+		if !documented(section, k) {
+			t.Errorf("event %q is not documented", k)
+		}
+	}
+	rows := tableRows(t, section, "once per repository, with `repo`; `fetch` is skipped with `--no-fetch`):")
+	for _, p := range scan.Phases {
+		if _, ok := rows[p]; !ok {
+			t.Errorf("phase %q has no row in the phases table", p)
+		}
+		delete(rows, p)
+	}
+	for p := range rows {
+		t.Errorf("the phases table has a row for %q, which is no phase", p)
 	}
 }
