@@ -246,6 +246,8 @@ the ids, or they may not be found. `--id` and `--match` can't be combined.
   ],
   "failed": [{"id": "1cee96f1c153", "name": "bump-compose", "error": "git worktree remove ...: ..."}],
   "skipped": [{"id": "71290d3c29ca", "name": "iosApp-abc", "reason": "kept: project still exists", "reason_code": "kept", "item_reason_code": "project_exists"}],
+  "stopped": false,
+  "not_reached": [],
   "freed_bytes": 1932735283,
   "free_before": 271224008704,
   "free_after": 273156743987
@@ -262,8 +264,10 @@ the ids, or they may not be found. `--id` and `--match` can't be combined.
 | `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text), `reason_code`, and `item_reason_code` (*omitempty*). |
 | `skipped[].reason_code` | string | `not_found` (gone, made again, or other scan flags), `kept` (its verdict is KEEP) or `not_removable` (mobclean can't delete it). |
 | `skipped[].item_reason_code` | string | *omitempty.* For `kept`: the item's own `reason_code`, such as `pr_open`. |
+| `stopped` | bool | `true` when SIGINT or SIGTERM stopped the clean, even during the last item; see [stopping](#stopping-a-clean). |
+| `not_reached` | array | Items a stopped clean did not try: `id`, `name`, `bytes`. `[]` when it was not stopped. |
 | `freed_bytes` | int64 | What the removals free together; can be more than the sum of `bytes` (blocks shared between removed items count once). |
-| `free_before`, `free_after` | int64 | Free space on the data volume before and after; `0` when unknown. `free_after` waits a few seconds for macOS to release the space. |
+| `free_before`, `free_after` | int64 | Free space on the data volume before and after; `0` when unknown. `free_after` waits a few seconds for macOS to release the space, except after a stop, when it is read at once. |
 | `error` | string | *omitempty.* Set only on a usage error (exit 2). |
 
 Exit codes:
@@ -273,6 +277,18 @@ Exit codes:
 | 0 | Everything asked for was removed (or there was nothing to remove). |
 | 1 | An item failed or was skipped. The object still lists what was removed. |
 | 2 | Usage error; `error` says why, the lists are empty and nothing was removed. |
+| 130, 143 | Stopped by SIGINT (130) or SIGTERM (143) during removal: `stopped` is `true`, and the object lists what was removed and `not_reached`. |
+
+### Stopping a clean
+
+Once removal begins, SIGINT (Ctrl-C) or SIGTERM asks `clean` to stop: it finishes the item it is
+removing (a worktree is never left half deleted, its uncommitted work saved or not), records it in
+the history, skips the rest, and prints the result with `stopped: true` and the items in
+`not_reached` (empty when the signal came during the last item). A second signal also stops the
+command removing the item and exits at once, with no JSON: that item may be partly gone and is not in
+the history. Once removal is over (while `clean` waits for the free space to settle), a signal has
+its usual effect. Before removal begins (while scanning), a signal ends `clean` at once, with nothing
+removed and nothing on stdout. To stop the app's clean, send SIGTERM to the mobclean process.
 
 Every removed item is also recorded in the [history](#history---json), including an item that
 failed after its folder was already gone.
@@ -400,7 +416,7 @@ they don't apply (a count of `0` is printed).
 | `item_started` | `phase` (`clean`), `id`, `name`, `bytes`, `done` (items finished before it), `total` | An item's removal begins. |
 | `item_removed` | `id`, `name`, `bytes`, `done`, `total` | It is gone. |
 | `item_failed` | `id`, `name`, `error`, `done`, `total` | It could not be removed. |
-| `clean_end` | `phase` (`clean`), `total`, `removed`, `failed`, `freed_bytes` (what was freed, clones shared between removed items counted once, so it can differ from the sum) | Removal ended. |
+| `clean_end` | `phase` (`clean`), `total`, `removed`, `failed`, `freed_bytes` (what was freed, clones shared between removed items counted once, so it can differ from the sum); when stopped, `stopped` and `not_reached` | Removal ended. |
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -415,6 +431,8 @@ they don't apply (a count of `0` is printed).
 | `bytes` | int64 | The item's size; for `clean_start`, the sum of the items' sizes. |
 | `freed_bytes` | int64 | What the clean freed in all; only in `clean_end`. |
 | `removed`, `failed` | int | How many items went, and how many could not. |
+| `stopped` | bool | *omitempty.* `true` when a signal stopped the clean. |
+| `not_reached` | int | *omitempty.* How many items a stopped clean did not try. |
 | `error` | string | Why an item failed. |
 
 Phases, in the order they run (`fetch`, `pull_requests`, `branches`, `worktrees` and `leftovers`

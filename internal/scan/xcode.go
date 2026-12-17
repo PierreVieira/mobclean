@@ -132,7 +132,10 @@ func scanRuntimes(simulators []simDevice) []*Item {
 			Path:     r.Path, Bytes: r.SizeBytes, Verdict: Review, ReasonCode: CodeRuntimeUnused,
 			Details: Details{Version: r.Version},
 			Reason:  "simulator runtime no simulator uses (Xcode downloads it again when needed)",
-			remove:  func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "runtime", "delete", id); return err },
+			remove: func() error {
+				_, err := gitx.RunShielded("", nil, "xcrun", "simctl", "runtime", "delete", id)
+				return err
+			},
 		})
 	}
 	return items
