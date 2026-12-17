@@ -186,7 +186,7 @@ counts the bytes it changed, so a total can also come out a little low. Simulato
 | Xcode archives | | older than 90 days: they hold the only copy of that build's dSYMs |
 | Xcode and Android Studio apps | | a copy older than another one installed (never the one `xcode-select` points to, nor a running one) |
 | Android Studio | caches and logs of versions you upgraded from | settings and plugins of those versions |
-| Android SDK system images | | no AVD uses them |
+| Android SDK system images | | no AVD uses them (none is listed when no AVD is found at all, in `ANDROID_AVD_HOME` or `~/.android/avd`) |
 | Gradle | `caches/<v>`, `daemon/<v>`, `wrapper/dists/gradle-<v>` of versions no project on the Mac uses | those versions ran in the last three days (two weeks without Spotlight) |
 | Agent data | | Antigravity browser recordings and backups |
 

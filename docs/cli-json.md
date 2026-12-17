@@ -186,7 +186,7 @@ comes with the verdict in its row, except when a [downgrade](#downgrades) lowere
 | `studio_old_caches` | REMOVE | Old toolchain versions | Caches of an Android Studio version you upgraded from. |
 | `studio_old_logs` | REMOVE | Old toolchain versions | Logs of an Android Studio version you upgraded from. |
 | `studio_old_settings` | REVIEW | Old toolchain versions | Settings and plugins of an Android Studio version you upgraded from. |
-| `image_unused` | REVIEW | Old toolchain versions | An Android system image no emulator uses. |
+| `image_unused` | REVIEW | Old toolchain versions | An Android system image no emulator uses, in `ANDROID_AVD_HOME` or the default `~/.android/avd`. None is listed when no emulator is found at all. |
 | `gradle_unused` | REMOVE | Old toolchain versions | A Gradle version no project uses. |
 | `gradle_recent_run` | REVIEW | Old toolchain versions | No known project uses it, but it ran recently. |
 | `gradle_running` | KEEP | Old toolchain versions | A Gradle process of that version is running. |

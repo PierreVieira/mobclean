@@ -134,14 +134,44 @@ func sdkRoot() string {
 	return filepath.Join(home(), "Library", "Android", "sdk")
 }
 
-// scanSystemImages reports SDK system images no AVD is built on.
+// avdHomes are the folders emulators may be in: the one the emulator uses
+// now, and the default ones, which hold the emulators made before
+// ANDROID_AVD_HOME or ANDROID_USER_HOME was set (or by another shell).
+func avdHomes() []string {
+	dirs := []string{avdHome()}
+	if d := os.Getenv("ANDROID_USER_HOME"); d != "" {
+		dirs = append(dirs, filepath.Join(d, "avd"))
+	}
+	dirs = append(dirs, filepath.Join(home(), ".android", "avd"))
+	var out []string
+	seen := map[string]bool{}
+	for _, d := range dirs {
+		if !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// scanSystemImages reports SDK system images no AVD is built on. With no AVD
+// found at all it reports none: an SDK whose emulators live where mobclean
+// does not look (an ANDROID_AVD_HOME set only in another shell) would have
+// every image look unused.
 func scanSystemImages() []*Item {
 	used := map[string]bool{}
-	configs, _ := filepath.Glob(filepath.Join(avdHome(), "*.avd", "config.ini"))
-	for _, c := range configs {
-		if v := iniValue(c, "image.sysdir.1"); v != "" {
-			used[filepath.Clean(v)] = true
+	avds := 0
+	for _, dir := range avdHomes() {
+		configs, _ := filepath.Glob(filepath.Join(dir, "*.avd", "config.ini"))
+		avds += len(configs)
+		for _, c := range configs {
+			if v := iniValue(c, "image.sysdir.1"); v != "" {
+				used[filepath.Clean(v)] = true
+			}
 		}
+	}
+	if avds == 0 {
+		return nil
 	}
 	root := sdkRoot()
 	// system-images/<api>/<tag>/<abi>
