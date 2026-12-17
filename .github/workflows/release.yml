@@ -1,15 +1,197 @@
 name: release
+# Releases mobclean: the Mac app (Developer ID, notarized, Sparkle) with the CLI inside it, and the
+# CLI on its own. It runs only when someone starts it from the Actions tab (docs/release.md).
+# With publish off (the default) it builds, signs and notarizes everything and keeps it as
+# workflow artifacts: no tag, no GitHub release, no tap push. Publishing works only from main,
+# and every step of it can be re-run.
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, without the v (e.g. 1.0.0)
+        required: true
+        default: 1.0.0
+      publish:
+        description: Tag, publish the GitHub release and update the Homebrew tap
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
 
 jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 60
+    outputs:
+      sha256: ${{ steps.zip.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check the inputs and the secrets
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          SPARKLE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+          SPARKLE_PUBLIC: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::version must look like 1.0.0"; exit 1; }
+          if [ "$PUBLISH" = true ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::publish only from main, not $GITHUB_REF"; exit 1
+          fi
+          required=(P12 P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID SPARKLE_KEY TEAM SPARKLE_PUBLIC)
+          if [ "$PUBLISH" = true ]; then required+=(TAP_TOKEN); fi
+          missing=()
+          for v in "${required[@]}"; do [ -n "${!v}" ] || missing+=("$v"); done
+          if [ ${#missing[@]} -gt 0 ]; then echo "::error::missing: ${missing[*]} (see docs/release.md)"; exit 1; fi
+      - name: Select the newest Xcode
+        run: |
+          xcode="$(find /Applications -maxdepth 1 -name 'Xcode_*.app' | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+      - name: Test the CLI
+        run: go test ./...
+      - name: Import the Developer ID certificate
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password="$(uuidgen)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          # Ahead of the runner's own keychains, which stay in the search list.
+          existing=()
+          while IFS= read -r k; do existing+=("$(echo "$k" | tr -d '" ')"); done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          rm "$RUNNER_TEMP/developer-id.p12"
+          security find-identity -v -p codesigning "$keychain" | grep -q "Developer ID Application" \
+            || { echo "::error::the certificate is not a Developer ID Application one"; exit 1; }
+      - name: Archive the app
+        working-directory: app
+        env:
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+          SPARKLE_PUBLIC: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          # The run number only grows, so Sparkle always sees a newer build.
+          xcodebuild archive -project Mobclean.xcodeproj -scheme Mobclean -configuration Release \
+            -destination 'generic/platform=macOS' -archivePath build/mobclean.xcarchive \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" DEVELOPMENT_TEAM="$TEAM" \
+            OTHER_CODE_SIGN_FLAGS=--timestamp SPARKLE_PUBLIC_ED_KEY="$SPARKLE_PUBLIC"
+          cat > build/export.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>developer-id</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Developer ID Application</string>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath build/mobclean.xcarchive -exportPath build/export \
+            -exportOptionsPlist build/export.plist
+      - name: Check the bundle
+        working-directory: app/build/export
+        run: |
+          app=mobclean.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -d --verbose=2 "$app/Contents/Helpers/mobclean" 2>&1 | grep -q "Authority=Developer ID Application" \
+            || { echo "::error::the embedded CLI is not signed with Developer ID"; exit 1; }
+          lipo "$app/Contents/Helpers/mobclean" -verify_arch arm64 x86_64
+          lipo "$app/Contents/MacOS/mobclean" -verify_arch arm64 x86_64
+          [ "$("$app/Contents/Helpers/mobclean" version)" = "mobclean $VERSION" ]
+          [ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION" ]
+          [ -n "$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")" ]
+          plutil -lint "$app/Contents/Resources/PrivacyInfo.xcprivacy"
+          # A release must update itself and run the CLI it carries: both are wired in Swift.
+          grep -rqa SPUStandardUpdaterController "$app/Contents/MacOS" "$app/Contents/Frameworks/MobcleanKit.framework" \
+            || { echo "::error::the app never starts Sparkle's updater"; exit 1; }
+          grep -rqa "Contents/Helpers/mobclean" "$app/Contents/MacOS" "$app/Contents/Frameworks/MobcleanKit.framework" \
+            || { echo "::error::the app does not look for the CLI inside its bundle"; exit 1; }
+      - name: Notarize and staple
+        working-directory: app/build/export
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          echo "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          ditto -c -k --keepParent mobclean.app notarize.zip
+          xcrun notarytool submit notarize.zip --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" \
+            --issuer "$NOTARY_ISSUER_ID" --wait --timeout 30m
+          rm "$RUNNER_TEMP/notary.p8" notarize.zip
+          xcrun stapler staple mobclean.app
+          spctl --assess --type execute --verbose=2 mobclean.app
+      - name: Zip, and sign the zip for Sparkle
+        id: zip
+        working-directory: app/build/export
+        env:
+          SPARKLE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          zip="mobclean-$VERSION.zip"
+          ditto -c -k --sequesterRsrc --keepParent mobclean.app "$zip"
+          sign_update="$(find ../../build ~/Library/Developer/Xcode/DerivedData -path '*Sparkle*/bin/sign_update' -type f 2>/dev/null | head -1)"
+          [ -x "$sign_update" ] || { echo "::error::Sparkle's sign_update not found"; exit 1; }
+          printf '%s' "$SPARKLE_KEY" > "$RUNNER_TEMP/sparkle.key"
+          signature="$("$sign_update" --ed-key-file "$RUNNER_TEMP/sparkle.key" "$zip")"
+          rm "$RUNNER_TEMP/sparkle.key"
+          python3 -I "$GITHUB_WORKSPACE/packaging/scripts/appcast.py" --version "$VERSION" \
+            --build "$GITHUB_RUN_NUMBER" --zip "$zip" --signature "$signature" \
+            --min-system "$(plutil -extract LSMinimumSystemVersion raw mobclean.app/Contents/Info.plist)" --out appcast.xml
+          xmllint --noout appcast.xml
+          echo "sha256=$(shasum -a 256 "$zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Screenshots in every language
+        # For the release page and the README; a failure here doesn't stop the release.
+        continue-on-error: true
+        working-directory: app
+        run: scripts/screenshots.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: |
+            app/build/export/mobclean-*.zip
+            app/build/export/appcast.xml
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: app/build/screenshots/*.png
+          if-no-files-found: warn
+      - name: Remove the keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/release.keychain-db" 2>/dev/null || true
+
   release:
+    # The CLI on its own (GoReleaser) and, with publish on, the tag, the GitHub release with the
+    # app on it, and both casks. GoReleaser publishes the release and the mobclean-cli cask; the
+    # app's zip and appcast follow a minute later. Until then Sparkle finds no appcast on the
+    # latest release and offers nothing, and the mobclean cask still points at the last version.
+    needs: app
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,11 +199,70 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache-dependency-path: go.mod
+      - name: Tag
+        if: inputs.publish
+        run: |
+          # A re-run finds the tag it pushed the first time.
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+            [ "$(git rev-list -n1 "v$VERSION")" = "$(git rev-parse HEAD)" ] \
+              || { echo "::error::v$VERSION already exists on another commit"; exit 1; }
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "v$VERSION" -m "mobclean $VERSION"
+            git push origin "v$VERSION"
+          fi
       - uses: goreleaser/goreleaser-action@v6
         with:
           version: "~> v2"
-          args: release --clean
+          # The app job already ran the tests on this commit.
+          args: ${{ inputs.publish && 'release --clean --skip=before' || 'release --clean --snapshot --skip=before' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # A fine-grained token with Contents: write on PierreVieira/homebrew-tap.
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          MACOS_SIGN_P12: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          MACOS_SIGN_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          MACOS_NOTARY_KEY: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.publish }}
+        with:
+          name: cli
+          path: |
+            dist/*.tar.gz
+            dist/checksums.txt
+            dist/homebrew/Casks/*.rb
+      - uses: actions/download-artifact@v4
+        if: inputs.publish
+        with:
+          name: app
+          path: app-artifact
+      - name: Put the app on the release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Wherever upload-artifact put them: its root folder depends on what was uploaded.
+          mapfile -t files < <(find app-artifact -name 'mobclean-*.zip' -o -name appcast.xml)
+          [ ${#files[@]} -eq 2 ] || { echo "::error::expected the zip and the appcast, found: ${files[*]}"; exit 1; }
+          gh release upload "v$VERSION" "${files[@]}" --clobber
+      - name: Update the mobclean cask in the tap
+        if: inputs.publish
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          SHA256: ${{ needs.app.outputs.sha256 }}
+        run: |
+          # Why: a pre-release must not move every brew user onto it, as skip_upload: auto does for the CLI.
+          if [[ "$VERSION" == *-* ]]; then echo "pre-release: the tap is left alone"; exit 0; fi
+          git clone "https://x-access-token:$TAP_TOKEN@github.com/PierreVieira/homebrew-tap.git" tap
+          mkdir -p tap/Casks
+          sed -e "s/\"VERSION\"/\"$VERSION\"/" -e "s/\"SHA256\"/\"$SHA256\"/" \
+            packaging/homebrew/mobclean.rb.tmpl > tap/Casks/mobclean.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/mobclean.rb
+          git diff --cached --quiet || { git commit -m "mobclean $VERSION" && git push; }

@@ -7,6 +7,11 @@ options:
     macOS: "26.0"
   createIntermediateGroups: true
   developmentLanguage: en
+packages:
+  # Updates, outside the Mac App Store (docs/distribution.md).
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    majorVersion: 2.6.0
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -16,7 +21,8 @@ settings:
     CODE_SIGN_STYLE: Manual
     DEVELOPMENT_TEAM: ""
     ENABLE_USER_SCRIPT_SANDBOXING: YES
-    MARKETING_VERSION: "0.1.0"
+    # The release workflow sets CURRENT_PROJECT_VERSION to its run number: Sparkle compares it.
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SWIFT_EMIT_LOC_STRINGS: YES
@@ -41,11 +47,22 @@ targets:
       - path: Mobclean
     dependencies:
       - target: MobcleanKit
+      - package: Sparkle
+    postBuildScripts:
+      - name: Embed the mobclean CLI
+        script: '"$SRCROOT/scripts/embed-cli.sh"'
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/mobclean
     settings:
       base:
         PRODUCT_NAME: mobclean
         PRODUCT_BUNDLE_IDENTIFIER: io.github.pierrevieira.mobclean
         GENERATE_INFOPLIST_FILE: YES
+        # Merged with the generated one: the keys Xcode has no setting for (Sparkle's).
+        INFOPLIST_FILE: Mobclean/Info.plist
+        # The EdDSA public key from Sparkle's generate_keys; the release workflow checks it is set.
+        SPARKLE_PUBLIC_ED_KEY: ""
         INFOPLIST_KEY_CFBundleDisplayName: mobclean
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
         INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Pierre Vieira"
@@ -55,6 +72,8 @@ targets:
         # The sandbox is decided in docs/distribution.md; process launching and folder
         # access stay behind ScannerClient so that decision can change them.
         ENABLE_APP_SANDBOX: NO
+        # embed-cli.sh builds the Go CLI from the repository root, with Go's own cache.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
   MobcleanKitTests:
     type: bundle.unit-test
     platform: macOS

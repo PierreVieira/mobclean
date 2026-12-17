@@ -1,4 +1,6 @@
 # yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+# The CLI on its own: tarballs on the GitHub release and the mobclean-cli cask. The Mac app,
+# with the CLI inside it, is built by .github/workflows/release.yml (docs/distribution.md).
 version: 2
 
 before:
@@ -23,8 +25,26 @@ archives:
       - LICENSE
       - README.md
 
+# Signed with the Developer ID certificate and notarized, so Gatekeeper lets it run.
+notarize:
+  macos:
+    - enabled: '{{ isEnvSet "MACOS_SIGN_P12" }}'
+      sign:
+        certificate: "{{ .Env.MACOS_SIGN_P12 }}"
+        password: "{{ .Env.MACOS_SIGN_PASSWORD }}"
+      notarize:
+        issuer_id: "{{ .Env.MACOS_NOTARY_ISSUER_ID }}"
+        key_id: "{{ .Env.MACOS_NOTARY_KEY_ID }}"
+        key: "{{ .Env.MACOS_NOTARY_KEY }}"
+        wait: true
+
 checksum:
   name_template: checksums.txt
+
+release:
+  prerelease: auto
+  # A re-run of the release workflow uploads the same files again.
+  replace_existing_artifacts: true
 
 changelog:
   use: github
@@ -34,10 +54,16 @@ changelog:
       - "^test:"
 
 homebrew_casks:
-  - name: mobclean
-    description: Free the disk AI coding agents fill on a mobile dev Mac
+  # The command alone, for people who don't want the app. The mobclean cask installs the app
+  # and links the same command from inside it (packaging/homebrew/mobclean.rb.tmpl).
+  - name: mobclean-cli
+    description: Free the disk AI coding agents fill on a mobile dev Mac (command only)
     homepage: https://github.com/PierreVieira/mobclean
     license: MIT
+    binaries:
+      - mobclean
+    conflicts:
+      - cask: mobclean
     # Why: a pre-release tag (v1.0.0-rc1) must not move every brew user onto it.
     skip_upload: auto
     repository:
@@ -47,8 +73,3 @@ homebrew_casks:
     commit_author:
       name: goreleaserbot
       email: bot@goreleaser.com
-    hooks:
-      post:
-        # Why: the binary isn't notarized, so Gatekeeper would block the first run.
-        install_steps: |
-          run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/mobclean"]

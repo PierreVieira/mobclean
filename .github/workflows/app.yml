@@ -14,6 +14,11 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
+      # The app's build phase compiles the Go CLI into the bundle (app/scripts/embed-cli.sh).
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.mod
       - name: Select the newest Xcode
         run: |
           xcode="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
