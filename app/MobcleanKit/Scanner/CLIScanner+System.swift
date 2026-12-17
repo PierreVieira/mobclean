@@ -20,7 +20,7 @@ extension CLIScanner {
     }
 
     public func gitHubStatus() async -> GitHubStatus {
-        guard let gh = tool("gh") else { return GitHubStatus(installed: false, signedIn: false) }
+        guard let gh = locator.find("gh") else { return GitHubStatus(installed: false, signedIn: false) }
         guard let out = try? await runTool(gh, ["auth", "status", "--hostname", "github.com"]) else {
             return GitHubStatus(installed: true, signedIn: false)
         }
@@ -30,8 +30,16 @@ extension CLIScanner {
 
     public func tools() async -> ToolsStatus {
         var status = ToolsStatus()
-        if let out = try? await runTool(URL(fileURLWithPath: "/usr/bin/xcrun"), ["xcodebuild", "-version"]), out.status == 0 {
-            status.xcode = String(decoding: out.stdout, as: UTF8.self).split(separator: "\n").first.map(String.init)
+        // xcode-select -p never asks to install anything; /usr/bin/xcrun would, on a Mac
+        // with no developer tools at all.
+        if let out = try? await runTool(URL(fileURLWithPath: "/usr/bin/xcode-select"), ["-p"]), out.status == 0 {
+            let dir = String(decoding: out.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            if dir.hasSuffix("/Contents/Developer"),
+               let v = try? await runTool(URL(fileURLWithPath: dir + "/usr/bin/xcodebuild"), ["-version"]), v.status == 0 {
+                status.xcode = String(decoding: v.stdout, as: UTF8.self).split(separator: "\n").first.map(String.init)
+            } else if !dir.isEmpty {
+                status.xcode = String(localized: "Command Line Tools only")
+            }
         }
         let env = locator.environment
         let sdkCandidates = [env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"], home + "/Library/Android/sdk"].compactMap { $0 }
@@ -49,16 +57,8 @@ extension CLIScanner {
 
     public func terminalCommand() async -> TerminalCommandStatus { terminalInstaller.status() }
 
-    public func setTerminalCommand(_ on: Bool) async throws -> TerminalCommandStatus { try terminalInstaller.set(on) }
-
-    /// A tool on the PATH or in the usual install folders.
-    func tool(_ name: String) -> URL? {
-        let path = (locator.environment["PATH"] ?? "").split(separator: ":").map(String.init)
-        for dir in path + ["/opt/homebrew/bin", "/usr/local/bin"] where dir.hasPrefix("/") {
-            let candidate = (dir as NSString).appendingPathComponent(name)
-            if locator.isExecutable(candidate) { return URL(fileURLWithPath: candidate) }
-        }
-        return nil
+    public func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus {
+        try terminalInstaller.set(on, ownedLink: ownedLink)
     }
 
     private func runTool(_ url: URL, _ args: [String]) async throws -> ProcessOutput {

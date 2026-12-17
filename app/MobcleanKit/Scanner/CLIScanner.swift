@@ -30,12 +30,15 @@ public struct CLILocator: Sendable {
         }
         if let bundled, isExecutable(bundled) { return URL(fileURLWithPath: bundled) }
         let home = environment["HOME"] ?? NSHomeDirectory()
+        return find("mobclean", extra: [home + "/go/bin"])
+    }
+
+    /// A tool on the PATH, then in Homebrew's folders and `extra`. Only absolute
+    /// folders: a relative PATH entry would pick a binary by the working directory.
+    public func find(_ name: String, extra: [String] = []) -> URL? {
         let path = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
-        let fallback = ["/opt/homebrew/bin", "/usr/local/bin", home + "/go/bin"]
-        // Only absolute folders: a relative PATH entry would pick a binary by the
-        // app's working directory.
-        for dir in path + fallback where dir.hasPrefix("/") {
-            let candidate = (dir as NSString).appendingPathComponent("mobclean")
+        for dir in path + ["/opt/homebrew/bin", "/usr/local/bin"] + extra where dir.hasPrefix("/") {
+            let candidate = (dir as NSString).appendingPathComponent(name)
             if isExecutable(candidate) { return URL(fileURLWithPath: candidate) }
         }
         return nil
@@ -65,7 +68,8 @@ public struct CLIScanner: ScannerClient {
     public static func gitHubEnvironment(mode: GitHubMode, token: String?, emptyConfigDir: String) -> [String: String] {
         switch mode {
         case .cli: [:]
-        case .browser: token.map { ["GH_TOKEN": $0] } ?? [:]
+        // A browser mode with no token yet is git only, not the user's gh.
+        case .browser: token.map { ["GH_TOKEN": $0] } ?? ["GH_CONFIG_DIR": emptyConfigDir, "GH_TOKEN": "", "GITHUB_TOKEN": ""]
         case .none: ["GH_CONFIG_DIR": emptyConfigDir, "GH_TOKEN": "", "GITHUB_TOKEN": ""]
         }
     }
@@ -133,7 +137,7 @@ public struct CLIScanner: ScannerClient {
     func scanFlags(_ options: ScanOptions) -> [String] {
         let home = locator.environment["HOME"] ?? NSHomeDirectory()
         var dirs = options.scanDirs.map { Self.expandTilde($0, home: home) }
-        if dirs.isEmpty {
+        if dirs.isEmpty && options.usesDefaultFolders {
             dirs = ScanOptions.defaultScanDirs(home: home) { path in
                 var isDir: ObjCBool = false
                 return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue

@@ -55,7 +55,6 @@ struct RootView: View {
                 OnboardingView { model.startScan() }
             }
         }
-        .task { await app.run() }
     }
 }
 
@@ -80,10 +79,10 @@ final class AppEnvironment {
         let emptyConfig = FileManager.default.temporaryDirectory.appendingPathComponent("mobclean-no-github").path
         try? FileManager.default.createDirectory(atPath: emptyConfig, withIntermediateDirectories: true)
         let scanner = ScannerFactory.make(environment: environment) {
-            // UserDefaults and the Keychain can be read from any thread.
-            let defaults = Preferences.defaultsForLaunch(environment: environment)
-            let mode = GitHubMode(rawValue: defaults.string(forKey: "gitHub") ?? "") ?? .cli
-            return CLIScanner.gitHubEnvironment(mode: mode, token: tokens.read(), emptyConfigDir: emptyConfig)
+            // UserDefaults and the Keychain can be read from any thread. The Keychain is
+            // read only in the mode that uses it.
+            let mode = Preferences.gitHubMode(in: Preferences.defaultsForLaunch(environment: environment))
+            return CLIScanner.gitHubEnvironment(mode: mode, token: mode == .browser ? tokens.read() : nil, emptyConfigDir: emptyConfig)
         }
         let flow: GitHubDeviceFlow? = if fixtures {
             GitHubDeviceFlow(clientID: "fixture", http: FixtureHTTPClient(), sleep: { _ in })
@@ -94,6 +93,8 @@ final class AppEnvironment {
         self.tokens = tokens
         model = AppModel(scanner: scanner, preferences: preferences)
         onboarding = OnboardingModel(preferences: preferences, scanner: scanner, deviceFlow: flow, tokens: tokens)
+        // For the app's life, not a window's: closing the window must not stop it.
+        Task { await run() }
     }
 
     /// Runs for the app's life: the first scan, daily scans, the login item and the
@@ -101,15 +102,17 @@ final class AppEnvironment {
     func run() async {
         guard !started else { return }
         started = true
-        await model.refreshDiskAndHistory()
-        if preferences.onboarded, case .idle = model.scanState { model.startScan() }
+        // The scan reads the disk and the history itself.
+        if preferences.onboarded, case .idle = model.scanState { model.startScan() } else { await model.refreshDiskAndHistory() }
         var lastWarned: Date?
         while !Task.isCancelled {
             applyLoginItem()
             if preferences.onboarded, preferences.scanDaily, !model.isScanning, !model.isCleaning,
-               let last = model.report?.finishedAt, Date().timeIntervalSince(last) > 24 * 3600 {
+               let last = model.lastScanStarted, Date().timeIntervalSince(last) > 24 * 3600 {
                 model.startScan()
             }
+            // Free space changes without scans (builds): read it every time.
+            if preferences.warnLowSpace { await model.refreshDisk() }
             if preferences.warnLowSpace, let disk = model.disk, disk.total > 0,
                Double(disk.free) / Double(disk.total) < preferences.lowSpaceThreshold,
                lastWarned.map({ Date().timeIntervalSince($0) > 24 * 3600 }) ?? true {
@@ -130,7 +133,7 @@ final class AppEnvironment {
 
     private func notifyLowSpace(_ disk: DiskSpace) async {
         let center = UNUserNotificationCenter.current()
-        guard await center.notificationSettings().authorizationStatus == .authorized else { return }
+        guard [.authorized, .provisional].contains(await center.notificationSettings().authorizationStatus) else { return }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Your Mac is running out of space")
         content.body = String(localized: "\(ByteFormat.whole(disk.free)) free. Open mobclean to see what can go.")

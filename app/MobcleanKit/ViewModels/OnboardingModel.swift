@@ -33,6 +33,8 @@ public final class OnboardingModel {
     public private(set) var terminalError: String?
     public var prefixDraft = ""
     private var signInTask: Task<Void, Never>?
+    /// Which sign-in attempt is current: an older one's result is dropped.
+    private var signInAttempt = 0
 
     public init(preferences: Preferences, scanner: any ScannerClient, deviceFlow: GitHubDeviceFlow?, tokens: any TokenStore) {
         self.preferences = preferences
@@ -55,10 +57,15 @@ public final class OnboardingModel {
         if let s = Step(rawValue: step.rawValue - 1) { step = s }
     }
 
-    /// Reads what the steps show: the folders' repositories, gh, the tools.
+    /// Reads what the steps show: the folders' repositories, gh, the tools. The probes
+    /// run side by side.
     public func load() async {
-        if preferences.projectFolders.isEmpty {
-            // Start from the usual project folders that exist.
+        async let gh = scanner.gitHubStatus()
+        async let tools = scanner.tools()
+        async let terminal = scanner.terminalCommand()
+        if preferences.projectFolders.isEmpty && !preferences.onboarded && !loadedOnce {
+            // Start from the usual project folders that exist. Only the first time: once
+            // the user removed them, none means none.
             for dir in ScanOptions.usualProjectFolders.map({ "~/" + $0 }) {
                 let summary = await scanner.inspect(folder: dir)
                 if summary.exists, summary.repositories > 0 {
@@ -67,26 +74,43 @@ public final class OnboardingModel {
                 }
             }
         }
+        loadedOnce = true
         for dir in preferences.projectFolders where folders[dir] == nil {
             folders[dir] = await scanner.inspect(folder: dir)
         }
-        gitHubStatus = await scanner.gitHubStatus()
+        gitHubStatus = await gh
         if gitHubStatus?.signedIn != true, preferences.gitHub == .cli {
             preferences.gitHub = signIn == .signedIn ? .browser : .none
         }
-        tools = await scanner.tools()
-        terminal = await scanner.terminalCommand()
+        self.tools = await tools
+        self.terminal = await terminal
     }
 
-    /// Links or unlinks `mobclean` in Terminal, and keeps the choice.
+    private var loadedOnce = false
+
+    /// Whether `mobclean` in Terminal runs this app's CLI now: what the toggle shows.
+    public var terminalIsOn: Bool { terminal?.isLinked == true }
+
+    /// A link Homebrew's cask made: the app leaves it alone, so the toggle can't turn it off.
+    public var terminalLinkedByOther: Bool {
+        if case .linked(let link) = terminal { return link != preferences.terminalLink }
+        return false
+    }
+
+    /// Links or unlinks `mobclean` in Terminal, and keeps the choice. Only the link the
+    /// app made is ever removed.
     public func setTerminalCommand(_ on: Bool) async {
         do {
-            terminal = try await scanner.setTerminalCommand(on)
+            terminal = try await scanner.setTerminalCommand(on, ownedLink: preferences.terminalLink)
             terminalError = nil
-            if case .linked = terminal { preferences.terminalCommand = true } else { preferences.terminalCommand = false }
+            if on, case .linked(let link) = terminal, preferences.terminalLink == nil || preferences.terminalLink == link {
+                preferences.terminalLink = link
+            }
+            if !on, terminal?.isLinked != true { preferences.terminalLink = nil }
+            preferences.terminalCommand = terminalIsOn
         } catch {
             terminalError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            preferences.terminalCommand = false
+            preferences.terminalCommand = terminalIsOn
         }
     }
 
@@ -121,18 +145,22 @@ public final class OnboardingModel {
             return
         }
         signInTask?.cancel()
+        signInAttempt += 1
+        let attempt = signInAttempt
         signIn = .starting
         signInTask = Task {
             do {
                 let code = try await flow.start()
+                guard attempt == signInAttempt, !Task.isCancelled else { return }
                 signIn = .waiting(code)
                 let token = try await flow.token(for: code)
+                guard attempt == signInAttempt, !Task.isCancelled else { return }
                 try tokens.save(token)
                 signIn = .signedIn
-                preferences.gitHub = .browser
-            } catch is CancellationError {
-                signIn = .idle
+                // The user may have picked another way meanwhile; that choice stands.
             } catch {
+                // A cancelled attempt, or one a newer attempt replaced, says nothing.
+                guard attempt == signInAttempt, !Task.isCancelled, (error as? URLError)?.code != .cancelled else { return }
                 signIn = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
             }
         }
@@ -141,6 +169,7 @@ public final class OnboardingModel {
     public func waitForSignIn() async { await signInTask?.value }
 
     public func cancelSignIn() {
+        signInAttempt += 1
         signInTask?.cancel()
         signIn = .idle
     }

@@ -55,12 +55,20 @@ struct CLIScannerTests {
     @Test func noFetchAndDefaultScanFolders() async throws {
         let home = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: home.appendingPathComponent("StudioProjects"), withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: home.appendingPathComponent("Documents/GitHub"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("code"), withIntermediateDirectories: true)
         let runner = FakeRunner(stdout: "[]")
         let locator = CLILocator(environment: ["MOBCLEAN_CLI": "/fake/mobclean", "HOME": home.path], isExecutable: { _ in true })
         _ = try await CLIScanner(locator: locator, runner: runner).scan(options: ScanOptions(noFetch: true)) { _ in }
         #expect(runner.calls.first?.arguments == ["scan", "--json", "--progress", "--scan-dir", home.path + "/StudioProjects",
-                                                  "--scan-dir", home.path + "/Documents/GitHub", "--no-fetch"])
+                                                  "--scan-dir", home.path + "/code", "--no-fetch"])
+    }
+
+    @Test func noFoldersChosenMeansNone() async throws {
+        let runner = FakeRunner(stdout: "[]")
+        let locator = CLILocator(environment: ["MOBCLEAN_CLI": "/fake/mobclean", "HOME": NSHomeDirectory()], isExecutable: { _ in true })
+        _ = try await CLIScanner(locator: locator, runner: runner, reportsProgress: false)
+            .scan(options: ScanOptions(usesDefaultFolders: false)) { _ in }
+        #expect(runner.calls.first?.arguments == ["scan", "--json"])
     }
 
     @Test func tilde() {

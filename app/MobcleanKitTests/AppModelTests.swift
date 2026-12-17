@@ -102,7 +102,7 @@ actor StubScanner: ScannerClient {
     func tools() async -> ToolsStatus { ToolsStatus(xcode: "Xcode 27.3", androidSDK: nil, spotlight: false) }
     var terminal: TerminalCommandStatus = .off
     func terminalCommand() async -> TerminalCommandStatus { terminal }
-    func setTerminalCommand(_ on: Bool) async throws -> TerminalCommandStatus {
+    func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus {
         if on, case .unavailable = terminal { throw TerminalCommandError.noWritableFolder }
         terminal = on ? .linked("/opt/homebrew/bin/mobclean") : .off
         return terminal

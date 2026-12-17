@@ -44,6 +44,8 @@ public final class Preferences {
     public var devicePrefixes: [String] { didSet { defaults.set(devicePrefixes, forKey: Key.devicePrefixes) } }
     public var gitHub: GitHubMode { didSet { defaults.set(gitHub.rawValue, forKey: Key.gitHub) } }
     public var terminalCommand: Bool { didSet { defaults.set(terminalCommand, forKey: Key.terminalCommand) } }
+    /// The link the app made for the Terminal command: the only one it ever removes.
+    public var terminalLink: String? { didSet { defaults.set(terminalLink, forKey: Key.terminalLink) } }
     public var showInMenuBar: Bool { didSet { defaults.set(showInMenuBar, forKey: Key.showInMenuBar) } }
     public var openAtLogin: Bool { didSet { defaults.set(openAtLogin, forKey: Key.openAtLogin) } }
     public var scanDaily: Bool { didSet { defaults.set(scanDaily, forKey: Key.scanDaily) } }
@@ -59,6 +61,7 @@ public final class Preferences {
         static let devicePrefixes = "devicePrefixes"
         static let gitHub = "gitHub"
         static let terminalCommand = "terminalCommand"
+        static let terminalLink = "terminalLink"
         static let showInMenuBar = "showInMenuBar"
         static let openAtLogin = "openAtLogin"
         static let scanDaily = "scanDaily"
@@ -73,13 +76,20 @@ public final class Preferences {
         projectFolders = defaults.stringArray(forKey: Key.projectFolders) ?? []
         tieDevicesToTasks = defaults.object(forKey: Key.tieDevices) as? Bool ?? true
         devicePrefixes = defaults.stringArray(forKey: Key.devicePrefixes) ?? []
-        gitHub = GitHubMode(rawValue: defaults.string(forKey: Key.gitHub) ?? "") ?? .cli
+        gitHub = Self.gitHubMode(in: defaults)
         terminalCommand = defaults.object(forKey: Key.terminalCommand) as? Bool ?? false
+        terminalLink = defaults.string(forKey: Key.terminalLink)
         showInMenuBar = defaults.object(forKey: Key.showInMenuBar) as? Bool ?? true
         openAtLogin = defaults.object(forKey: Key.openAtLogin) as? Bool ?? false
         scanDaily = defaults.object(forKey: Key.scanDaily) as? Bool ?? true
         warnLowSpace = defaults.object(forKey: Key.warnLowSpace) as? Bool ?? true
         lowSpaceThreshold = defaults.object(forKey: Key.lowSpaceThreshold) as? Double ?? 0.15
+    }
+
+    /// The GitHub mode kept in `defaults`, readable from any thread (the CLI's environment
+    /// is built off the main actor).
+    nonisolated public static func gitHubMode(in defaults: UserDefaults) -> GitHubMode {
+        GitHubMode(rawValue: defaults.string(forKey: Key.gitHub) ?? "") ?? .cli
     }
 
     /// The defaults for this launch: a suite named by `MOBCLEAN_DEFAULTS_SUITE` (tests
@@ -93,7 +103,7 @@ public final class Preferences {
 
     /// What a scan is told from these choices.
     public var scanOptions: ScanOptions {
-        ScanOptions(scanDirs: projectFolders, devicePrefixes: tieDevicesToTasks ? devicePrefixes : [])
+        ScanOptions(scanDirs: projectFolders, devicePrefixes: tieDevicesToTasks ? devicePrefixes : [], usesDefaultFolders: false)
     }
 
     /// Adds a prefix such as `MyApp_`: trimmed, not twice, no spaces inside.
@@ -117,7 +127,8 @@ public final class Preferences {
             p = (path as NSString).standardizingPath
             if p == home { p = "~" } else if p.hasPrefix(home + "/") { p = "~" + p.dropFirst(home.count) }
         }
-        guard !p.isEmpty, !projectFolders.contains(p) else { return false }
+        // APFS is case-insensitive: ~/Code and ~/code are one folder.
+        guard !p.isEmpty, !projectFolders.contains(where: { $0.caseInsensitiveCompare(p) == .orderedSame }) else { return false }
         projectFolders.append(p)
         return true
     }

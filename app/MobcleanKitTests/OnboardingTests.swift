@@ -76,9 +76,11 @@ struct PreferencesTests {
         #expect(!p.addFolder("~/StudioProjects", home: "/Users/me"))
         #expect(p.addFolder("/Users/me", home: "/Users/me"))
         #expect(p.addFolder("/Volumes/Work/src", home: "/Users/me"))
+        #expect(!p.addFolder("/Volumes/work/SRC", home: "/Users/me")) // case-insensitive APFS
         #expect(p.projectFolders == ["~/StudioProjects", "~", "/Volumes/Work/src"])
         p.removeFolder("~")
         #expect(p.scanOptions.scanDirs == ["~/StudioProjects", "/Volumes/Work/src"])
+        #expect(!p.scanOptions.usesDefaultFolders)
     }
 
     @Test func defaultsForLaunch() {
@@ -172,6 +174,7 @@ struct OnboardingModelTests {
         let flow = GitHubDeviceFlow(clientID: "id", http: FixtureHTTPClient(), sleep: { _ in })
         let (m, prefs, _) = make(flow: flow, tokens: tokens)
         #expect(m.browserSignInAvailable)
+        prefs.gitHub = .browser
         m.startSignIn()
         await m.waitForSignIn()
         #expect(m.signIn == .signedIn)
@@ -192,6 +195,24 @@ struct OnboardingModelTests {
         m.startSignIn()
         await m.waitForSignIn()
         #expect(m.signIn == .failed("The sign-in was cancelled on GitHub."))
+
+        // The user picked another way while signing in: the token is kept, the choice stands.
+        let quick = GitHubDeviceFlow(clientID: "id", http: FixtureHTTPClient(), sleep: { _ in try await Task.sleep(for: .milliseconds(50)) })
+        let (q, qPrefs, _) = make(flow: quick)
+        qPrefs.gitHub = .browser
+        q.startSignIn()
+        qPrefs.gitHub = .none
+        await q.waitForSignIn()
+        #expect(q.signIn == .signedIn && qPrefs.gitHub == .none)
+
+        // A newer attempt replaces an older one, whose result is dropped.
+        let twice = GitHubDeviceFlow(clientID: "id", http: ScriptedHTTP([codeJSON, codeJSON, #"{"access_token":"t2"}"#]),
+                                     sleep: { _ in try await Task.sleep(for: .milliseconds(30)) })
+        let (r, _, _) = make(flow: twice)
+        r.startSignIn()
+        r.startSignIn()
+        await r.waitForSignIn()
+        #expect(r.signIn == .signedIn)
 
         let slow = GitHubDeviceFlow(clientID: "id", http: ScriptedHTTP([codeJSON]), sleep: { _ in try await Task.sleep(for: .seconds(60)) })
         let (c, _, _) = make(flow: slow)
@@ -256,7 +277,8 @@ struct DeviceFlowTests {
     @Test func environmentPerMode() {
         #expect(CLIScanner.gitHubEnvironment(mode: .cli, token: "t", emptyConfigDir: "/e").isEmpty)
         #expect(CLIScanner.gitHubEnvironment(mode: .browser, token: "t", emptyConfigDir: "/e") == ["GH_TOKEN": "t"])
-        #expect(CLIScanner.gitHubEnvironment(mode: .browser, token: nil, emptyConfigDir: "/e").isEmpty)
+        #expect(CLIScanner.gitHubEnvironment(mode: .browser, token: nil, emptyConfigDir: "/e")["GH_CONFIG_DIR"] == "/e")
+        #expect(Preferences.gitHubMode(in: freshDefaults()) == .cli)
         #expect(CLIScanner.gitHubEnvironment(mode: .none, token: "t", emptyConfigDir: "/e")["GH_CONFIG_DIR"] == "/e")
     }
 
@@ -299,12 +321,23 @@ struct SystemProbeTests {
         let home = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: home.appendingPathComponent("Library/Android/sdk"), withIntermediateDirectories: true)
         let runner = FakeRunner { args in
-            if args.first == "xcodebuild" { return (ProcessOutput(status: 0, stdout: Data("Xcode 27.3\nBuild version 27C47\n".utf8)), []) }
+            if args == ["-p"] { return (ProcessOutput(status: 0, stdout: Data("/Applications/Xcode.app/Contents/Developer\n".utf8)), []) }
+            if args == ["-version"] { return (ProcessOutput(status: 0, stdout: Data("Xcode 27.3\nBuild version 27C47\n".utf8)), []) }
             return (ProcessOutput(status: 0, stdout: Data("/System/Volumes/Data:\n\tIndexing enabled.\n".utf8)), [])
         }
         let scanner = CLIScanner(locator: CLILocator(environment: ["HOME": home.path], isExecutable: { _ in false }), runner: runner)
         let tools = await scanner.tools()
         #expect(tools == ToolsStatus(xcode: "Xcode 27.3", androidSDK: home.path + "/Library/Android/sdk", spotlight: true))
+        #expect(runner.calls.first?.executable == "/usr/bin/xcode-select")
+        #expect(runner.calls.contains { $0.executable == "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild" })
+        let clt = FakeRunner { args in
+            args == ["-p"] ? (ProcessOutput(status: 0, stdout: Data("/Library/Developer/CommandLineTools\n".utf8)), [])
+                : (ProcessOutput(status: 1, stdout: Data()), [])
+        }
+        let cltTools = await CLIScanner(locator: CLILocator(environment: ["HOME": home.path], isExecutable: { _ in false }), runner: clt).tools()
+        #expect(cltTools.xcode == "Command Line Tools only" && cltTools.spotlight == nil)
+        let none = FakeRunner(status: 2, stdout: "")
+        #expect(await CLIScanner(locator: CLILocator(environment: ["HOME": "/nonexistent"], isExecutable: { _ in false }), runner: none).tools().xcode == nil)
         #expect(CLIScanner.spotlightEnabled("Indexing disabled.") == false)
         #expect(CLIScanner.spotlightEnabled("Error: unknown") == nil)
     }
@@ -341,6 +374,10 @@ struct TieDevicesTests {
         await model.scan()
         let avd = try #require(model.report?.items.first { $0.id == "avd-BiblePlanner_watch_page_drag" })
         #expect(avd.verdict == .keep && avd.reasonCode == "tasks_off")
+        // The state the menu bar reads and the ticks agree with the report.
+        if case .finished(let r) = model.scanState { #expect(r == model.report) } else { Issue.record("not finished") }
+        #expect(!model.checkedItems().contains { $0.id == avd.id })
+        #expect(model.lastScanStarted != nil)
         // Other items keep the CLI's verdict.
         #expect(model.report?.items.first { $0.id == "wt-shared-strings" }?.verdict == .remove)
         prefs.tieDevicesToTasks = true
@@ -362,37 +399,53 @@ struct TerminalCommandTests {
         return (bin.path, cli.path)
     }
 
-    @Test func linkAndUnlink() throws {
+    @Test func linkAndUnlinkItsOwnLink() throws {
         let (bin, cli) = try dirs()
         let installer = TerminalCommandInstaller(cli: cli, folders: ["/nonexistent", bin])
         #expect(installer.status() == .off)
-        #expect(try installer.set(true) == .linked(bin + "/mobclean"))
-        #expect(try installer.set(true) == .linked(bin + "/mobclean"))
+        #expect(try installer.set(true, ownedLink: nil) == .linked(bin + "/mobclean"))
+        #expect(try installer.set(true, ownedLink: nil) == .linked(bin + "/mobclean"))
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: bin + "/mobclean") == cli)
-        #expect(try installer.set(false) == .off)
+        // A link it didn't make (Homebrew's cask) stays.
+        #expect(try installer.set(false, ownedLink: nil) == .linked(bin + "/mobclean"))
+        #expect(try installer.set(false, ownedLink: bin + "/mobclean") == .off)
         #expect(!FileManager.default.fileExists(atPath: bin + "/mobclean"))
     }
 
-    @Test func anotherMobcleanIsLeftAlone() throws {
+    @Test func anotherMobcleanComesFirst() throws {
         let (bin, cli) = try dirs()
         try "x".write(toFile: bin + "/mobclean", atomically: true, encoding: .utf8)
         let installer = TerminalCommandInstaller(cli: cli, folders: [bin])
         #expect(installer.status() == .other(bin + "/mobclean"))
-        #expect(throws: TerminalCommandError.noWritableFolder) { try installer.set(true) }
-        #expect(try installer.set(false) == .other(bin + "/mobclean"))
-        #expect(FileManager.default.fileExists(atPath: bin + "/mobclean"))
+        #expect(throws: TerminalCommandError.shadowed(bin + "/mobclean")) { try installer.set(true, ownedLink: nil) }
+        #expect(try installer.set(false, ownedLink: bin + "/mobclean") == .other(bin + "/mobclean"))
         try FileManager.default.removeItem(atPath: bin + "/mobclean")
-        try FileManager.default.createSymbolicLink(atPath: bin + "/mobclean", withDestinationPath: "/usr/local/Cellar/mobclean/0.9/bin/mobclean")
+        try FileManager.default.createSymbolicLink(atPath: bin + "/mobclean", withDestinationPath: "/usr/bin/true")
         #expect(installer.status() == .other(bin + "/mobclean"))
     }
 
-    @Test func noCLIInThisBuild() throws {
+    @Test func staleLinksAreReplaced() throws {
+        let (bin, cli) = try dirs()
+        try FileManager.default.createSymbolicLink(atPath: bin + "/mobclean", withDestinationPath: "/Users/me/Downloads/mobclean.app/Contents/Helpers/mobclean")
+        let installer = TerminalCommandInstaller(cli: cli, folders: [bin])
+        #expect(installer.status() == .stale(bin + "/mobclean"))
+        #expect(try installer.set(true, ownedLink: nil) == .linked(bin + "/mobclean"))
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: bin + "/mobclean") == cli)
+    }
+
+    @Test func noWritableFolderAndNoCLI() throws {
+        let (_, cli) = try dirs()
+        #expect(throws: TerminalCommandError.noWritableFolder) {
+            try TerminalCommandInstaller(cli: cli, folders: ["/nonexistent"]).set(true, ownedLink: nil)
+        }
         let installer = TerminalCommandInstaller(cli: nil, folders: ["/tmp"])
         #expect(installer.status() == .unavailable)
-        #expect(try installer.set(true) == .unavailable)
+        #expect(try installer.set(true, ownedLink: nil) == .unavailable)
         #expect(TerminalCommandInstaller.defaultFolders(home: "/h").last == "/h/.local/bin")
         #expect(TerminalCommandError.noWritableFolder.errorDescription?.contains(".local/bin") == true)
+        #expect(TerminalCommandError.shadowed("/x").errorDescription?.contains("/x") == true)
         #expect(TerminalCommandError.failed("m").errorDescription == "m")
+        #expect(TerminalCommandStatus.linked("/x").isLinked && !TerminalCommandStatus.off.isLinked)
     }
 
     @Test func cliScannerUsesTheBundledCLI() async throws {
@@ -402,7 +455,7 @@ struct TerminalCommandTests {
         let scanner = CLIScanner(locator: locator)
         let status = await scanner.terminalCommand()
         switch status {
-        case .off, .other, .linked: break
+        case .off, .other, .linked, .stale: break
         case .unavailable: Issue.record("a bundled CLI is there")
         }
         #expect(CLILocator(environment: ["MOBCLEAN_CLI": "/x"], bundled: cli, isExecutable: { _ in true }).locate()?.path == "/x")
@@ -417,10 +470,16 @@ struct TerminalCommandTests {
         await m.load()
         #expect(m.terminal == .off)
         await m.setTerminalCommand(true)
-        #expect(prefs.terminalCommand && m.terminal == .linked("/opt/homebrew/bin/mobclean"))
+        #expect(prefs.terminalCommand && m.terminalIsOn && m.terminal == .linked("/opt/homebrew/bin/mobclean"))
+        #expect(prefs.terminalLink == "/opt/homebrew/bin/mobclean" && !m.terminalLinkedByOther)
         await m.setTerminalCommand(false)
-        #expect(!prefs.terminalCommand)
+        #expect(!prefs.terminalCommand && prefs.terminalLink == nil)
+        // Linked by Homebrew's cask: on, but not the app's to remove.
+        await stub.set(terminal: .linked("/opt/homebrew/bin/mobclean"))
+        await m.load()
+        #expect(m.terminalIsOn && m.terminalLinkedByOther)
         await stub.set(terminal: .unavailable)
+        await m.load()
         await m.setTerminalCommand(true)
         #expect(!prefs.terminalCommand && m.terminalError != nil)
     }
@@ -428,6 +487,26 @@ struct TerminalCommandTests {
     @Test func fixtureTerminal() async throws {
         let f = FixtureScanner(directory: Fixtures.url("standard"))
         #expect(await f.terminalCommand() == .off)
-        #expect(try await f.setTerminalCommand(true) == .linked("/opt/homebrew/bin/mobclean"))
+        #expect(try await f.setTerminalCommand(true, ownedLink: nil) == .linked("/opt/homebrew/bin/mobclean"))
+    }
+}
+
+@MainActor
+@Suite("GitHub off by choice")
+struct GitHubOffTests {
+    @Test func ghProblemsAreNotNews() async throws {
+        let stub = StubScanner()
+        var report = try ScanReport.decode(Fixtures.data("standard", "scan.json"))
+        report.problems = [ScanProblem(code: "gh_unavailable", message: "m"), ScanProblem(code: "gh_missing", message: "m"),
+                           ScanProblem(code: "fetch_failed", message: "m")]
+        await stub.set(scan: .success(report))
+        let prefs = Preferences(defaults: freshDefaults())
+        prefs.gitHub = .none
+        let model = AppModel(scanner: stub, preferences: prefs)
+        await model.scan()
+        #expect(model.report?.problems.map(\.code) == ["fetch_failed"])
+        prefs.gitHub = .cli
+        await model.scan()
+        #expect(model.report?.problems.count == 3)
     }
 }

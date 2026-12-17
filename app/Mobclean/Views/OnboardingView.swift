@@ -44,7 +44,7 @@ struct OnboardingView: View {
                     Text(nextTitle)
                 }
                 .buttonStyle(.glassProminent)
-                .keyboardShortcut(.defaultAction)
+                // No default shortcut: Return in the prefix field adds the prefix.
                 .accessibilityIdentifier("onboarding.next")
             }
             .controlSize(.large)
@@ -397,7 +397,7 @@ struct PermissionsList: View {
         VStack(spacing: 0) {
             row(title: Text("Notifications"), detail: Text("To warn you when free space runs low.")) {
                 switch notifications {
-                case .authorized, .provisional: Badge(text: "ALLOWED", ok: true)
+                case .authorized, .provisional, .ephemeral: Badge(text: "ALLOWED", ok: true)
                 case .denied: Button("Open Settings") { openURL(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!) }
                 default:
                     Button("Allow…") {
@@ -437,10 +437,10 @@ struct PermissionsList: View {
             row(title: Text("The ") + Text(verbatim: "mobclean").font(.system(.body, design: .monospaced)) + Text(" command in Terminal")
                     + Text(" · optional").foregroundStyle(.secondary).fontWeight(.regular),
                 detail: terminalDetail) {
-                Toggle("", isOn: Binding(get: { prefs.terminalCommand },
+                Toggle("", isOn: Binding(get: { onboarding.terminalIsOn },
                                          set: { on in Task { await onboarding.setTerminalCommand(on) } }))
                     .toggleStyle(.switch).labelsHidden()
-                    .disabled(onboarding.terminal == .unavailable || isOther)
+                    .disabled(onboarding.terminal == .unavailable || isOther || onboarding.terminalLinkedByOther)
                     .accessibilityIdentifier("permissions.terminal")
             }
         }
@@ -455,7 +455,10 @@ struct PermissionsList: View {
     private var terminalDetail: Text {
         if let error = onboarding.terminalError { return Text(error).foregroundStyle(.red) }
         switch onboarding.terminal {
+        case .linked(let path) where onboarding.terminalLinkedByOther:
+            return Text("Linked at \(path) by Homebrew. It’s the copy inside this app, so it updates with it.")
         case .linked(let path): return Text("Linked at \(path). It’s the copy inside this app, so it updates with it.")
+        case .stale(let path): return Text("\(path) points to a copy of mobclean that moved. Turn this on to fix it.")
         case .other(let path): return Text("\(path) is another mobclean, from Homebrew or go install; it’s left as it is.")
         case .unavailable: return Text("This build has no mobclean inside it.")
         default: return Text("For scripts and AI agents. It’s the copy inside this app, so it updates with it.")

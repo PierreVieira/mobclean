@@ -10,17 +10,23 @@ public struct ScanOptions: Hashable, Sendable {
     public var devicePrefixes: [String]
     /// Skips `git fetch`: faster and offline, but merged branches may look unmerged.
     public var noFetch: Bool
+    /// With no `scanDirs`, scan the usual project folders. Off when the user chose the
+    /// folders: none chosen means no worktrees are scanned.
+    public var usesDefaultFolders: Bool
 
-    public init(scanDirs: [String] = [], devicePrefixes: [String] = [], noFetch: Bool = false) {
+    public init(scanDirs: [String] = [], devicePrefixes: [String] = [], noFetch: Bool = false, usesDefaultFolders: Bool = true) {
         self.scanDirs = scanDirs
         self.devicePrefixes = devicePrefixes
         self.noFetch = noFetch
+        self.usesDefaultFolders = usesDefaultFolders
     }
 
     /// Folders where people keep their repositories, under the home folder.
     public static let usualProjectFolders = [
-        "StudioProjects", "AndroidStudioProjects", "Developer", "Projects", "projects", "src", "code", "Code",
-        "git", "repos", "workspace", "dev", "Documents/GitHub",
+        // One spelling each: APFS is case-insensitive, so ~/Code and ~/code are one folder.
+        // Nothing inside Documents or Desktop, which would bring up a privacy prompt.
+        "StudioProjects", "AndroidStudioProjects", "Developer", "Projects", "src", "code",
+        "git", "repos", "workspace", "dev",
     ]
 
     /// The usual project folders that exist in `home`.
@@ -171,8 +177,9 @@ public protocol ScannerClient: Sendable {
     func tools() async -> ToolsStatus
     /// Whether `mobclean` in Terminal is this app's CLI.
     func terminalCommand() async -> TerminalCommandStatus
-    /// Links or unlinks `mobclean` in Terminal to the CLI inside the app.
-    func setTerminalCommand(_ on: Bool) async throws -> TerminalCommandStatus
+    /// Links `mobclean` in Terminal to the CLI inside the app, or removes `ownedLink`,
+    /// the link the app made.
+    func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus
 }
 
 /// A project folder, as onboarding and Settings show it.
