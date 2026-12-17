@@ -25,6 +25,7 @@ type Options struct {
 	All            bool
 	KeepBranches   bool
 	NoFetch        bool
+	NoDiscover     bool
 }
 
 // ResolveRepos turns --repo and --scan-dir into repository roots; with
@@ -90,7 +91,7 @@ func All(repos []string, opts Options) []*Item {
 	items = append(items, scanSimulators(sims, tasks, opts, now)...)
 	items = append(items, scanDerivedData(opts)...)
 	items = append(items, scanXcode(procs, sims, now)...)
-	items = append(items, scanToolchain(repos, now)...)
+	items = append(items, scanToolchain(repos, procs, opts, now)...)
 	items = append(items, scanAgentData()...)
 	return items
 }

@@ -94,3 +94,14 @@ func (p ProcessIndex) emulatorRunning(avd string) bool {
 	}
 	return false
 }
+
+// gradleRunning tells whether a Gradle process of this version runs: its
+// command line names the version's distribution (gradle-<v>/lib/...).
+func (p ProcessIndex) gradleRunning(version string) bool {
+	for _, cmd := range p.commands {
+		if strings.Contains(cmd, "/gradle-"+version+"/") {
+			return true
+		}
+	}
+	return false
+}

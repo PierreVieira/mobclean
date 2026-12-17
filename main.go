@@ -42,7 +42,7 @@ It looks at:
                        versions your devices moved past, archives over 90 days old
   Old toolchains       Android Studio versions you upgraded from, older copies of
                        Xcode and Android Studio, system images no emulator uses,
-                       Gradle versions no scanned repository uses
+                       Gradle versions no project on the Mac uses (found with Spotlight)
   Agent data           large agent leftovers, such as Antigravity's browser recordings
 
 Verdicts:
@@ -86,6 +86,7 @@ func main() {
 	fs.BoolVar(&yes, "yes", false, "clean: do not ask for confirmation")
 	fs.BoolVar(&asJSON, "json", false, "print the report as JSON")
 	fs.BoolVar(&opts.NoFetch, "no-fetch", false, "do not run git fetch --prune first")
+	fs.BoolVar(&opts.NoDiscover, "no-discover", false, "count only the scanned repositories as Gradle users, not every project Spotlight finds")
 	fs.StringVar(&match, "match", "", "only items whose name or path contains this text")
 	fs.Usage = func() {
 		fmt.Fprint(os.Stderr, usage)
