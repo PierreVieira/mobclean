@@ -77,11 +77,12 @@ func scanStudioVersions() []*Item {
 	places := []struct {
 		dir     string
 		verdict Verdict
+		code    ReasonCode
 		reason  string
 	}{
-		{filepath.Join(lib, "Caches", "Google"), Remove, "cache of an Android Studio version you upgraded from"},
-		{filepath.Join(lib, "Logs", "Google"), Remove, "logs of an Android Studio version you upgraded from"},
-		{filepath.Join(lib, "Application Support", "Google"), Review, "settings and plugins of an Android Studio version you upgraded from (the newer version imported them)"},
+		{filepath.Join(lib, "Caches", "Google"), Remove, CodeStudioOldCaches, "cache of an Android Studio version you upgraded from"},
+		{filepath.Join(lib, "Logs", "Google"), Remove, CodeStudioOldLogs, "logs of an Android Studio version you upgraded from"},
+		{filepath.Join(lib, "Application Support", "Google"), Review, CodeStudioOldSettings, "settings and plugins of an Android Studio version you upgraded from (the newer version imported them)"},
 	}
 	var items []*Item
 	for _, p := range places {
@@ -99,7 +100,7 @@ func scanStudioVersions() []*Item {
 			path := filepath.Join(p.dir, n)
 			items = append(items, &Item{
 				Category: CatToolchain, Name: strings.TrimPrefix(path, home()+"/"), Path: path,
-				Verdict: p.verdict, Reason: p.reason,
+				Verdict: p.verdict, ReasonCode: p.code, Reason: p.reason,
 				remove: func() error { return os.RemoveAll(path) },
 			})
 		}
@@ -135,7 +136,7 @@ func scanSystemImages() []*Item {
 			continue
 		}
 		items = append(items, &Item{
-			Category: CatToolchain, Name: rel, Path: img, Verdict: Review,
+			Category: CatToolchain, Name: rel, Path: img, Verdict: Review, ReasonCode: CodeImageUnused,
 			Reason: "Android system image no emulator uses (the next emulator on it downloads it again)",
 			remove: func() error { return os.RemoveAll(img) },
 		})
@@ -338,11 +339,11 @@ func scanGradleVersions(repos []string, discover func() []string, procs ProcessI
 			continue
 		}
 		running, known := procs.gradleRunning(f.version)
-		verdict, reason := decideGradleVersion(f.version, f.what, discovered, running, known, now.Sub(lastUsed[f.version]))
+		verdict, code, reason := decideGradleVersion(f.version, f.what, discovered, running, known, now.Sub(lastUsed[f.version]))
 		path := f.path
 		items = append(items, &Item{
 			Category: CatToolchain, Name: strings.TrimPrefix(path, home()+"/"), Path: path,
-			Verdict: verdict, Reason: reason,
+			Verdict: verdict, ReasonCode: code, Reason: reason,
 			remove: func() error { return os.RemoveAll(path) },
 		})
 	}
@@ -356,7 +357,7 @@ const recentGradleRun = 3 * 24 * time.Hour
 
 // decideGradleVersion is the verdict on the folders of a Gradle version no
 // known project uses. Removing them costs a download and a slower first build.
-func decideGradleVersion(version, what string, discovered, running, psKnown bool, sinceUse time.Duration) (Verdict, string) {
+func decideGradleVersion(version, what string, discovered, running, psKnown bool, sinceUse time.Duration) (Verdict, ReasonCode, string) {
 	prefix := "Gradle " + version + " " + what + "; "
 	nobody := "no scanned repository uses that version"
 	window, windowText, guess := recentGradleUse, "the last two weeks", "a project not scanned?"
@@ -366,12 +367,12 @@ func decideGradleVersion(version, what string, discovered, running, psKnown bool
 	}
 	switch {
 	case running:
-		return Keep, prefix + "a Gradle " + version + " process is running"
+		return Keep, CodeGradleRunning, prefix + "a Gradle " + version + " process is running"
 	case !psKnown:
-		return Review, prefix + nobody + ", but the running processes could not be listed"
+		return Review, CodeGradleProcsUnread, prefix + nobody + ", but the running processes could not be listed"
 	case sinceUse < window:
-		return Review, prefix + nobody + ", but it ran in " + windowText + " (" + guess + ")"
+		return Review, CodeGradleRecentRun, prefix + nobody + ", but it ran in " + windowText + " (" + guess + ")"
 	default:
-		return Remove, prefix + nobody
+		return Remove, CodeGradleUnused, prefix + nobody
 	}
 }

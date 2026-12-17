@@ -27,35 +27,36 @@ func TestDecideWorktree(t *testing.T) {
 		f       WorktreeFacts
 		verdict Verdict
 		reason  string
+		code    ReasonCode
 	}{
 		{"squash-merged PR is removed even with commits ahead of base",
-			facts(func(f *WorktreeFacts) { f.PR = merged; f.Unpushed = 3 }), Remove, "PR #7 merged"},
+			facts(func(f *WorktreeFacts) { f.PR = merged; f.Unpushed = 3 }), Remove, "PR #7 merged", CodePRMerged},
 		{"open PR is kept",
-			facts(func(f *WorktreeFacts) { f.PR = &PR{Number: 8, State: "OPEN"} }), Keep, "PR #8 open"},
+			facts(func(f *WorktreeFacts) { f.PR = &PR{Number: 8, State: "OPEN"} }), Keep, "PR #8 open", CodePROpen},
 		{"closed PR with commits needs review",
-			facts(func(f *WorktreeFacts) { f.PR = &PR{Number: 9, State: "CLOSED"} }), Review, "closed without merging"},
+			facts(func(f *WorktreeFacts) { f.PR = &PR{Number: 9, State: "CLOSED"} }), Review, "closed without merging", CodePRClosed},
 		{"merged PR with commits made after it needs review",
-			facts(func(f *WorktreeFacts) { f.PR = merged; f.Head = "bbb"; f.AfterPR = 2 }), Review, "2 commit(s) made after it"},
+			facts(func(f *WorktreeFacts) { f.PR = merged; f.Head = "bbb"; f.AfterPR = 2 }), Review, "2 commit(s) made after it", CodeCommitsAfterMerge},
 		{"merged PR with uncommitted changes needs review",
-			facts(func(f *WorktreeFacts) { f.PR = merged; f.Dirty = 4 }), Review, "4 uncommitted"},
+			facts(func(f *WorktreeFacts) { f.PR = merged; f.Dirty = 4 }), Review, "4 uncommitted", CodeUncommittedChanges},
 		{"no commits beyond base and idle is removed",
-			facts(func(f *WorktreeFacts) { f.Ahead = 0 }), Remove, "no commits beyond origin/main"},
+			facts(func(f *WorktreeFacts) { f.Ahead = 0 }), Remove, "no commits beyond origin/main", CodeNoCommitsIdle},
 		{"no commits yet but just started is kept",
-			facts(func(f *WorktreeFacts) { f.Ahead = 0; f.LastActive = now.Add(-time.Hour) }), Keep, "no commits yet"},
+			facts(func(f *WorktreeFacts) { f.Ahead = 0; f.LastActive = now.Add(-time.Hour) }), Keep, "no commits yet", CodeNoCommitsActive},
 		{"unpushed commits without PR need review",
-			facts(func(f *WorktreeFacts) { f.Unpushed = 2 }), Review, "2 unpushed commit(s), no PR"},
+			facts(func(f *WorktreeFacts) { f.Unpushed = 2 }), Review, "2 unpushed commit(s), no PR", CodeUnpushedCommits},
 		{"pushed branch without PR needs review",
-			facts(func(f *WorktreeFacts) {}), Review, "pushed branch without a PR"},
+			facts(func(f *WorktreeFacts) {}), Review, "pushed branch without a PR", CodePushedNoPR},
 		{"locked is kept even when merged",
-			facts(func(f *WorktreeFacts) { f.PR = merged; f.Locked = true }), Keep, "locked"},
+			facts(func(f *WorktreeFacts) { f.PR = merged; f.Locked = true }), Keep, "locked", CodeLocked},
 		{"in use is kept even when merged",
-			facts(func(f *WorktreeFacts) { f.PR = merged; f.InUseBy = "java (pid 1)" }), Keep, "in use by java"},
+			facts(func(f *WorktreeFacts) { f.PR = merged; f.InUseBy = "java (pid 1)" }), Keep, "in use by java", CodeInUse},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			v, reason := decideWorktree(c.f, now, 24*time.Hour)
-			if v != c.verdict || !strings.Contains(reason, c.reason) {
-				t.Fatalf("got %s %q, want %s containing %q", v, reason, c.verdict, c.reason)
+			v, code, reason := decideWorktree(c.f, now, 24*time.Hour)
+			if v != c.verdict || code != c.code || !strings.Contains(reason, c.reason) {
+				t.Fatalf("got %s %s %q, want %s %s containing %q", v, code, reason, c.verdict, c.code, c.reason)
 			}
 		})
 	}
@@ -67,22 +68,23 @@ func TestDecideDevice(t *testing.T) {
 		task              *Task
 		running, prefixed bool
 		verdict           Verdict
+		code              ReasonCode
 	}{
-		{"running is kept", &Task{PR: &PR{State: "MERGED"}}, true, false, Keep},
-		{"unknown device is kept", nil, false, false, Keep},
-		{"prefixed device of a vanished task is removed", nil, false, true, Remove},
-		{"task worktree still there is kept", &Task{Worktree: "/w"}, false, false, Keep},
-		{"task worktree leaving now is removed", &Task{Worktree: "/w", Leaving: true}, false, false, Remove},
-		{"open PR is kept", &Task{PR: &PR{State: "OPEN"}}, false, false, Keep},
-		{"merged PR is removed", &Task{PR: &PR{State: "MERGED"}}, false, false, Remove},
-		{"closed PR is removed", &Task{PR: &PR{State: "CLOSED"}}, false, false, Remove},
-		{"branch without PR is kept", &Task{Branch: true}, false, false, Keep},
-		{"nothing left but the slug needs review", &Task{}, false, false, Review},
+		{"running is kept", &Task{PR: &PR{State: "MERGED"}}, true, false, Keep, CodeDeviceRunning},
+		{"unknown device is kept", nil, false, false, Keep, CodeNoTask},
+		{"prefixed device of a vanished task is removed", nil, false, true, Remove, CodeTaskGone},
+		{"task worktree still there is kept", &Task{Worktree: "/w"}, false, false, Keep, CodeTaskOpen},
+		{"task worktree leaving now is removed", &Task{Worktree: "/w", Leaving: true}, false, false, Remove, CodeTaskDone},
+		{"open PR is kept", &Task{PR: &PR{State: "OPEN"}}, false, false, Keep, CodeTaskPROpen},
+		{"merged PR is removed", &Task{PR: &PR{State: "MERGED"}}, false, false, Remove, CodeTaskPRMerged},
+		{"closed PR is removed", &Task{PR: &PR{State: "CLOSED"}}, false, false, Remove, CodeTaskPRClosed},
+		{"branch without PR is kept", &Task{Branch: true}, false, false, Keep, CodeTaskBranch},
+		{"nothing left but the slug needs review", &Task{}, false, false, Review, CodeTaskUnknown},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if v, reason := decideDevice(c.task, c.running, c.prefixed); v != c.verdict {
-				t.Fatalf("got %s (%s), want %s", v, reason, c.verdict)
+			if v, code, reason := decideDevice(c.task, c.running, c.prefixed); v != c.verdict || code != c.code {
+				t.Fatalf("got %s %s (%s), want %s %s", v, code, reason, c.verdict, c.code)
 			}
 		})
 	}

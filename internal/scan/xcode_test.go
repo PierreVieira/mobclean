@@ -19,26 +19,27 @@ func TestDecideIdleSimulator(t *testing.T) {
 		verdict Verdict
 		include bool
 		reason  string
+		code    ReasonCode
 	}{
 		{"unused for longer than the limit needs review",
-			simDevice{LastUsedAt: "2026-10-01T10:00:00Z", DataPathSize: 5 << 30}, Review, true, "not used for 77 days"},
+			simDevice{LastUsedAt: "2026-10-01T10:00:00Z", DataPathSize: 5 << 30}, Review, true, "not used for 77 days", CodeIdleSimulator},
 		{"used within the limit is left out",
-			simDevice{LastUsedAt: "2026-12-10T10:00:00Z", DataPathSize: 5 << 30}, Keep, false, "used recently"},
+			simDevice{LastUsedAt: "2026-12-10T10:00:00Z", DataPathSize: 5 << 30}, Keep, false, "used recently", CodeUsedRecently},
 		{"never booted and nearly empty is left out",
-			simDevice{DataPathSize: 17 << 20}, Keep, false, "never booted"},
+			simDevice{DataPathSize: 17 << 20}, Keep, false, "never booted", CodeNeverBooted},
 		{"large with no record of use needs review",
-			simDevice{DataPathSize: 2 << 30}, Review, true, "no record"},
+			simDevice{DataPathSize: 2 << 30}, Review, true, "no record", CodeIdleNoRecord},
 		{"running is never listed, however old",
-			simDevice{State: "Booted", LastUsedAt: "2026-01-01T10:00:00Z"}, Keep, false, "running"},
+			simDevice{State: "Booted", LastUsedAt: "2026-01-01T10:00:00Z"}, Keep, false, "running", CodeDeviceRunning},
 		{"an Xcode that reports no usage data is not guessed at",
-			simDevice{}, Keep, false, "does not report"},
+			simDevice{}, Keep, false, "does not report", CodeNoUsageInfo},
 		{"an unreadable date is not called recent use",
-			simDevice{LastUsedAt: "yesterday", DataPathSize: 5 << 30}, Keep, false, "unreadable"},
+			simDevice{LastUsedAt: "yesterday", DataPathSize: 5 << 30}, Keep, false, "unreadable", CodeLastUseUnreadable},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			v, reason, include := decideIdleSimulator(c.d, now, idle)
-			if v != c.verdict || include != c.include || !strings.Contains(reason, c.reason) {
+			v, code, reason, include := decideIdleSimulator(c.d, now, idle)
+			if v != c.verdict || code != c.code || include != c.include || !strings.Contains(reason, c.reason) {
 				t.Fatalf("got %s %v %q, want %s %v containing %q", v, include, reason, c.verdict, c.include, c.reason)
 			}
 		})
@@ -47,7 +48,7 @@ func TestDecideIdleSimulator(t *testing.T) {
 
 func TestIdleCheckCanBeTurnedOff(t *testing.T) {
 	old := simDevice{LastUsedAt: "2025-01-01T10:00:00Z", DataPathSize: 5 << 30}
-	if _, _, include := decideIdleSimulator(old, now, 0); include {
+	if _, _, _, include := decideIdleSimulator(old, now, 0); include {
 		t.Fatal("--sim-idle 0 must list no idle simulator")
 	}
 }

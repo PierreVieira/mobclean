@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -88,5 +89,30 @@ func TestJSONContractDocumented(t *testing.T) {
 		"recreate ID|NAME --json": reflect.TypeFor[report.RecreateResult](),
 	} {
 		checkFields(t, sections, typ, section, own, "")
+	}
+}
+
+// TestReasonCodesDocumented fails when a reason code is added without a row
+// in docs/cli-json.md, or is not snake_case, or is listed twice.
+func TestReasonCodesDocumented(t *testing.T) {
+	sections := docSections(t)
+	snake := regexp.MustCompile(`^[a-z]+(_[a-z]+)*$`)
+	seen := map[scan.ReasonCode]bool{}
+	for _, c := range scan.ReasonCodes {
+		if seen[c] {
+			t.Errorf("code %q listed twice", c)
+		}
+		seen[c] = true
+		if !snake.MatchString(string(c)) {
+			t.Errorf("code %q is not snake_case", c)
+		}
+		if !documented(sections["scan --json"], string(c)) {
+			t.Errorf("reason code %q is not documented in the scan section of docs/cli-json.md", c)
+		}
+	}
+	for _, c := range scan.SkipCodes {
+		if !documented(sections["clean --yes --json"], string(c)) {
+			t.Errorf("skip code %q is not documented in the clean section of docs/cli-json.md", c)
+		}
 	}
 }

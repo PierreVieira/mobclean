@@ -59,40 +59,40 @@ type WorktreeFacts struct {
 
 // decideWorktree is the heart of mobclean: a worktree goes only when its work
 // is safe elsewhere. Squash merges are detected by the PR state, not by ancestry.
-func decideWorktree(f WorktreeFacts, now time.Time, minIdle time.Duration) (Verdict, string) {
+func decideWorktree(f WorktreeFacts, now time.Time, minIdle time.Duration) (Verdict, ReasonCode, string) {
 	switch {
 	case f.Locked:
-		return Keep, "locked"
+		return Keep, CodeLocked, "locked"
 	case f.InUseBy != "":
-		return Keep, "in use by " + f.InUseBy
+		return Keep, CodeInUse, "in use by " + f.InUseBy
 	}
 
-	done, reason := false, ""
+	done, code, reason := false, ReasonCode(""), ""
 	switch {
 	case f.PR != nil && f.PR.State == "OPEN":
-		return Keep, fmt.Sprintf("PR #%d open", f.PR.Number)
+		return Keep, CodePROpen, fmt.Sprintf("PR #%d open", f.PR.Number)
 	case f.PR != nil && f.PR.State == "MERGED":
 		if f.AfterPR > 0 {
-			return Review, fmt.Sprintf("PR #%d merged, but %d commit(s) made after it were never pushed", f.PR.Number, f.AfterPR)
+			return Review, CodeCommitsAfterMerge, fmt.Sprintf("PR #%d merged, but %d commit(s) made after it were never pushed", f.PR.Number, f.AfterPR)
 		}
-		done, reason = true, fmt.Sprintf("PR #%d merged", f.PR.Number)
+		done, code, reason = true, CodePRMerged, fmt.Sprintf("PR #%d merged", f.PR.Number)
 	case f.Ahead == 0:
 		if idle := now.Sub(f.LastActive); idle < minIdle {
-			return Keep, fmt.Sprintf("no commits yet, active %s ago", roundDuration(idle))
+			return Keep, CodeNoCommitsActive, fmt.Sprintf("no commits yet, active %s ago", roundDuration(idle))
 		}
-		done, reason = true, "no commits beyond "+f.Base
+		done, code, reason = true, CodeNoCommitsIdle, "no commits beyond "+f.Base
 	case f.PR != nil && f.PR.State == "CLOSED":
-		return Review, fmt.Sprintf("PR #%d closed without merging", f.PR.Number)
+		return Review, CodePRClosed, fmt.Sprintf("PR #%d closed without merging", f.PR.Number)
 	case f.Unpushed > 0:
-		return Review, fmt.Sprintf("%d unpushed commit(s), no PR", f.Unpushed)
+		return Review, CodeUnpushedCommits, fmt.Sprintf("%d unpushed commit(s), no PR", f.Unpushed)
 	default:
-		return Review, "pushed branch without a PR"
+		return Review, CodePushedNoPR, "pushed branch without a PR"
 	}
 
 	if done && f.Dirty > 0 {
-		return Review, fmt.Sprintf("%s, but %d uncommitted change(s)", reason, f.Dirty)
+		return Review, CodeUncommittedChanges, fmt.Sprintf("%s, but %d uncommitted change(s)", reason, f.Dirty)
 	}
-	return Remove, reason
+	return Remove, code, reason
 }
 
 func roundDuration(d time.Duration) string {
@@ -163,7 +163,7 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		if wt.Prunable {
 			items = append(items, &Item{
 				Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
-				Verdict: Remove, Reason: "folder already gone; stale git record",
+				Verdict: Remove, ReasonCode: CodeWorktreeGone, Reason: "folder already gone; stale git record",
 				remove: func() error { _, err := gitx.Git(repo, "worktree", "prune"); return err },
 			})
 			continue
@@ -191,14 +191,14 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		f.LastActive = lastActive(wt.Path)
 		facts = append(facts, f)
 
-		verdict, reason := decideWorktree(f, time.Now(), opts.MinIdle)
+		verdict, code, reason := decideWorktree(f, time.Now(), opts.MinIdle)
 		dirty := f.Dirty > 0
 		// Why: like a finished task, a worktree whose work is merged takes its branch
 		// with it; a REVIEW one keeps it, since the branch is where its commits live.
 		deleteBranch := verdict == Remove && wt.Branch != "" && !opts.KeepBranches
 		it := &Item{
 			Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
-			Verdict: verdict, Reason: reason,
+			Verdict: verdict, ReasonCode: code, Reason: reason,
 		}
 		it.remove = func() error {
 			ref, err := removeWorktree(repo, wt, dirty)
@@ -287,13 +287,13 @@ func scanLeftovers(repo string, dirs []string) []*Item {
 			if hasNoFiles(path) {
 				items = append(items, &Item{
 					Category: CatLeftover, Name: filepath.Join(rel, e.Name()), Path: path,
-					Verdict: Remove, Reason: "empty folder git no longer tracks",
+					Verdict: Remove, ReasonCode: CodeLeftoverEmpty, Reason: "empty folder git no longer tracks",
 					remove: func() error { return os.RemoveAll(path) },
 				})
 			} else {
 				items = append(items, &Item{
 					Category: CatLeftover, Name: filepath.Join(rel, e.Name()), Path: path,
-					Verdict: Review, Reason: "folder with files that is not a git worktree",
+					Verdict: Review, ReasonCode: CodeLeftoverFiles, Reason: "folder with files that is not a git worktree",
 					remove: func() error { return os.RemoveAll(path) },
 				})
 			}

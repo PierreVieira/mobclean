@@ -119,7 +119,7 @@ func TestKeepRecreated(t *testing.T) {
 		{ID: "new", Category: CatWorktree, Verdict: Remove},
 	}
 	keepRecreated(items, []HistoryRecord{{Event: EventRecreated, ID: "new", Time: now}, {ID: "other", Time: now}})
-	if items[0].Verdict != Keep || !strings.Contains(items[0].Reason, "recreated") {
+	if items[0].Verdict != Keep || items[0].ReasonCode != CodeRecreated || !strings.Contains(items[0].Reason, "recreated") {
 		t.Fatalf("a recreated device is kept: %+v", items[0])
 	}
 	if items[1].Verdict != Remove {

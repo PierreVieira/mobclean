@@ -39,6 +39,10 @@ type Skip struct {
 	ID     string `json:"id"`
 	Name   string `json:"name,omitempty"`
 	Reason string `json:"reason"`
+	// ReasonCode is Reason as a stable code: not_found, kept or not_removable.
+	ReasonCode ReasonCode `json:"reason_code"`
+	// ItemReasonCode is, for a kept item, the reason_code of its verdict.
+	ItemReasonCode ReasonCode `json:"item_reason_code,omitempty"`
 }
 
 // Select picks what clean removes. With no IDs: the REMOVE items, and the
@@ -64,11 +68,11 @@ func Select(items []*Item, ids []string, includeReview bool) (targets []*Item, s
 		case picked[id]:
 			continue
 		case it == nil:
-			skipped = append(skipped, Skip{ID: id, Reason: "not found: the item is gone or was made again, or the scan options (--repo, --scan-dir) differ from the scan that listed it"})
+			skipped = append(skipped, Skip{ID: id, ReasonCode: CodeNotFound, Reason: "not found: the item is gone or was made again, or the scan options (--repo, --scan-dir) differ from the scan that listed it"})
 		case it.Verdict == Keep && !it.recreated:
-			skipped = append(skipped, Skip{ID: id, Name: it.Name, Reason: "kept: " + it.Reason})
+			skipped = append(skipped, Skip{ID: id, Name: it.Name, ReasonCode: CodeKept, ItemReasonCode: it.ReasonCode, Reason: "kept: " + it.Reason})
 		case !it.CanRemove():
-			skipped = append(skipped, Skip{ID: id, Name: it.Name, Reason: "mobclean cannot remove it"})
+			skipped = append(skipped, Skip{ID: id, Name: it.Name, ReasonCode: CodeNotRemovable, Reason: "mobclean cannot remove it"})
 		default:
 			targets = append(targets, it)
 		}

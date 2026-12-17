@@ -47,6 +47,7 @@ category in the order they were found. The table output
     "path": "/Users/me/StudioProjects/app/.claude/worktrees/bp-hero",
     "bytes": 9987654321,
     "reason": "PR #806 merged",
+    "reason_code": "pr_merged",
     "verdict": "REMOVE"
   }
 ]
@@ -60,6 +61,7 @@ category in the order they were found. The table output
 | `path` | string | Absolute path of what removing the item deletes. For a worktree whose folder is already gone, the path it had. For a simulator runtime, its disk image. |
 | `bytes` | int64 | What removing this item alone frees (APFS clones and hard links shared with something outside it are not counted). `0` when unknown or empty. iOS simulators and simulator runtimes report the size `simctl` gives, which may count blocks shared with other items. |
 | `reason` | string | Why the verdict, in English, for people. Wording may change; don't parse it. |
+| `reason_code` | string | The same decision as a stable snake_case code; see [reason codes](#reason-codes). Translate and group by it. |
 | `verdict` | string | `REMOVE`, `REVIEW` or `KEEP`. |
 | `backup_ref` | string | *omitempty.* Not set by a scan. |
 
@@ -71,7 +73,69 @@ Verdicts:
 | `REVIEW` | Removing it may lose something. | With `--include-review`, or when named by `--id` |
 | `KEEP` | In use, running, locked, or still needed. Devices not tied to a task, recreated devices whose task is gone, and DerivedData are listed only with `--all`; other KEEP items always are. | Never (except a recreated device named by `--id`) |
 
-Categories (the values are fixed; the app may translate them):
+### Reason codes
+
+Each item has one `reason_code`, the decision behind its verdict. Codes are never renamed; a new
+kind of decision gets a new code, so show an unknown code with its `reason` text.
+
+| Code | Verdict | Category | Meaning |
+| --- | --- | --- | --- |
+| `locked` | KEEP | Git worktrees | The worktree is locked (`git worktree lock`). |
+| `in_use` | KEEP | Git worktrees | A process works inside it. |
+| `pr_open` | KEEP | Git worktrees | Its branch's PR is open. |
+| `pr_merged` | REMOVE | Git worktrees | Its branch's PR merged (squash merges too). |
+| `pr_closed` | REVIEW | Git worktrees | Its PR was closed without merging. |
+| `commits_after_merge` | REVIEW | Git worktrees | The PR merged, but commits made after it were never pushed. |
+| `uncommitted_changes` | REVIEW | Git worktrees | It would go (PR merged, or no commits), but has uncommitted changes. |
+| `unpushed_commits` | REVIEW | Git worktrees | Commits on no remote, and no PR. |
+| `pushed_no_pr` | REVIEW | Git worktrees | Its branch is pushed, but has no PR. |
+| `no_commits_idle` | REMOVE | Git worktrees | No commits beyond the default branch, idle for `--min-idle`. |
+| `no_commits_active` | KEEP | Git worktrees | No commits yet, but active within `--min-idle`. |
+| `worktree_gone` | REMOVE | Git worktrees | Its folder is already gone; only git's record is left. |
+| `leftover_empty` | REMOVE | Leftover worktree folders | An empty folder git no longer tracks. |
+| `leftover_files` | REVIEW | Leftover worktree folders | A folder with files that is not a worktree. |
+| `device_running` | KEEP | Android emulators, iOS simulators | The emulator runs, or the simulator is booted. |
+| `no_task` | KEEP | Android emulators, iOS simulators | Not tied to a task (listed with `--all`). |
+| `task_gone` | REMOVE | Android emulators, iOS simulators | Named with `--device-prefix`, and no worktree, branch or PR is left of its task. |
+| `task_open` | KEEP | Android emulators, iOS simulators | Its task's worktree is still there. |
+| `task_pr_open` | KEEP | Android emulators, iOS simulators | Its task's PR is open. |
+| `task_pr_merged` | REMOVE | Android emulators, iOS simulators | Its task's PR merged. |
+| `task_pr_closed` | REMOVE | Android emulators, iOS simulators | Its task's PR was closed. |
+| `task_done` | REMOVE | Android emulators, iOS simulators | Its task's worktree is removed in this same run. |
+| `task_branch` | KEEP | Android emulators, iOS simulators | Its task's branch still exists. |
+| `task_unknown` | REVIEW | Android emulators, iOS simulators | Its task has no worktree and no PR. |
+| `recreated` | KEEP | Android emulators, iOS simulators | You recreated it with `mobclean recreate`; only `clean --id` removes it. |
+| `history_unreadable` | REVIEW | Android emulators, iOS simulators | It would be removed, but the history can't be read, so it may be one you recreated. |
+| `runtime_gone` | REVIEW | iOS simulators | Unavailable: its runtime is not installed. |
+| `idle_simulator` | REVIEW | iOS simulators | Not booted for `--sim-idle`. |
+| `idle_no_record` | REVIEW | iOS simulators | Holds data but has no record of its last use. |
+| `used_recently` | KEEP | iOS simulators | Booted within `--sim-idle` (listed with `--all`). |
+| `never_booted` | KEEP | iOS simulators | Never booted, nearly empty (listed with `--all`). |
+| `idle_check_off` | KEEP | iOS simulators | `--sim-idle 0` (listed with `--all`). |
+| `no_usage_info` | KEEP | iOS simulators | This Xcode does not report when simulators were used (listed with `--all`). |
+| `last_use_unreadable` | KEEP | iOS simulators | Its last-use date can't be read (listed with `--all`). |
+| `project_gone` | REMOVE | Xcode DerivedData | The project it was built from no longer exists. |
+| `project_exists` | KEEP | Xcode DerivedData | Its project still exists (listed with `--all`). |
+| `runtime_unused` | REVIEW | Xcode leftovers | A simulator runtime no simulator uses. |
+| `devicesupport_old` | REVIEW | Xcode leftovers | DeviceSupport of an older system version of a device model. |
+| `archive_old` | REVIEW | Xcode leftovers | An archive over 90 days old; it holds that build's dSYMs. |
+| `older_app_copy` | REVIEW | Old toolchain versions | A copy of Xcode or Android Studio older than another one installed. |
+| `app_running` | KEEP | Old toolchain versions | That older copy is running. |
+| `studio_old_caches` | REMOVE | Old toolchain versions | Caches of an Android Studio version you upgraded from. |
+| `studio_old_logs` | REMOVE | Old toolchain versions | Logs of an Android Studio version you upgraded from. |
+| `studio_old_settings` | REVIEW | Old toolchain versions | Settings and plugins of an Android Studio version you upgraded from. |
+| `image_unused` | REVIEW | Old toolchain versions | An Android system image no emulator uses. |
+| `gradle_unused` | REMOVE | Old toolchain versions | A Gradle version no project uses. |
+| `gradle_recent_run` | REVIEW | Old toolchain versions | No known project uses it, but it ran recently. |
+| `gradle_running` | KEEP | Old toolchain versions | A Gradle process of that version is running. |
+| `gradle_processes_unknown` | REVIEW | Old toolchain versions | No known project uses it, but running processes could not be listed. |
+| `agent_recording` | REVIEW | Agent data | Antigravity's browser recordings. |
+| `agent_backup` | REVIEW | Agent data | An old Antigravity backup. |
+
+### Categories
+
+The values are fixed; the app may translate them.
+
 
 | `category` | Items |
 | --- | --- |
@@ -124,7 +188,7 @@ the ids, or they may not be found. `--id` and `--match` can't be combined.
     }
   ],
   "failed": [{"id": "1cee96f1c153", "name": "bump-compose", "error": "git worktree remove ...: ..."}],
-  "skipped": [{"id": "71290d3c29ca", "name": "iosApp-abc", "reason": "kept: project still exists"}],
+  "skipped": [{"id": "71290d3c29ca", "name": "iosApp-abc", "reason": "kept: project still exists", "reason_code": "kept", "item_reason_code": "project_exists"}],
   "freed_bytes": 1932735283,
   "free_before": 271224008704,
   "free_after": 273156743987
@@ -138,7 +202,9 @@ the ids, or they may not be found. `--id` and `--match` can't be combined.
 | `removed[].backup_ref` | string | *omitempty.* A worktree's uncommitted work, saved as a commit under `refs/mobclean/` before it went. |
 | `removed[].device` | object | *omitempty.* How to make a removed emulator or simulator again; see [device](#device). |
 | `failed` | array | Items that could not be removed: `id`, `name`, `error` (English text). |
-| `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text). |
+| `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text), `reason_code`, and `item_reason_code` (*omitempty*). |
+| `skipped[].reason_code` | string | `not_found` (gone, made again, or other scan flags), `kept` (its verdict is KEEP) or `not_removable` (mobclean can't delete it). |
+| `skipped[].item_reason_code` | string | *omitempty.* For `kept`: the item's own `reason_code`, such as `pr_open`. |
 | `freed_bytes` | int64 | What the removals free together; can be more than the sum of `bytes` (blocks shared between removed items count once). |
 | `free_before`, `free_after` | int64 | Free space on the data volume before and after; `0` when unknown. `free_after` waits a few seconds for macOS to release the space. |
 | `error` | string | *omitempty.* Set only on a usage error (exit 2). |

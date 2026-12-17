@@ -43,15 +43,15 @@ func TestSelect(t *testing.T) {
 		ids           []string
 		includeReview bool
 		targets       []string
-		skipped       []string // "id: reason prefix"
+		skipped       []string // "id: reason_code: reason prefix"
 	}{
 		{"no ids: the REMOVE items", nil, false, []string{"rm"}, nil},
 		{"no ids with --include-review: REVIEW too", nil, true, []string{"rm", "rv"}, nil},
 		{"an id picks a REVIEW item without --include-review", []string{"rv"}, false, []string{"rv"}, nil},
 		{"ids keep their order and repeats count once", []string{"rv", "rm", "rv"}, false, []string{"rv", "rm"}, nil},
-		{"a KEEP item is never removed, even by id", []string{"kp"}, false, nil, []string{"kp: kept: its reason"}},
-		{"an unknown id is reported", []string{"nope"}, false, nil, []string{"nope: not found"}},
-		{"an item mobclean cannot delete is reported", []string{"ro", "rm"}, false, []string{"rm"}, []string{"ro: mobclean cannot"}},
+		{"a KEEP item is never removed, even by id", []string{"kp"}, false, nil, []string{"kp: kept: kept: its reason"}},
+		{"an unknown id is reported", []string{"nope"}, false, nil, []string{"nope: not_found: not found"}},
+		{"an item mobclean cannot delete is reported", []string{"ro", "rm"}, false, []string{"rm"}, []string{"ro: not_removable: mobclean cannot"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -63,7 +63,7 @@ func TestSelect(t *testing.T) {
 				t.Fatalf("skipped %+v, want %v", skipped, c.skipped)
 			}
 			for i, s := range skipped {
-				if got := s.ID + ": " + s.Reason; !strings.HasPrefix(got, c.skipped[i]) {
+				if got := s.ID + ": " + string(s.ReasonCode) + ": " + s.Reason; !strings.HasPrefix(got, c.skipped[i]) {
 					t.Errorf("skipped %q, want prefix %q", got, c.skipped[i])
 				}
 			}

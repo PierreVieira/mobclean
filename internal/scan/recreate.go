@@ -199,6 +199,7 @@ func keepRecreated(items []*Item, recs []HistoryRecord) {
 		if t, ok := when[it.ID]; ok && (it.Category == CatAVD || it.Category == CatSimulator) {
 			it.Verdict = Keep
 			it.recreated = true
+			it.ReasonCode = CodeRecreated
 			it.Reason = "you recreated it on " + t.Local().Format("Jan 2") + "; kept until you remove it (clean --id " + it.ID + ")"
 		}
 	}
@@ -210,6 +211,7 @@ func distrustDevices(items []*Item) {
 	for _, it := range items {
 		if (it.Category == CatAVD || it.Category == CatSimulator) && it.Verdict == Remove {
 			it.Verdict = Review
+			it.ReasonCode = CodeHistoryUnreadable
 			it.Reason += " (mobclean history unreadable: it may be one you recreated)"
 		}
 	}

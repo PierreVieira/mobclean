@@ -35,29 +35,29 @@ func scanXcode(procs ProcessIndex, simulators []simDevice, now time.Time) []*Ite
 
 // decideIdleSimulator is the verdict on a simulator not tied to a task.
 // include is false when it is not worth listing.
-func decideIdleSimulator(d simDevice, now time.Time, idle time.Duration) (verdict Verdict, reason string, include bool) {
+func decideIdleSimulator(d simDevice, now time.Time, idle time.Duration) (verdict Verdict, code ReasonCode, reason string, include bool) {
 	switch {
 	case d.State == "Booted":
-		return Keep, "running", false
+		return Keep, CodeDeviceRunning, "running", false
 	case idle <= 0:
-		return Keep, "idle check off (--sim-idle 0)", false
+		return Keep, CodeIdleCheckOff, "idle check off (--sim-idle 0)", false
 	case d.LastUsedAt == "" && d.DataPathSize == 0:
 		// Why: Xcode versions before 15 report neither field.
-		return Keep, "this Xcode does not report when it was used", false
+		return Keep, CodeNoUsageInfo, "this Xcode does not report when it was used", false
 	case d.LastUsedAt == "" && d.DataPathSize < idleSimulatorMinBytes:
-		return Keep, "never booted", false
+		return Keep, CodeNeverBooted, "never booted", false
 	case d.LastUsedAt == "":
-		return Review, "no record of its last use", true
+		return Review, CodeIdleNoRecord, "no record of its last use", true
 	}
 	last, err := time.Parse(time.RFC3339, d.LastUsedAt)
 	if err != nil {
-		return Keep, "last use unreadable: " + d.LastUsedAt, false
+		return Keep, CodeLastUseUnreadable, "last use unreadable: " + d.LastUsedAt, false
 	}
 	if now.Sub(last) < idle {
-		return Keep, "used recently", false
+		return Keep, CodeUsedRecently, "used recently", false
 	}
 	days := int(now.Sub(last).Hours() / 24)
-	return Review, "not used for " + strconv.Itoa(days) + " days (its apps and data go with it)", true
+	return Review, CodeIdleSimulator, "not used for " + strconv.Itoa(days) + " days (its apps and data go with it)", true
 }
 
 type simRuntime struct {
@@ -129,7 +129,7 @@ func scanRuntimes(simulators []simDevice) []*Item {
 		items = append(items, &Item{
 			Category: CatXcode,
 			Name:     platformName(r.PlatformID) + " " + r.Version + " runtime (" + r.Build + ")",
-			Path:     r.Path, Bytes: r.SizeBytes, Verdict: Review,
+			Path:     r.Path, Bytes: r.SizeBytes, Verdict: Review, ReasonCode: CodeRuntimeUnused,
 			Reason: "simulator runtime no simulator uses (Xcode downloads it again when needed)",
 			remove: func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "runtime", "delete", id); return err },
 		})
@@ -187,7 +187,7 @@ func scanDeviceSupport(xcodeDir string) []*Item {
 		for _, n := range staleDeviceSupport(names) {
 			path := filepath.Join(p, n)
 			items = append(items, &Item{
-				Category: CatXcode, Name: filepath.Base(p) + "/" + n, Path: path, Verdict: Review,
+				Category: CatXcode, Name: filepath.Base(p) + "/" + n, Path: path, Verdict: Review, ReasonCode: CodeDeviceSupportOld,
 				Reason: "symbols of an older system version of this device model (another device of it may still run that version; Xcode copies them again when it connects)",
 				remove: func() error { return os.RemoveAll(path) },
 			})
@@ -223,9 +223,9 @@ func scanArchives(root string, now time.Time) []*Item {
 		path := a
 		items = append(items, &Item{
 			Category: CatXcode, Name: "Archives/" + filepath.Base(filepath.Dir(a)) + "/" + filepath.Base(a), Path: path,
-			Verdict: Review,
-			Reason:  "archive older than " + days + " days; it keeps the dSYMs that symbolicate that build's crashes, which the App Store does not give back",
-			remove:  func() error { return os.RemoveAll(path) },
+			Verdict: Review, ReasonCode: CodeArchiveOld,
+			Reason: "archive older than " + days + " days; it keeps the dSYMs that symbolicate that build's crashes, which the App Store does not give back",
+			remove: func() error { return os.RemoveAll(path) },
 		})
 	}
 	return items
@@ -321,12 +321,12 @@ func scanOldApps(procs ProcessIndex) []*Item {
 	var items []*Item
 	for _, a := range olderApps(apps, selectedXcode()) {
 		path := a.path
-		verdict, reason := Review, labels[path]+" "+a.version+", older than another copy installed"
+		verdict, code, reason := Review, CodeOlderAppCopy, labels[path]+" "+a.version+", older than another copy installed"
 		if by := procs.inside(path); by != "" {
-			verdict, reason = Keep, "running ("+by+")"
+			verdict, code, reason = Keep, CodeAppRunning, "running ("+by+")"
 		}
 		items = append(items, &Item{
-			Category: CatToolchain, Name: filepath.Base(path) + " " + a.version, Path: path, Verdict: verdict, Reason: reason,
+			Category: CatToolchain, Name: filepath.Base(path) + " " + a.version, Path: path, Verdict: verdict, ReasonCode: code, Reason: reason,
 			remove: func() error { return os.RemoveAll(path) },
 		})
 	}
