@@ -1,35 +1,61 @@
 import Foundation
 
-/// Something the scan could not look at. The items it did find are still valid.
+/// Something the scan could not read (docs/cli-json.md, "problems"). The scan still
+/// ran; the items of the categories it names may be missing or decided with less to go on.
 /// Two problems can say the same thing: list them by position, not by content.
 public struct ScanProblem: Codable, Hashable, Sendable {
-    /// A stable code, such as "gh_not_signed_in", when the CLI gives one.
-    public var code: String?
-    /// The folder or repository it was about.
-    public var path: String?
+    /// A stable code, such as `fetch_timeout` or `simctl_failed`.
+    public var code: String
+    /// English, for people.
     public var message: String
+    /// The categories it affects, as the scan names them.
+    public var categories: [String]
+    /// The repository, for a per-repository problem.
+    public var path: String?
 
-    public init(code: String? = nil, path: String? = nil, message: String) {
+    public init(code: String, message: String, categories: [String] = [], path: String? = nil) {
         self.code = code
-        self.path = path
         self.message = message
+        self.categories = categories
+        self.path = path
     }
-
-    enum CodingKeys: String, CodingKey { case code, path, message, error }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        code = try c.decodeIfPresent(String.self, forKey: .code)
+        code = try c.decodeIfPresent(String.self, forKey: .code) ?? ""
+        message = try c.decodeIfPresent(String.self, forKey: .message) ?? ""
+        categories = (try? c.decodeIfPresent([String].self, forKey: .categories)) ?? []
         path = try c.decodeIfPresent(String.self, forKey: .path)
-        message = try c.decodeIfPresent(String.self, forKey: .message)
-            ?? c.decodeIfPresent(String.self, forKey: .error) ?? ""
     }
 
-    public func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encodeIfPresent(code, forKey: .code)
-        try c.encodeIfPresent(path, forKey: .path)
-        try c.encode(message, forKey: .message)
+    /// What it means for the results.
+    public enum Impact: Hashable, Sendable {
+        /// Items of its categories are missing: they were not checked.
+        case notChecked
+        /// Items were decided with less to go on, so more of them wait for review.
+        case moreToReview
+    }
+
+    public var impact: Impact { code == "simctl_failed" ? .notChecked : .moreToReview }
+
+    /// The sidebar sections it affects.
+    public var sections: [SidebarSection] {
+        var out: [SidebarSection] = []
+        for c in categories {
+            let s = SidebarSection(category: c)
+            if !out.contains(s) { out.append(s) }
+        }
+        return out
+    }
+
+    /// A command that fixes it, for the user to copy.
+    public var command: String? {
+        switch code {
+        case "simctl_failed": "sudo xcodebuild -license accept"
+        case "gh_missing": "brew install gh"
+        case "gh_unavailable": "gh auth login"
+        default: nil
+        }
     }
 }
 

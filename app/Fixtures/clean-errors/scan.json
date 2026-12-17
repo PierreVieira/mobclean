@@ -1,161 +1,245 @@
 {
+  "repos": [
+    "/Users/me/StudioProjects/bible-planner-mobile-client"
+  ],
   "items": [
     {
       "id": "wt-watch-page-drag-minimize",
       "category": "Git worktrees",
       "name": "watch-page-drag-minimize",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/watch-page-drag-minimize",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/watch-page-drag-minimize",
       "bytes": 2100000000,
       "verdict": "REMOVE",
       "reason": "PR #1006 merged",
       "reason_code": "pr_merged",
       "details": {
-        "pr": "#1006",
-        "pr_state": "merged",
+        "pr": {
+          "number": 1006,
+          "url": "https://github.com/me/bible-planner/pull/1006",
+          "state": "MERGED",
+          "merged_at": "2026-12-16T14:02:11Z"
+        },
         "branch": "feature/watch-page-drag",
-        "commits": 6,
-        "uncommitted": 0
+        "commits_ahead": 6,
+        "unpushed": 0,
+        "uncommitted": 0,
+        "commits_after_merge": 0,
+        "last_active": "2026-12-16T18:42:00-03:00",
+        "linked": [
+          "avd-BiblePlanner_watch_page_drag",
+          "dd-OldDemo-gkqfbwnt"
+        ]
       }
     },
     {
       "id": "wt-remove-compose-multiplatform",
       "category": "Git worktrees",
       "name": "remove-compose-multiplatform",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/remove-compose-multiplatform",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/remove-compose-multiplatform",
       "bytes": 3400000000,
       "verdict": "REMOVE",
       "reason": "PR #1011 merged",
-      "reason_code": "pr_merged"
+      "reason_code": "pr_merged",
+      "details": {
+        "pr": {
+          "number": 1011,
+          "state": "MERGED"
+        },
+        "branch": "chore/remove-cmp",
+        "commits_ahead": 4,
+        "unpushed": 0,
+        "uncommitted": 0,
+        "commits_after_merge": 0
+      }
     },
     {
       "id": "wt-shared-strings",
       "category": "Git worktrees",
       "name": "shared-strings",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/shared-strings",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/shared-strings",
       "bytes": 1800000000,
       "verdict": "REMOVE",
       "reason": "PR #1008 merged",
-      "reason_code": "pr_merged"
+      "reason_code": "pr_merged",
+      "details": {
+        "pr": {
+          "number": 1008,
+          "state": "MERGED"
+        },
+        "branch": "feature/shared-strings",
+        "commits_ahead": 2,
+        "unpushed": 0,
+        "uncommitted": 0,
+        "commits_after_merge": 0
+      }
     },
     {
       "id": "wt-reader-prefetch",
       "category": "Git worktrees",
       "name": "reader-prefetch",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/reader-prefetch",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/reader-prefetch",
       "bytes": 20000000,
       "verdict": "REMOVE",
       "reason": "No commits beyond main, idle 3 days",
-      "reason_code": "no_commits"
+      "reason_code": "no_commits_idle",
+      "details": {}
     },
     {
       "id": "wt-episode-parts",
       "category": "Git worktrees",
       "name": "episode-parts",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/episode-parts",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/episode-parts",
       "bytes": 1200000000,
       "verdict": "REVIEW",
       "reason": "PR #1009 merged, but 2 commits were made after it",
-      "reason_code": "commits_after_merge"
+      "reason_code": "commits_after_merge",
+      "details": {
+        "pr": {
+          "number": 1009,
+          "state": "MERGED"
+        },
+        "branch": "feature/episode-parts",
+        "commits_ahead": 5,
+        "unpushed": 2,
+        "uncommitted": 0,
+        "commits_after_merge": 2
+      }
     },
     {
       "id": "wt-mac-app-sandbox",
       "category": "Git worktrees",
       "name": "mac-app-sandbox",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/mac-app-sandbox",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/mac-app-sandbox",
       "bytes": 2100000000,
       "verdict": "REVIEW",
       "reason": "3 unpushed commits, no PR",
-      "reason_code": "unpushed_commits"
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "spike/mac-app-sandbox",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 4
+      }
     },
     {
       "id": "wt-ios-runner-retry",
       "category": "Git worktrees",
       "name": "ios-runner-retry",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/ios-runner-retry",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/ios-runner-retry",
       "bytes": 900000000,
       "verdict": "KEEP",
       "reason": "PR #1010 open",
-      "reason_code": "pr_open"
+      "reason_code": "pr_open",
+      "details": {
+        "pr": {
+          "number": 1010,
+          "url": "https://github.com/me/bible-planner/pull/1010",
+          "state": "OPEN"
+        },
+        "branch": "fix/ios-runner-retry"
+      }
     },
     {
       "id": "avd-BiblePlanner_watch_page_drag",
       "category": "Android emulators",
       "name": "BiblePlanner_watch_page_drag",
-      "path": "~/.android/avd/BiblePlanner_watch_page_drag.avd",
+      "path": "/Users/me/.android/avd/BiblePlanner_watch_page_drag.avd",
       "bytes": 13700000000,
       "verdict": "REMOVE",
       "reason": "its task's PR #1006 merged",
-      "reason_code": "task_done"
+      "reason_code": "task_pr_merged",
+      "details": {
+        "pr": {
+          "number": 1006,
+          "state": "MERGED"
+        },
+        "last_used": "2026-12-16T10:00:00Z",
+        "linked": [
+          "wt-watch-page-drag-minimize"
+        ]
+      }
     },
     {
       "id": "avd-Medium_Phone",
       "category": "Android emulators",
       "name": "Medium_Phone",
-      "path": "~/.android/avd/Medium_Phone.avd",
+      "path": "/Users/me/.android/avd/Medium_Phone.avd",
       "bytes": 13700000000,
       "verdict": "KEEP",
       "reason": "not tied to a task",
-      "reason_code": "not_task_device"
+      "reason_code": "no_task",
+      "details": {}
     },
     {
       "id": "avd-Pixel_9",
       "category": "Android emulators",
       "name": "Pixel_9",
-      "path": "~/.android/avd/Pixel_9.avd",
+      "path": "/Users/me/.android/avd/Pixel_9.avd",
       "bytes": 12100000000,
       "verdict": "KEEP",
       "reason": "running now",
-      "reason_code": "running"
+      "reason_code": "device_running",
+      "details": {}
     },
     {
       "id": "sim-9FB93EEE",
       "category": "iOS simulators",
       "name": "Store screenshots iphoneduo",
-      "path": "~/Library/Developer/CoreSimulator/Devices/9FB93EEE",
+      "path": "/Users/me/Library/Developer/CoreSimulator/Devices/9FB93EEE",
       "bytes": 11600000000,
       "verdict": "REVIEW",
       "reason": "not used for 23 days",
-      "reason_code": "sim_idle"
+      "reason_code": "idle_simulator",
+      "details": {
+        "last_used": "2026-11-24T10:00:00Z"
+      }
     },
     {
       "id": "sim-1A2B3C4D",
       "category": "iOS simulators",
       "name": "Store screenshots ipad13",
-      "path": "~/Library/Developer/CoreSimulator/Devices/1A2B3C4D",
+      "path": "/Users/me/Library/Developer/CoreSimulator/Devices/1A2B3C4D",
       "bytes": 9800000000,
       "verdict": "REVIEW",
       "reason": "not used for 23 days",
-      "reason_code": "sim_idle"
+      "reason_code": "idle_simulator",
+      "details": {}
     },
     {
       "id": "sim-5E6F7A8B",
       "category": "iOS simulators",
       "name": "iPhone 17",
-      "path": "~/Library/Developer/CoreSimulator/Devices/5E6F7A8B",
+      "path": "/Users/me/Library/Developer/CoreSimulator/Devices/5E6F7A8B",
       "bytes": 7700000000,
       "verdict": "KEEP",
       "reason": "used yesterday",
-      "reason_code": "recently_used"
+      "reason_code": "used_recently",
+      "details": {}
     },
     {
       "id": "dd-OldDemo-gkqfbwnt",
       "category": "Xcode DerivedData",
       "name": "OldDemo-gkqfbwnt",
-      "path": "~/Library/Developer/Xcode/DerivedData/OldDemo-gkqfbwnt",
+      "path": "/Users/me/Library/Developer/Xcode/DerivedData/OldDemo-gkqfbwnt",
       "bytes": 1100000000,
       "verdict": "REMOVE",
       "reason": "its project is gone",
-      "reason_code": "project_gone"
+      "reason_code": "project_gone",
+      "details": {
+        "project": "/Users/me/Desktop/old-demo/App.xcodeproj",
+        "last_used": "2026-09-02T10:00:00Z"
+      }
     },
     {
       "id": "xc-archive-app-6-1-26",
       "category": "Xcode leftovers",
       "name": "Archives / App 6-1-26",
-      "path": "~/Library/Developer/Xcode/Archives/2026-06-01/App 6-1-26.xcarchive",
+      "path": "/Users/me/Library/Developer/Xcode/Archives/2026-06-01/App 6-1-26.xcarchive",
       "bytes": 6200000000,
       "verdict": "REVIEW",
       "reason": "older than 90 days",
-      "reason_code": "archive_old"
+      "reason_code": "archive_old",
+      "details": {}
     },
     {
       "id": "tc-xcode-26.4",
@@ -165,47 +249,76 @@
       "bytes": 11800000000,
       "verdict": "REVIEW",
       "reason": "older than Xcode 27.3, the one selected",
-      "reason_code": "old_xcode"
+      "reason_code": "older_app_copy",
+      "details": {
+        "version": "26.4"
+      }
     },
     {
       "id": "tc-gradle-9.8.2",
       "category": "Old toolchain versions",
       "name": "Gradle 9.8.2 caches",
-      "path": "~/.gradle/caches/9.8.2",
+      "path": "/Users/me/.gradle/caches/9.8.2",
       "bytes": 21300000000,
       "verdict": "REMOVE",
       "reason": "no project on this Mac uses 9.8.2",
-      "reason_code": "gradle_unused"
+      "reason_code": "gradle_unused",
+      "details": {
+        "version": "9.8.2",
+        "last_used": "2026-11-29T10:00:00Z"
+      }
     },
     {
       "id": "tc-gradle-9.9.1",
       "category": "Old toolchain versions",
       "name": "Gradle 9.9.1 caches",
-      "path": "~/.gradle/caches/9.9.1",
+      "path": "/Users/me/.gradle/caches/9.9.1",
       "bytes": 22200000000,
       "verdict": "REMOVE",
       "reason": "no project on this Mac uses 9.9.1",
-      "reason_code": "gradle_unused"
+      "reason_code": "gradle_unused",
+      "details": {
+        "version": "9.9.1"
+      }
     },
     {
       "id": "tc-AndroidStudio2026.1.1",
       "category": "Old toolchain versions",
       "name": "AndroidStudio2026.1.1",
-      "path": "~/Library/Application Support/Google/AndroidStudio2026.1.1",
+      "path": "/Users/me/Library/Application Support/Google/AndroidStudio2026.1.1",
       "bytes": 1700000000,
       "verdict": "REVIEW",
       "reason": "settings of a version you upgraded from",
-      "reason_code": "studio_upgraded"
+      "reason_code": "studio_old_settings",
+      "details": {
+        "version": "2026.1.1"
+      }
     },
     {
       "id": "tc-gradle-9.9.3",
       "category": "Old toolchain versions",
       "name": "Gradle 9.9.3",
-      "path": "~/.gradle/caches/9.9.3",
+      "path": "/Users/me/.gradle/caches/9.9.3",
       "bytes": 1200000000,
       "verdict": "KEEP",
-      "reason": "used by bible-planner and blitz-split",
-      "reason_code": "gradle_used"
+      "reason": "a Gradle 9.9.3 process is running",
+      "reason_code": "gradle_running",
+      "details": {
+        "version": "9.9.3"
+      }
+    },
+    {
+      "id": "tc-sysimg-android-34",
+      "category": "Old toolchain versions",
+      "name": "system-images/android-34/google_apis/arm64-v8a",
+      "path": "/Users/me/Library/Android/sdk/system-images/android-34/google_apis/arm64-v8a",
+      "bytes": 6400000000,
+      "verdict": "REVIEW",
+      "reason": "no emulator uses it",
+      "reason_code": "image_unused",
+      "details": {
+        "version": "android-34"
+      }
     }
   ],
   "problems": []

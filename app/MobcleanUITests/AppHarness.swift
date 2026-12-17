@@ -30,3 +30,15 @@ extension XCUIElement {
         return self
     }
 }
+
+extension XCUIApplication {
+    /// Any element that shows this text in its value or its label.
+    @MainActor
+    func shows(_ text: String) -> Bool {
+        // Text, then buttons and groups: a query over every element is too slow on CI.
+        let predicate = NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", text, text)
+        return staticTexts.matching(predicate).firstMatch.exists
+            || buttons.matching(predicate).firstMatch.exists
+            || groups.matching(predicate).firstMatch.exists
+    }
+}

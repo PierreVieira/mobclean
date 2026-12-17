@@ -1,103 +1,191 @@
 {
+  "repos": [
+    "/Users/me/StudioProjects/bible-planner-mobile-client",
+    "/Users/me/StudioProjects/blitz-split"
+  ],
   "items": [
     {
       "id": "wt-watch-page-drag-minimize",
       "category": "Git worktrees",
       "name": "watch-page-drag-minimize",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/watch-page-drag-minimize",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/watch-page-drag-minimize",
       "bytes": 2100000000,
       "verdict": "REMOVE",
       "reason": "PR #1006 merged",
       "reason_code": "pr_merged",
       "details": {
-        "pr": "#1006",
-        "pr_state": "merged",
+        "pr": {
+          "number": 1006,
+          "url": "https://github.com/me/bible-planner/pull/1006",
+          "state": "MERGED",
+          "merged_at": "2026-12-16T14:02:11Z"
+        },
         "branch": "feature/watch-page-drag",
-        "commits": 6,
-        "uncommitted": 0
+        "commits_ahead": 6,
+        "unpushed": 0,
+        "uncommitted": 0,
+        "commits_after_merge": 0,
+        "last_active": "2026-12-16T18:42:00-03:00",
+        "linked": [
+          "avd-BiblePlanner_watch_page_drag",
+          "dd-OldDemo-gkqfbwnt"
+        ]
       }
     },
     {
       "id": "wt-remove-compose-multiplatform",
       "category": "Git worktrees",
       "name": "remove-compose-multiplatform",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/remove-compose-multiplatform",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/remove-compose-multiplatform",
       "bytes": 3400000000,
       "verdict": "REMOVE",
       "reason": "PR #1011 merged",
-      "reason_code": "pr_merged"
+      "reason_code": "pr_merged",
+      "details": {
+        "pr": {
+          "number": 1011,
+          "state": "MERGED"
+        },
+        "branch": "chore/remove-cmp",
+        "commits_ahead": 4,
+        "unpushed": 0,
+        "uncommitted": 0,
+        "commits_after_merge": 0
+      }
     },
     {
       "id": "wt-shared-strings",
       "category": "Git worktrees",
       "name": "shared-strings",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/shared-strings",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/shared-strings",
       "bytes": 1800000000,
       "verdict": "REMOVE",
       "reason": "PR #1008 merged",
-      "reason_code": "pr_merged"
+      "reason_code": "pr_merged",
+      "details": {
+        "pr": {
+          "number": 1008,
+          "state": "MERGED"
+        },
+        "branch": "feature/shared-strings",
+        "commits_ahead": 2,
+        "unpushed": 0,
+        "uncommitted": 0,
+        "commits_after_merge": 0
+      }
     },
     {
       "id": "wt-reader-prefetch",
       "category": "Git worktrees",
       "name": "reader-prefetch",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/reader-prefetch",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/reader-prefetch",
       "bytes": 20000000,
       "verdict": "REMOVE",
       "reason": "No commits beyond main, idle 3 days",
-      "reason_code": "no_commits"
+      "reason_code": "no_commits_idle",
+      "details": {}
     },
     {
       "id": "wt-episode-parts",
       "category": "Git worktrees",
       "name": "episode-parts",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/episode-parts",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/episode-parts",
       "bytes": 1200000000,
       "verdict": "REVIEW",
       "reason": "PR #1009 merged, but 2 commits were made after it",
-      "reason_code": "commits_after_merge"
+      "reason_code": "commits_after_merge",
+      "details": {
+        "pr": {
+          "number": 1009,
+          "state": "MERGED"
+        },
+        "branch": "feature/episode-parts",
+        "commits_ahead": 5,
+        "unpushed": 2,
+        "uncommitted": 0,
+        "commits_after_merge": 2
+      }
     },
     {
       "id": "wt-mac-app-sandbox",
       "category": "Git worktrees",
       "name": "mac-app-sandbox",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/mac-app-sandbox",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/mac-app-sandbox",
       "bytes": 2100000000,
       "verdict": "REVIEW",
       "reason": "3 unpushed commits, no PR",
-      "reason_code": "unpushed_commits"
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "spike/mac-app-sandbox",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 4
+      }
     },
     {
       "id": "wt-ios-runner-retry",
       "category": "Git worktrees",
       "name": "ios-runner-retry",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/ios-runner-retry",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/ios-runner-retry",
       "bytes": 900000000,
       "verdict": "KEEP",
       "reason": "PR #1010 open",
-      "reason_code": "pr_open"
+      "reason_code": "pr_open",
+      "details": {
+        "pr": {
+          "number": 1010,
+          "url": "https://github.com/me/bible-planner/pull/1010",
+          "state": "OPEN"
+        },
+        "branch": "fix/ios-runner-retry"
+      }
     },
     {
       "id": "avd-BiblePlanner_watch_page_drag",
       "category": "Android emulators",
       "name": "BiblePlanner_watch_page_drag",
-      "path": "~/.android/avd/BiblePlanner_watch_page_drag.avd",
+      "path": "/Users/me/.android/avd/BiblePlanner_watch_page_drag.avd",
       "bytes": 13700000000,
       "verdict": "REMOVE",
       "reason": "its task's PR #1006 merged",
-      "reason_code": "task_done"
+      "reason_code": "task_pr_merged",
+      "details": {
+        "pr": {
+          "number": 1006,
+          "state": "MERGED"
+        },
+        "last_used": "2026-12-16T10:00:00Z",
+        "linked": [
+          "wt-watch-page-drag-minimize"
+        ]
+      }
     }
   ],
   "problems": [
     {
-      "code": "gh_not_signed_in",
-      "path": "~/StudioProjects/blitz-split",
-      "message": "gh is not signed in: squash-merged worktrees show as REVIEW"
+      "code": "simctl_failed",
+      "message": "xcrun simctl failed: the Xcode license is not accepted (sudo xcodebuild -license): no simulator and no simulator runtime is listed",
+      "categories": [
+        "iOS simulators",
+        "Xcode leftovers"
+      ]
     },
     {
-      "code": "permission_denied",
-      "path": "~/Library/Developer/CoreSimulator",
-      "message": "permission denied: grant mobclean Full Disk Access"
+      "code": "gh_unavailable",
+      "message": "gh failed for /Users/me/StudioProjects/blitz-split (offline?): squash-merged worktrees come out as REVIEW",
+      "categories": [
+        "Git worktrees",
+        "Android emulators",
+        "iOS simulators"
+      ],
+      "path": "/Users/me/StudioProjects/blitz-split"
+    },
+    {
+      "code": "spotlight_off",
+      "message": "Spotlight found no Gradle project and indexing is off on the Data volume: only the scanned repositories count as using a Gradle version",
+      "categories": [
+        "Old toolchain versions"
+      ]
     }
   ]
 }

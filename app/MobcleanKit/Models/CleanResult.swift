@@ -73,17 +73,41 @@ public struct CleanResult: Codable, Hashable, Sendable {
         public var id: String
         public var name: String?
         public var reason: String
+        /// `not_found`, `kept` or `not_removable`.
+        public var reasonCode: String?
 
-        public init(id: String, name: String? = nil, reason: String) {
+        public init(id: String, name: String? = nil, reason: String, reasonCode: String? = nil) {
             self.id = id
             self.name = name
             self.reason = reason
+            self.reasonCode = reasonCode
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case id, name, reason
+            case reasonCode = "reason_code"
+        }
+    }
+
+    /// An item a stopped clean did not try.
+    public struct NotReached: Codable, Hashable, Sendable, Identifiable {
+        public var id: String
+        public var name: String
+        public var bytes: Int64
+
+        public init(id: String, name: String, bytes: Int64 = 0) {
+            self.id = id
+            self.name = name
+            self.bytes = bytes
         }
     }
 
     public var removed: [Removed]
     public var failed: [Failed]
     public var skipped: [Skipped]
+    /// A signal stopped it: `notReached` were not tried.
+    public var stopped: Bool
+    public var notReached: [NotReached]
     /// What the removals free, clones and hard links counted once.
     public var freedBytes: Int64
     /// Free space before and after; 0 when unknown.
@@ -92,11 +116,14 @@ public struct CleanResult: Codable, Hashable, Sendable {
     /// Set when clean could not run at all; nothing was removed.
     public var error: String?
 
-    public init(removed: [Removed] = [], failed: [Failed] = [], skipped: [Skipped] = [], freedBytes: Int64 = 0,
-                freeBefore: Int64 = 0, freeAfter: Int64 = 0, error: String? = nil) {
+    public init(removed: [Removed] = [], failed: [Failed] = [], skipped: [Skipped] = [], stopped: Bool = false,
+                notReached: [NotReached] = [], freedBytes: Int64 = 0, freeBefore: Int64 = 0, freeAfter: Int64 = 0,
+                error: String? = nil) {
         self.removed = removed
         self.failed = failed
         self.skipped = skipped
+        self.stopped = stopped
+        self.notReached = notReached
         self.freedBytes = freedBytes
         self.freeBefore = freeBefore
         self.freeAfter = freeAfter
@@ -104,7 +131,8 @@ public struct CleanResult: Codable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case removed, failed, skipped, error
+        case removed, failed, skipped, error, stopped
+        case notReached = "not_reached"
         case freedBytes = "freed_bytes"
         case freeBefore = "free_before"
         case freeAfter = "free_after"
@@ -115,6 +143,8 @@ public struct CleanResult: Codable, Hashable, Sendable {
         removed = try c.decodeIfPresent([Removed].self, forKey: .removed) ?? []
         failed = try c.decodeIfPresent([Failed].self, forKey: .failed) ?? []
         skipped = try c.decodeIfPresent([Skipped].self, forKey: .skipped) ?? []
+        stopped = try c.decodeIfPresent(Bool.self, forKey: .stopped) ?? false
+        notReached = try c.decodeIfPresent([NotReached].self, forKey: .notReached) ?? []
         freedBytes = try c.decodeIfPresent(Int64.self, forKey: .freedBytes) ?? 0
         freeBefore = try c.decodeIfPresent(Int64.self, forKey: .freeBefore) ?? 0
         freeAfter = try c.decodeIfPresent(Int64.self, forKey: .freeAfter) ?? 0
@@ -122,7 +152,7 @@ public struct CleanResult: Codable, Hashable, Sendable {
     }
 
     /// Every item went.
-    public var isComplete: Bool { error == nil && failed.isEmpty && skipped.isEmpty }
+    public var isComplete: Bool { error == nil && failed.isEmpty && skipped.isEmpty && !stopped }
 }
 
 /// One record of `history --json`: an item clean removed, or a device made again.

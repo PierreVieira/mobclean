@@ -1,54 +1,71 @@
 {
+  "repos": [
+    "/Users/me/StudioProjects/bible-planner-mobile-client"
+  ],
   "items": [
     {
       "id": "wt-ios-runner-retry",
       "category": "Git worktrees",
       "name": "ios-runner-retry",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/ios-runner-retry",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/ios-runner-retry",
       "bytes": 900000000,
       "verdict": "KEEP",
       "reason": "PR #1010 open",
-      "reason_code": "pr_open"
+      "reason_code": "pr_open",
+      "details": {
+        "pr": {
+          "number": 1010,
+          "url": "https://github.com/me/bible-planner/pull/1010",
+          "state": "OPEN"
+        },
+        "branch": "fix/ios-runner-retry"
+      }
     },
     {
       "id": "avd-Medium_Phone",
       "category": "Android emulators",
       "name": "Medium_Phone",
-      "path": "~/.android/avd/Medium_Phone.avd",
+      "path": "/Users/me/.android/avd/Medium_Phone.avd",
       "bytes": 13700000000,
       "verdict": "KEEP",
       "reason": "not tied to a task",
-      "reason_code": "not_task_device"
+      "reason_code": "no_task",
+      "details": {}
     },
     {
       "id": "avd-Pixel_9",
       "category": "Android emulators",
       "name": "Pixel_9",
-      "path": "~/.android/avd/Pixel_9.avd",
+      "path": "/Users/me/.android/avd/Pixel_9.avd",
       "bytes": 12100000000,
       "verdict": "KEEP",
       "reason": "running now",
-      "reason_code": "running"
+      "reason_code": "device_running",
+      "details": {}
     },
     {
       "id": "sim-5E6F7A8B",
       "category": "iOS simulators",
       "name": "iPhone 17",
-      "path": "~/Library/Developer/CoreSimulator/Devices/5E6F7A8B",
+      "path": "/Users/me/Library/Developer/CoreSimulator/Devices/5E6F7A8B",
       "bytes": 7700000000,
       "verdict": "KEEP",
       "reason": "used yesterday",
-      "reason_code": "recently_used"
+      "reason_code": "used_recently",
+      "details": {}
     },
     {
       "id": "tc-gradle-9.9.3",
       "category": "Old toolchain versions",
       "name": "Gradle 9.9.3",
-      "path": "~/.gradle/caches/9.9.3",
+      "path": "/Users/me/.gradle/caches/9.9.3",
       "bytes": 1200000000,
       "verdict": "KEEP",
-      "reason": "used by bible-planner and blitz-split",
-      "reason_code": "gradle_used"
+      "reason": "a Gradle 9.9.3 process is running",
+      "reason_code": "gradle_running",
+      "details": {
+        "version": "9.9.3"
+      }
     }
   ],
   "problems": []

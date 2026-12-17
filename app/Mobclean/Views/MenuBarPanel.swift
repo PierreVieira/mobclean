@@ -93,8 +93,10 @@ private struct ScanningContent: View {
             Ring(fraction: progress?.fraction ?? 0, label: progress?.fraction.map { "\(Int($0 * 100))%" })
             VStack(alignment: .leading, spacing: 2) {
                 Text("Scanning…").font(.title3.bold())
-                Text(progress?.message ?? String(localized: "Getting started"))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Group {
+                    if let step = progress?.step { step.title } else { Text("Getting started") }
+                }
+                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer()
             Button("Cancel") { model.cancelScan() }
@@ -107,18 +109,12 @@ private struct ScanningContent: View {
             default: EmptyView()
             }
         }
-        if let progress, progress.removeBytes != nil || progress.reviewBytes != nil {
-            HStack(spacing: 10) {
-                Figure(title: "Safe so far", bytes: progress.removeBytes ?? 0, tint: .accentColor)
-                Figure(title: "For review so far", bytes: progress.reviewBytes ?? 0, tint: .orange)
-            }
-        }
         Button {} label: { Text("Clean when the scan finishes").frame(maxWidth: .infinity) }
             .buttonStyle(.glass).controlSize(.large).disabled(true)
         Text("Only reading. You’ll get a notification when it’s done.")
             .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         Footer(scanTitle: nil)
-            .accessibilityIdentifier("menubar.scanning")
+            .containerID("menubar.scanning")
     }
 }
 
@@ -137,7 +133,7 @@ private struct ScanCompleteContent: View {
                 Text(completeSubtitle).font(.caption).foregroundStyle(.secondary)
             }
         }
-        .accessibilityIdentifier("menubar.scanComplete")
+        .containerID("menubar.scanComplete")
         if let summary {
             Card {
                 HStack(alignment: .firstTextBaseline) {
@@ -148,9 +144,10 @@ private struct ScanCompleteContent: View {
                 Text(foundText(summary)).font(.caption).foregroundStyle(.secondary)
                 if !ready.isEmpty {
                     Button {
-                        model.startClean(ready)
+                        model.requestCleanConfirmation(of: ready)
+                        openMain(nil)
                     } label: {
-                        Text("Clean \(ByteFormat.string(readyBytes))").frame(maxWidth: .infinity)
+                        Text("Clean \(ByteFormat.string(readyBytes))…").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.glassProminent).controlSize(.large)
                     .accessibilityIdentifier("menubar.cleanConfirm")
@@ -195,7 +192,7 @@ private struct NothingToCleanContent: View {
             Text("Finished tasks and old toolchains are all gone. \(model.summary?.keepCount ?? 0) items in use are kept.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
-        .accessibilityIdentifier("menubar.nothingToClean")
+        .containerID("menubar.nothingToClean")
         if model.freedWithMobclean > 0 {
             HStack {
                 Text("Freed with mobclean")
@@ -223,7 +220,7 @@ private struct ScanFailedContent: View {
                 Text("Nothing was changed on your Mac.").font(.caption).foregroundStyle(.secondary)
             }
         }
-        .accessibilityIdentifier("menubar.scanFailed")
+        .containerID("menubar.scanFailed")
         Card {
             Text(message).fontWeight(.semibold)
             HStack {
@@ -281,7 +278,7 @@ private struct CleaningContent: View {
                 }
             }
         }
-        .accessibilityIdentifier("menubar.cleaning")
+        .containerID("menubar.cleaning")
         Card(spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Freed so far").font(.caption).foregroundStyle(.secondary)
@@ -309,7 +306,7 @@ private struct CleaningContent: View {
             .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         Divider()
         HStack {
-            Button { openMain(nil) } label: { Text("Show Details").frame(maxWidth: .infinity) }
+            Button { model.showsCleanSheet = true; openMain(nil) } label: { Text("Show Details").frame(maxWidth: .infinity) }
                 .buttonStyle(.glass)
             Button("Stop After This Item") { model.stopCleanAfterCurrentItem() }
                 .buttonStyle(.glass)
@@ -326,7 +323,7 @@ private struct CleanedContent: View {
 
     var body: some View {
         FreedHeader(summary: summary)
-            .accessibilityIdentifier("menubar.cleaned")
+            .containerID("menubar.cleaned")
         ForEach(summary.skippedItems, id: \.item.id) { skipped in
             Notice(tint: .orange, symbol: "exclamationmark.circle") {
                 Text("\(skipped.item.name) (\(ByteFormat.string(skipped.item.bytes))) was left alone: \(skipped.reason). It’ll be offered again in the next scan.")
@@ -373,7 +370,7 @@ private struct CleanAttentionContent: View {
 
     var body: some View {
         FreedHeader(summary: summary)
-            .accessibilityIdentifier("menubar.cleanNeedsAttention")
+            .containerID("menubar.cleanNeedsAttention")
         if let error = summary.error {
             Notice(tint: .red, symbol: "xmark.circle") { Text(error) }
         }
@@ -651,22 +648,6 @@ private struct Badge: View {
     }
 }
 
-private struct Figure: View {
-    let title: LocalizedStringKey
-    let bytes: Int64
-    let tint: Color
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Bytes(bytes).font(.title3.bold()).foregroundStyle(tint)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
-    }
-}
-
 struct Bytes: View {
     let value: Int64
     init(_ value: Int64) { self.value = value }
@@ -678,7 +659,7 @@ private struct LogText: Identifiable {
     let text: String
 }
 
-private struct LogSheet: View {
+struct LogSheet: View {
     @Environment(\.dismiss) private var dismiss
     let text: String
 

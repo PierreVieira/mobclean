@@ -88,6 +88,21 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.pierrevieira.mobclean.kit-tests
         GENERATE_INFOPLIST_FILE: YES
+  # Renders views off-screen to PNG files, to compare them with the design canvas.
+  # Runs only when SCREENSHOT_DIR is set; it checks no behavior.
+  MobcleanViewTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: MobcleanViewTests
+    dependencies:
+      - target: Mobclean
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.pierrevieira.mobclean.view-tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/mobclean.app/Contents/MacOS/mobclean"
+        BUNDLE_LOADER: "$(TEST_HOST)"
   MobcleanUITests:
     type: bundle.ui-testing
     platform: macOS
@@ -113,6 +128,7 @@ schemes:
       targets:
         - MobcleanKitTests
         - MobcleanUITests
+        - MobcleanViewTests
     run:
       config: Debug
   MobcleanKit:

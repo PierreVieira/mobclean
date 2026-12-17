@@ -7,7 +7,7 @@ struct SummaryTests {
     @Test func reportSummary() throws {
         let s = ReportSummary(try ScanReport.decode(Fixtures.data("standard", "scan.json")))
         #expect(s.removeCount == 8)
-        #expect(s.reviewCount == 7)
+        #expect(s.reviewCount == 8)
         #expect(s.keepCount == 5)
         #expect(s.removeSections == [.gradle, .android, .worktrees, .xcode])
         #expect(s.reviewSections.first == .ios)
@@ -19,16 +19,20 @@ struct SummaryTests {
 
     @Test(arguments: [
         ("worktrees", SidebarSection?.some(.worktrees)), ("leftovers", .worktrees), ("emulators", .android),
-        ("android", .android), ("simulators", .ios), ("ios", .ios), ("xcode", .xcode), ("derived_data", .xcode),
-        ("toolchains", .gradle), ("gradle", .gradle), ("agent", .agent), ("agent_data", .agent), ("fetch", nil),
+        ("simulators", .ios), ("deriveddata", .xcode), ("xcode", .xcode), ("toolchain", .gradle),
+        ("agent_data", .agent), ("fetch", nil), ("measure", nil),
     ])
     func phaseSection(phase: String, section: SidebarSection?) {
         #expect(ScanProgress(phase: phase).section == section)
     }
 
-    @Test func progressDecodesPartialTotals() throws {
-        let p = try JSONDecoder().decode(ScanProgress.self, from: Data(#"{"phase":"xcode","remove_bytes":5,"review_bytes":6}"#.utf8))
-        #expect(p.removeBytes == 5 && p.reviewBytes == 6)
+    @Test func progressEvents() throws {
+        let line = #"{"event":"item_removed","time":"2026-12-17T21:46:11Z","phase":"clean","done":1,"total":2,"id":"a","name":"one","bytes":5}"#
+        let p = try JSONDecoder().decode(ScanProgress.self, from: Data(line.utf8))
+        #expect(p.event == "item_removed" && p.id == "a" && p.bytes == 5 && p.fraction == 0.5)
+        let end = try JSONDecoder().decode(ScanProgress.self, from: Data(#"{"event":"clean_end","phase":"clean","freed_bytes":9,"items":3,"repo":"/r","error":"e"}"#.utf8))
+        #expect(end.freedBytes == 9 && end.items == 3 && end.repo == "/r" && end.error == "e")
+        #expect(try JSONDecoder().decode(ScanProgress.self, from: Data("{}".utf8)).phase == "")
     }
 
     @Test func diskSpace() {

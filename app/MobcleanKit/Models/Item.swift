@@ -42,7 +42,9 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
     /// Not in every CLI version yet.
     public var reasonCode: String?
     /// Facts about the item (PR, branch, last used…), keyed by name.
-    public var details: [String: JSONValue]?
+    public var details: [String: JSONValue]? { didSet { facts = ItemDetails(details) } }
+    /// `details`, read once.
+    public private(set) var facts: ItemDetails
     /// Where clean saved a worktree's uncommitted work.
     public var backupRef: String?
 
@@ -59,6 +61,7 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         self.reason = reason
         self.reasonCode = reasonCode
         self.details = details
+        self.facts = ItemDetails(details)
         self.backupRef = backupRef
     }
 
@@ -80,6 +83,7 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         reasonCode = try c.decodeIfPresent(String.self, forKey: .reasonCode)
         // Details are informative only: a shape this app does not know never fails the scan.
         details = try? c.decodeIfPresent([String: JSONValue].self, forKey: .details)
+        facts = ItemDetails(details)
         backupRef = try c.decodeIfPresent(String.self, forKey: .backupRef)
     }
 

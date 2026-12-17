@@ -5,7 +5,7 @@ import Foundation
 ///
 /// - `scan.json`: what `scan --json` prints. Missing: an empty scan.
 /// - `scan-error.txt`: the scan fails with this message instead.
-/// - `progress.json`: an array of progress events played before the scan ends.
+/// - `progress.json`: an array of `--progress` events played before the scan ends.
 /// - `clean.json`: the items a clean fails or skips, by id (or only an `error`).
 ///   Every other asked item the scan lists, and does not keep, is removed.
 /// - `history.json`: what `history --json` prints. Missing: an empty history.
@@ -43,22 +43,38 @@ public actor FixtureScanner: ScannerClient {
         return report
     }
 
-    public func clean(ids: [String], options: ScanOptions) async throws -> CleanResult {
-        try await pause()
+    public func clean(ids: [String], options: ScanOptions, stop: ProcessInterrupt?,
+                      progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
         // clean.json scripts what fails or is skipped, by id; every other asked item
-        // that the scan lists and does not keep is removed. So the app may ask for one
-        // item at a time, or all at once, and get the same story.
+        // that the scan lists, and does not keep, is removed. Items go one at a time,
+        // with the CLI's events, and a stop request ends it after the current one.
         let script = try readIfPresent("clean.json").map { try JSONDecoder().decode(CleanResult.self, from: $0) }
         if let error = script?.error { return CleanResult(error: error) }
         let scanned = try readIfPresent("scan.json").map { try ScanReport.decode($0).items } ?? []
         let freeBefore = await diskSpace()?.free ?? 0
         var result = CleanResult()
-        for id in ids {
+        for (i, id) in ids.enumerated() {
+            if stop?.isRequested == true {
+                result.stopped = true
+                result.notReached = ids[i...].map { id in
+                    let item = scanned.first { $0.id == id }
+                    return .init(id: id, name: item?.name ?? id, bytes: item?.bytes ?? 0)
+                }
+                break
+            }
+            let item = scanned.first { $0.id == id }
             if let failed = script?.failed.first(where: { $0.id == id }) {
+                progress(ScanProgress(event: "item_started", phase: "clean", done: i, total: ids.count, id: id, name: failed.name))
+                try await pause()
                 result.failed.append(failed)
+                progress(ScanProgress(event: "item_failed", phase: "clean", done: i + 1, total: ids.count, id: id, name: failed.name,
+                                      error: failed.error))
             } else if let skipped = script?.skipped.first(where: { $0.id == id }) {
                 result.skipped.append(skipped)
-            } else if let item = scanned.first(where: { $0.id == id }), item.verdict != .keep, !removedIDs.contains(id) {
+            } else if let item, item.verdict != .keep, !removedIDs.contains(id) {
+                progress(ScanProgress(event: "item_started", phase: "clean", done: i, total: ids.count, id: id, name: item.name,
+                                      bytes: item.bytes))
+                try await pause()
                 let scripted = script?.removed.first { $0.id == id }
                 let removed = scripted ?? .init(id: item.id, name: item.name, path: item.path, bytes: item.bytes)
                 result.removed.append(removed)
@@ -67,8 +83,11 @@ public actor FixtureScanner: ScannerClient {
                 cleanedRecords.insert(HistoryRecord(time: .now, itemID: id, category: item.category, name: removed.name,
                                                     path: removed.path, bytes: removed.bytes, backupRef: removed.backupRef,
                                                     device: removed.device), at: 0)
+                progress(ScanProgress(event: "item_removed", phase: "clean", done: i + 1, total: ids.count, id: id, name: item.name,
+                                      bytes: removed.bytes))
             } else {
-                result.skipped.append(.init(id: id, reason: "not found, or kept"))
+                result.skipped.append(.init(id: id, name: item?.name, reason: "not found, or kept",
+                                            reasonCode: item == nil ? "not_found" : "kept"))
             }
         }
         result.freeBefore = freeBefore
