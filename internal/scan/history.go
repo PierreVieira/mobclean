@@ -134,7 +134,7 @@ func appendRecord(it *Item, event string, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	rec := HistoryRecord{Time: now, Event: event, ID: it.ID, Category: it.Category, Name: it.Name, Path: it.Path,
+	rec := HistoryRecord{Time: JSONTime(now), Event: event, ID: it.ID, Category: it.Category, Name: it.Name, Path: it.Path,
 		Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device}
 	if err := json.NewEncoder(f).Encode(rec); err != nil {
 		f.Close()
@@ -176,6 +176,14 @@ func ReadHistory() ([]HistoryRecord, error) {
 			return recs, err
 		}
 	}
+	// Why: newest first, and within one second (times are whole seconds) the
+	// later line first; then times as every reader takes them.
+	for i, j := 0, len(recs)-1; i < j; i, j = i+1, j-1 {
+		recs[i], recs[j] = recs[j], recs[i]
+	}
 	sort.SliceStable(recs, func(i, j int) bool { return recs[i].Time.After(recs[j].Time) })
+	for i := range recs {
+		recs[i].Time = JSONTime(recs[i].Time)
+	}
 	return recs, nil
 }

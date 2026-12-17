@@ -19,6 +19,7 @@ const (
 	CodeNoCommitsIdle      ReasonCode = "no_commits_idle"
 	CodeNoCommitsActive    ReasonCode = "no_commits_active"
 	CodeWorktreeGone       ReasonCode = "worktree_gone"
+	CodeGitUnreadable      ReasonCode = "git_unreadable"
 )
 
 // Leftover worktree folders.
@@ -98,7 +99,7 @@ var codeVerdicts = []struct {
 }{
 	{CodeLocked, Keep}, {CodeInUse, Keep}, {CodePROpen, Keep}, {CodePRMerged, Remove}, {CodePRClosed, Review},
 	{CodeCommitsAfterMerge, Review}, {CodeUncommittedChanges, Review}, {CodeUnpushedCommits, Review},
-	{CodePushedNoPR, Review}, {CodeNoCommitsIdle, Remove}, {CodeNoCommitsActive, Keep}, {CodeWorktreeGone, Remove},
+	{CodePushedNoPR, Review}, {CodeNoCommitsIdle, Remove}, {CodeNoCommitsActive, Keep}, {CodeWorktreeGone, Remove}, {CodeGitUnreadable, Review},
 	{CodeLeftoverEmpty, Remove}, {CodeLeftoverFiles, Review},
 	{CodeDeviceRunning, Keep}, {CodeNoTask, Keep}, {CodeTaskGone, Remove}, {CodeTaskOpen, Keep},
 	{CodeTaskPROpen, Keep}, {CodeTaskPRMerged, Remove}, {CodeTaskPRClosed, Remove}, {CodeTaskDone, Remove},

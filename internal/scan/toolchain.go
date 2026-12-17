@@ -49,6 +49,14 @@ func compareVersions(a, b string) int {
 	return 0
 }
 
+// studioVersion is the version of an Android Studio folder name, "" for another name.
+func studioVersion(name string) string {
+	if m := studioDir.FindStringSubmatch(name); m != nil {
+		return m[2]
+	}
+	return ""
+}
+
 func notDigit(r rune) bool { return r < '0' || r > '9' }
 
 // staleStudioDirs returns, per family (stable, Preview), every version folder
@@ -101,7 +109,8 @@ func scanStudioVersions() []*Item {
 			items = append(items, &Item{
 				Category: CatToolchain, Name: strings.TrimPrefix(path, home()+"/"), Path: path,
 				Verdict: p.verdict, ReasonCode: p.code, Reason: p.reason,
-				remove: func() error { return os.RemoveAll(path) },
+				Details: Details{Version: studioVersion(n)},
+				remove:  func() error { return os.RemoveAll(path) },
 			})
 		}
 	}
@@ -137,8 +146,9 @@ func scanSystemImages() []*Item {
 		}
 		items = append(items, &Item{
 			Category: CatToolchain, Name: rel, Path: img, Verdict: Review, ReasonCode: CodeImageUnused,
-			Reason: "Android system image no emulator uses (the next emulator on it downloads it again)",
-			remove: func() error { return os.RemoveAll(img) },
+			Details: Details{Version: strings.Split(rel, string(filepath.Separator))[1]},
+			Reason:  "Android system image no emulator uses (the next emulator on it downloads it again)",
+			remove:  func() error { return os.RemoveAll(img) },
 		})
 	}
 	return items
@@ -344,7 +354,8 @@ func scanGradleVersions(repos []string, discover func() []string, procs ProcessI
 		items = append(items, &Item{
 			Category: CatToolchain, Name: strings.TrimPrefix(path, home()+"/"), Path: path,
 			Verdict: verdict, ReasonCode: code, Reason: reason,
-			remove: func() error { return os.RemoveAll(path) },
+			Details: Details{Version: f.version, LastUsed: timePtr(lastUsed[f.version])},
+			remove:  func() error { return os.RemoveAll(path) },
 		})
 	}
 	return items

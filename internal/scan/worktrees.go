@@ -55,6 +55,9 @@ type WorktreeFacts struct {
 	PR         *PR       // newest PR of the branch, if any
 	InUseBy    string    // a process working inside it
 	LastActive time.Time // last commit, checkout or index change
+	// The counts git could not give: a failed command, or no default branch
+	// to count from. Such a worktree is never removed without review.
+	DirtyUnknown, AheadUnknown, UnpushedUnknown bool
 }
 
 // decideWorktree is the heart of mobclean: a worktree goes only when its work
@@ -65,6 +68,14 @@ func decideWorktree(f WorktreeFacts, now time.Time, minIdle time.Duration) (Verd
 		return Keep, CodeLocked, "locked"
 	case f.InUseBy != "":
 		return Keep, CodeInUse, "in use by " + f.InUseBy
+	}
+
+	if f.DirtyUnknown || f.AheadUnknown || f.UnpushedUnknown {
+		what := "its changes or commits"
+		if f.AheadUnknown && f.Base == "HEAD" {
+			what = "its commits: no default branch found (origin/HEAD, main or master)"
+		}
+		return Review, CodeGitUnreadable, "git could not count " + what
 	}
 
 	// code is set by the cases that would remove it, unless it is dirty.
@@ -94,6 +105,25 @@ func decideWorktree(f WorktreeFacts, now time.Time, minIdle time.Duration) (Verd
 		return Review, CodeUncommittedChanges, fmt.Sprintf("%s, but %d uncommitted change(s)", reason, f.Dirty)
 	}
 	return Remove, code, reason
+}
+
+// worktreeDetails are the facts decideWorktree used.
+func worktreeDetails(f WorktreeFacts) Details {
+	known := func(n int, unknown bool) *int {
+		if unknown {
+			return nil
+		}
+		return intPtr(n)
+	}
+	d := Details{
+		PR: prDetails(f.PR), Branch: f.Branch,
+		CommitsAhead: known(f.Ahead, f.AheadUnknown), Unpushed: known(f.Unpushed, f.UnpushedUnknown),
+		Uncommitted: known(f.Dirty, f.DirtyUnknown), LastActive: timePtr(f.LastActive),
+	}
+	if f.PR != nil && f.PR.State == "MERGED" {
+		d.CommitsAfterMerge = known(f.AfterPR, f.UnpushedUnknown)
+	}
+	return d
 }
 
 func roundDuration(d time.Duration) string {
@@ -165,17 +195,23 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 			items = append(items, &Item{
 				Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
 				Verdict: Remove, ReasonCode: CodeWorktreeGone, Reason: "folder already gone; stale git record",
+				Details: Details{Branch: wt.Branch}, taskKey: wt.Path,
 				remove: func() error { _, err := gitx.Git(repo, "worktree", "prune"); return err },
 			})
 			continue
 		}
 		f := WorktreeFacts{Worktree: wt, Base: base}
-		status, _ := gitx.Git(wt.Path, "status", "--porcelain")
+		status, err := gitx.Git(wt.Path, "status", "--porcelain")
 		f.Dirty = countLines(status)
-		ahead, _ := gitx.Git(wt.Path, "rev-list", "--count", base+"..HEAD")
-		f.Ahead = atoiOr0(ahead)
-		unpushed, _ := gitx.Git(wt.Path, "rev-list", "--count", "HEAD", "--not", "--remotes")
-		f.Unpushed = atoiOr0(unpushed)
+		f.DirtyUnknown = err != nil
+		if base == "HEAD" {
+			f.AheadUnknown = true
+		} else {
+			ahead, err := gitx.Git(wt.Path, "rev-list", "--count", base+"..HEAD")
+			f.Ahead, f.AheadUnknown = atoiOr0(ahead), err != nil
+		}
+		unpushed, err := gitx.Git(wt.Path, "rev-list", "--count", "HEAD", "--not", "--remotes")
+		f.Unpushed, f.UnpushedUnknown = atoiOr0(unpushed), err != nil
 		if wt.Branch != "" {
 			f.PR = prs.forBranch(wt.Branch)
 		}
@@ -200,6 +236,7 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		it := &Item{
 			Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
 			Verdict: verdict, ReasonCode: code, Reason: reason,
+			Details: worktreeDetails(f), taskKey: wt.Path,
 		}
 		it.remove = func() error {
 			ref, err := removeWorktree(repo, wt, dirty)

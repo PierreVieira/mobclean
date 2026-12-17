@@ -49,6 +49,10 @@ func TestDecideWorktree(t *testing.T) {
 			facts(func(f *WorktreeFacts) {}), Review, "pushed branch without a PR", CodePushedNoPR},
 		{"locked is kept even when merged",
 			facts(func(f *WorktreeFacts) { f.PR = merged; f.Locked = true }), Keep, "locked", CodeLocked},
+		{"counts git could not give need review, even when merged",
+			facts(func(f *WorktreeFacts) { f.PR = merged; f.DirtyUnknown = true }), Review, "git could not count", CodeGitUnreadable},
+		{"no default branch to count from needs review",
+			facts(func(f *WorktreeFacts) { f.Ahead = 0; f.AheadUnknown = true; f.Base = "HEAD" }), Review, "no default branch", CodeGitUnreadable},
 		{"in use is kept even when merged",
 			facts(func(f *WorktreeFacts) { f.PR = merged; f.InUseBy = "java (pid 1)" }), Keep, "in use by java", CodeInUse},
 	}

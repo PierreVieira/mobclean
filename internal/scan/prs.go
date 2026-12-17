@@ -11,6 +11,10 @@ type PR struct {
 	State       string `json:"state"` // OPEN, MERGED or CLOSED
 	HeadRefName string `json:"headRefName"`
 	HeadRefOid  string `json:"headRefOid"`
+	URL         string `json:"url"`
+	// MergedAt is read as text, so an odd value can't make the whole list
+	// unreadable: it is only shown, never decided on.
+	MergedAt string `json:"mergedAt"`
 }
 
 // PRIndex finds the newest PR of a branch, or of a task slug.
@@ -29,7 +33,7 @@ func loadPRs(repo string, limit int) PRIndex {
 		return idx
 	}
 	out, err := gitx.Run(repo, nil, "gh", "pr", "list", "--state", "all", "--limit", itoa(limit),
-		"--json", "number,state,headRefName,headRefOid")
+		"--json", "number,state,headRefName,headRefOid,url,mergedAt")
 	if err != nil {
 		return idx
 	}

@@ -59,7 +59,11 @@ type Item struct {
 	// Device is how to make a removed emulator or simulator again. Left out
 	// of scan output (an emulator's whole config.ini); clean and history carry it.
 	Device *DeviceConfig `json:"-"`
+	// Details are the facts behind the verdict, by category.
+	Details Details `json:"details"`
 
+	// taskKey groups the items of one task, for Details.Linked.
+	taskKey string
 	// remove deletes the item. Nil for items that are only reported.
 	remove func() error
 	// recreated marks a KEEP that an explicit --id may still remove: the user

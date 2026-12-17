@@ -14,6 +14,9 @@ type Task struct {
 	Leaving  bool   // that worktree is being removed in this run
 	Branch   bool   // a local branch of it still exists
 	PR       *PR    // its newest PR
+	// Key groups the items of the task for Details.Linked: the path of its
+	// worktree, live or gone, so a worktree and its devices share it.
+	Key string
 }
 
 type TaskIndex map[string]*Task
@@ -36,9 +39,24 @@ func (t TaskIndex) addWorktree(f WorktreeFacts, verdict Verdict) {
 	for _, s := range slugs {
 		task := t.get(s)
 		task.Worktree = f.Path
+		task.Key = f.Path
 		task.Leaving = verdict == Remove
 		if f.PR != nil {
 			task.PR = f.PR
+		}
+	}
+}
+
+// addGoneWorktree registers a worktree whose folder is gone, only so its
+// devices link to its record: it decides nothing.
+func (t TaskIndex) addGoneWorktree(path, branch string) {
+	slugs := []string{slugOfPath(path)}
+	if branch != "" {
+		slugs = append(slugs, branchSlug(branch))
+	}
+	for _, s := range slugs {
+		if task := t.get(s); task.Key == "" {
+			task.Key = path
 		}
 	}
 }
