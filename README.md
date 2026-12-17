@@ -1,0 +1,118 @@
+# mobclean
+
+Free the disk that AI coding agents fill on a mobile developer's Mac.
+
+Agents such as Claude Code, Codex, Cursor and Antigravity work in a git worktree per task. On a
+mobile project each of those tasks also leaves its own build output, sometimes an Android
+emulator or an iOS simulator, and Xcode DerivedData behind. Repeat that a few dozen times and the
+disk is full. mobclean removes what is **provably** safe to remove, and shows you the rest.
+
+```text
+$ mobclean scan --scan-dir ~/StudioProjects --device-prefix MyApp_
+
+Git worktrees
+  REMOVE    9.3G  bp-hero                         PR #806 merged
+  REMOVE    1.3G  watch-page-android-wide         PR #998 merged
+  REVIEW    2.3G  bump-compose                    2 unpushed commit(s), no PR
+  KEEP      5.8G  episode-vote                    PR #1020 open
+  KEEP      4.1G  first-sync-indicator            in use by java (pid 4242)
+
+Android emulators
+  REMOVE    1.8G  MyApp_watch_page_android_wide   its task's PR #998 merged
+  KEEP      2.2G  MyApp_episode_vote              its task's PR #1020 is open
+
+Old toolchain versions
+  REMOVE   21.3G  .gradle/caches/9.8.2            Gradle 9.8.2 caches; no scanned repository uses that version
+  REVIEW    2.5G  Library/Application Support/Google/AndroidStudio2026.1.1  settings and plugins of an Android Studio version you upgraded from
+
+REMOVE frees 33.7G. REVIEW holds 4.8G more (--include-review).
+```
+
+## What makes it different
+
+- **Decides by the pull request, not by git ancestry.** Squash and rebase merges never look merged
+  to git, so most tools either miss them or ask you about every one. mobclean asks `gh` for the
+  PR state, and still flags commits made after the PR merged that never reached a remote.
+- **Follows the task to its devices.** An emulator or simulator named after a task
+  (`MyApp_<task>`) is removed when that task's PR merged or its worktree goes, and kept while the
+  task is alive. With `--device-prefix`, a device whose task left no worktree, branch or PR at all
+  goes too.
+- **Mobile toolchains.** DerivedData of projects that no longer exist, Android Studio versions you
+  upgraded from, system images no emulator uses, and Gradle versions no repository uses. It never
+  wipes the live caches of what you use: that only buys a slow next build.
+- **Never removes what is in use**: a worktree with a process working in it, or an app still
+  running from its build, a locked worktree, a running emulator, a booted simulator.
+- **Nothing is lost by accident.** Uncommitted work in a worktree is saved as a commit under
+  `refs/mobclean/*` before the folder goes; branches of unmerged work are kept.
+
+## Install
+
+```bash
+go install github.com/PierreVieira/mobclean@latest
+```
+
+Needs macOS, git, and [`gh`](https://cli.github.com) signed in (without it, squash-merged worktrees
+show as REVIEW).
+
+## Use
+
+```bash
+mobclean                                   # scan the repository you are in (changes nothing)
+mobclean scan --scan-dir ~/StudioProjects  # every repository in a folder
+mobclean clean                             # remove the REMOVE items, after a confirmation
+mobclean clean --include-review            # also the REVIEW items
+mobclean clean --match watch-page --yes    # only matching items, no prompt
+mobclean scan --json                       # for scripts and agents
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--repo DIR` | Repository to scan (repeatable). Default: the one you are in. |
+| `--scan-dir DIR` | Scan every repository directly inside DIR (repeatable). |
+| `--device-prefix P` | Devices named `P<task>` are task devices, e.g. `MyApp_`. Without it, mobclean matches device names to task names on its own and leaves unmatched devices alone. |
+| `--worktree-dir DIR` | Extra folder, relative to a repo, where agents put worktrees. `.claude/worktrees` and `.worktrees` are always checked. |
+| `--min-idle 24h` | Keep a worktree with no commits yet if it was active this recently. |
+| `--keep-branches` | Keep the local branch of a removed merged worktree. |
+| `--all` | Also list devices and DerivedData that are kept. |
+
+Scan with `--scan-dir` over all your projects before removing Gradle versions: a version counts as
+used only if a scanned repository's wrapper names it.
+
+### Verdicts
+
+| Verdict | Meaning | `clean` |
+| --- | --- | --- |
+| REMOVE | The work is merged, pushed or rebuilt on demand. | Removed |
+| REVIEW | Removing may lose something: uncommitted changes, unpushed commits, settings, a download. | Only with `--include-review` |
+| KEEP | In use, running, locked, or its task is still open. | Never |
+
+### What it looks at
+
+| Category | REMOVE when | REVIEW when |
+| --- | --- | --- |
+| Git worktrees | PR merged; or no commits beyond the default branch and idle for `--min-idle` | PR closed; unpushed commits; uncommitted changes; commits after the PR merged |
+| Leftover folders in `.claude/worktrees`, `.worktrees` | empty shells git no longer tracks | folders with files that are not worktrees |
+| Android emulators (AVDs) | the task's PR merged or closed, or its worktree is being removed | the task left nothing but its name |
+| iOS simulators | same as emulators | the simulator's runtime is unavailable |
+| Xcode DerivedData | its project folder no longer exists | |
+| Android Studio | caches and logs of versions you upgraded from | settings and plugins of those versions |
+| Android SDK system images | | no AVD uses them |
+| Gradle | `caches/<v>`, `daemon/<v>`, `wrapper/dists/gradle-<v>` of versions no scanned repository uses | those versions ran in the last two weeks |
+| Agent data | | Antigravity browser recordings and backups |
+
+Restoring uncommitted work saved by mobclean:
+
+```bash
+git for-each-ref refs/mobclean/
+git worktree add ../restored refs/mobclean/<name>-<time>
+```
+
+## Agent skill
+
+[`skills/mobclean/SKILL.md`](skills/mobclean/SKILL.md) teaches Claude Code (or any agent that reads
+skills) to run the scan, show you the report and remove only what you approve. Copy it into
+`~/.claude/skills/mobclean/`.
+
+## License
+
+MIT

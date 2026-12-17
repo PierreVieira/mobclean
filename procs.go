@@ -1,0 +1,95 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+// ProcessIndex knows which processes work where, so nothing in use is removed.
+type ProcessIndex struct {
+	cwds     []procCwd
+	commands []string
+	exes     []procCwd // cwd holds the executable path
+}
+
+type procCwd struct {
+	pid, name, cwd string
+}
+
+func loadProcesses() ProcessIndex {
+	var idx ProcessIndex
+	if out, err := run("", nil, "lsof", "-a", "-d", "cwd", "-F", "pcn"); err == nil || out != "" {
+		idx.cwds = parseLsofCwds(out)
+	}
+	if out, err := run("", nil, "ps", "-axo", "command="); err == nil {
+		idx.commands = strings.Split(out, "\n")
+	}
+	if out, err := run("", nil, "ps", "-axo", "pid=,comm="); err == nil {
+		idx.exes = parsePsExes(out)
+	}
+	return idx
+}
+
+// parseLsofCwds reads `lsof -F pcn` output: p<pid>, c<command>, n<path> lines.
+func parseLsofCwds(out string) []procCwd {
+	var res []procCwd
+	var cur procCwd
+	for _, line := range strings.Split(out, "\n") {
+		if line == "" {
+			continue
+		}
+		switch line[0] {
+		case 'p':
+			cur = procCwd{pid: line[1:]}
+		case 'c':
+			cur.name = line[1:]
+		case 'n':
+			cur.cwd = line[1:]
+			res = append(res, cur)
+		}
+	}
+	return res
+}
+
+// parsePsExes reads `ps -axo pid=,comm=`, where comm is the executable's path.
+func parsePsExes(out string) []procCwd {
+	var res []procCwd
+	for _, line := range strings.Split(out, "\n") {
+		pid, exe, ok := strings.Cut(strings.TrimSpace(line), " ")
+		if ok {
+			exe = strings.TrimSpace(exe)
+			res = append(res, procCwd{pid: pid, name: exe[strings.LastIndex(exe, "/")+1:], cwd: exe})
+		}
+	}
+	return res
+}
+
+// inside names a process working in dir, or an app built there and still running
+// from it (an agent that launched the app to check a screen and left it open).
+func (p ProcessIndex) inside(dir string) string {
+	for _, c := range p.cwds {
+		if c.cwd == dir || strings.HasPrefix(c.cwd, dir+"/") {
+			return fmt.Sprintf("%s (pid %s)", c.name, c.pid)
+		}
+	}
+	for _, c := range p.exes {
+		if strings.HasPrefix(c.cwd, dir+"/") {
+			return fmt.Sprintf("%s, an app running from its build (pid %s)", c.name, c.pid)
+		}
+	}
+	return ""
+}
+
+// emulatorRunning tells whether an Android emulator runs this AVD.
+func (p ProcessIndex) emulatorRunning(avd string) bool {
+	for _, cmd := range p.commands {
+		if !strings.Contains(cmd, "emulator") && !strings.Contains(cmd, "qemu") {
+			continue
+		}
+		if strings.Contains(cmd, "-avd "+avd+" ") || strings.HasSuffix(cmd, "-avd "+avd) ||
+			strings.Contains(cmd, "@"+avd+" ") || strings.HasSuffix(cmd, "@"+avd) {
+			return true
+		}
+	}
+	return false
+}

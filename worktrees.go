@@ -1,0 +1,316 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+// Worktree is one entry of `git worktree list --porcelain`.
+type Worktree struct {
+	Path     string
+	Head     string
+	Branch   string // short name, empty when detached
+	Locked   bool
+	Prunable bool
+	Main     bool
+}
+
+func parseWorktrees(porcelain string) []Worktree {
+	var out []Worktree
+	var cur *Worktree
+	for _, line := range strings.Split(porcelain, "\n") {
+		key, value, _ := strings.Cut(line, " ")
+		switch key {
+		case "worktree":
+			out = append(out, Worktree{Path: value, Main: len(out) == 0})
+			cur = &out[len(out)-1]
+		case "HEAD":
+			cur.Head = value
+		case "branch":
+			cur.Branch = strings.TrimPrefix(value, "refs/heads/")
+		case "locked":
+			cur.Locked = true
+		case "prunable":
+			cur.Prunable = true
+		}
+	}
+	return out
+}
+
+// WorktreeFacts is what the verdict is decided from.
+type WorktreeFacts struct {
+	Worktree
+	Base       string    // e.g. origin/main
+	Dirty      int       // uncommitted or untracked files
+	Ahead      int       // commits not in Base
+	Unpushed   int       // commits on no remote branch
+	AfterPR    int       // commits on neither the merged PR's head nor a remote
+	PR         *PR       // newest PR of the branch, if any
+	InUseBy    string    // a process working inside it
+	LastActive time.Time // last commit, checkout or index change
+}
+
+// decideWorktree is the heart of mobclean: a worktree goes only when its work
+// is safe elsewhere. Squash merges are detected by the PR state, not by ancestry.
+func decideWorktree(f WorktreeFacts, now time.Time, minIdle time.Duration) (Verdict, string) {
+	switch {
+	case f.Locked:
+		return Keep, "locked"
+	case f.InUseBy != "":
+		return Keep, "in use by " + f.InUseBy
+	}
+
+	done, reason := false, ""
+	switch {
+	case f.PR != nil && f.PR.State == "OPEN":
+		return Keep, fmt.Sprintf("PR #%d open", f.PR.Number)
+	case f.PR != nil && f.PR.State == "MERGED":
+		if f.AfterPR > 0 {
+			return Review, fmt.Sprintf("PR #%d merged, but %d commit(s) made after it were never pushed", f.PR.Number, f.AfterPR)
+		}
+		done, reason = true, fmt.Sprintf("PR #%d merged", f.PR.Number)
+	case f.Ahead == 0:
+		if idle := now.Sub(f.LastActive); idle < minIdle {
+			return Keep, fmt.Sprintf("no commits yet, active %s ago", roundDuration(idle))
+		}
+		done, reason = true, "no commits beyond "+f.Base
+	case f.PR != nil && f.PR.State == "CLOSED":
+		return Review, fmt.Sprintf("PR #%d closed without merging", f.PR.Number)
+	case f.Unpushed > 0:
+		return Review, fmt.Sprintf("%d unpushed commit(s), no PR", f.Unpushed)
+	default:
+		return Review, "pushed branch without a PR"
+	}
+
+	if done && f.Dirty > 0 {
+		return Review, fmt.Sprintf("%s, but %d uncommitted change(s)", reason, f.Dirty)
+	}
+	return Remove, reason
+}
+
+func roundDuration(d time.Duration) string {
+	switch {
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	default:
+		return fmt.Sprintf("%dd", int(d.Hours()/24))
+	}
+}
+
+// baseRef is the remote default branch, e.g. origin/main.
+func baseRef(repo string) string {
+	if ref, err := git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"); err == nil && ref != "" {
+		return ref
+	}
+	for _, ref := range []string{"origin/main", "origin/master", "main", "master"} {
+		if _, err := git(repo, "rev-parse", "--verify", "--quiet", ref); err == nil {
+			return ref
+		}
+	}
+	return "HEAD"
+}
+
+func countLines(s string) int {
+	if s == "" {
+		return 0
+	}
+	return len(strings.Split(s, "\n"))
+}
+
+func atoiOr0(s string) int {
+	n, _ := strconv.Atoi(strings.TrimSpace(s))
+	return n
+}
+
+// lastActive is the newest of the worktree's git metadata changes (commits,
+// checkouts, staging), which an agent touches whenever it works there.
+func lastActive(wtPath string) time.Time {
+	gitDir, err := git(wtPath, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return time.Time{}
+	}
+	var newest time.Time
+	for _, name := range []string{"HEAD", "index", "logs/HEAD"} {
+		if st, err := os.Stat(filepath.Join(gitDir, name)); err == nil && st.ModTime().After(newest) {
+			newest = st.ModTime()
+		}
+	}
+	return newest
+}
+
+// scanWorktrees reports every linked worktree of repo.
+func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) ([]*Item, []WorktreeFacts) {
+	out, err := git(repo, "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil, nil
+	}
+	base := baseRef(repo)
+	var items []*Item
+	var facts []WorktreeFacts
+	for _, wt := range parseWorktrees(out) {
+		if wt.Main {
+			continue
+		}
+		if wt.Prunable {
+			items = append(items, &Item{
+				Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
+				Verdict: Remove, Reason: "folder already gone; stale git record",
+				remove: func() error { _, err := git(repo, "worktree", "prune"); return err },
+			})
+			continue
+		}
+		f := WorktreeFacts{Worktree: wt, Base: base}
+		status, _ := git(wt.Path, "status", "--porcelain")
+		f.Dirty = countLines(status)
+		ahead, _ := git(wt.Path, "rev-list", "--count", base+"..HEAD")
+		f.Ahead = atoiOr0(ahead)
+		unpushed, _ := git(wt.Path, "rev-list", "--count", "HEAD", "--not", "--remotes")
+		f.Unpushed = atoiOr0(unpushed)
+		if wt.Branch != "" {
+			f.PR = prs.forBranch(wt.Branch)
+		}
+		if f.PR != nil && f.PR.State == "MERGED" && f.Head != f.PR.HeadRefOid {
+			// Why: a squash-merged branch is usually deleted from the remote, so its own
+			// commits look unpushed; only commits beyond the PR's head are really at risk.
+			if n, err := git(wt.Path, "rev-list", "--count", "HEAD", "--not", f.PR.HeadRefOid, "--remotes"); err == nil {
+				f.AfterPR = atoiOr0(n)
+			} else {
+				f.AfterPR = f.Unpushed
+			}
+		}
+		f.InUseBy = procs.inside(wt.Path)
+		f.LastActive = lastActive(wt.Path)
+		facts = append(facts, f)
+
+		verdict, reason := decideWorktree(f, time.Now(), opts.MinIdle)
+		dirty := f.Dirty > 0
+		// Why: like a finished task, a worktree whose work is merged takes its branch
+		// with it; a REVIEW one keeps it, since the branch is where its commits live.
+		deleteBranch := verdict == Remove && wt.Branch != "" && !opts.KeepBranches
+		items = append(items, &Item{
+			Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
+			Verdict: verdict, Reason: reason,
+			remove: func() error {
+				if err := removeWorktree(repo, wt, dirty); err != nil {
+					return err
+				}
+				if deleteBranch {
+					// -D: a squash-merged branch never looks merged to git.
+					_, err := git(repo, "branch", "-D", wt.Branch)
+					return err
+				}
+				return nil
+			},
+		})
+	}
+	return items, facts
+}
+
+// removeWorktree deletes a worktree. Uncommitted work is first saved as a commit
+// under refs/mobclean/, so `git worktree add <dir> <ref>` brings it back.
+func removeWorktree(repo string, wt Worktree, dirty bool) error {
+	if dirty {
+		ref, err := backupWorktree(wt)
+		if err != nil {
+			return fmt.Errorf("backing up uncommitted work: %w", err)
+		}
+		fmt.Printf("  saved uncommitted work of %s to %s\n", filepath.Base(wt.Path), ref)
+	}
+	if _, err := git(repo, "worktree", "remove", "--force", "--force", wt.Path); err != nil {
+		return err
+	}
+	_, err := git(repo, "worktree", "prune")
+	return err
+}
+
+func backupWorktree(wt Worktree) (string, error) {
+	tmp, err := os.CreateTemp("", "mobclean-index-*")
+	if err != nil {
+		return "", err
+	}
+	tmp.Close()
+	defer os.Remove(tmp.Name())
+	env := []string{"GIT_INDEX_FILE=" + tmp.Name()}
+	if _, err := run(wt.Path, env, "git", "read-tree", "HEAD"); err != nil {
+		return "", err
+	}
+	if _, err := run(wt.Path, env, "git", "add", "-A"); err != nil {
+		return "", err
+	}
+	tree, err := run(wt.Path, env, "git", "write-tree")
+	if err != nil {
+		return "", err
+	}
+	commit, err := git(wt.Path, "commit-tree", tree, "-p", "HEAD", "-m", "mobclean: uncommitted work of "+wt.Path)
+	if err != nil {
+		return "", err
+	}
+	ref := fmt.Sprintf("refs/mobclean/%s-%s", slug(filepath.Base(wt.Path)), time.Now().Format("20060102-150405"))
+	if _, err := git(wt.Path, "update-ref", ref, commit); err != nil {
+		return "", err
+	}
+	return ref, nil
+}
+
+// scanLeftovers finds folders in the agents' worktree dirs that git no longer
+// knows, such as the empty shells some agents leave after removing a worktree.
+func scanLeftovers(repo string, dirs []string) []*Item {
+	registered := map[string]bool{}
+	if out, err := git(repo, "worktree", "list", "--porcelain"); err == nil {
+		for _, wt := range parseWorktrees(out) {
+			registered[wt.Path] = true
+		}
+	}
+	var items []*Item
+	for _, rel := range dirs {
+		parent := filepath.Join(repo, rel)
+		entries, err := os.ReadDir(parent)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			path := filepath.Join(parent, e.Name())
+			if !e.IsDir() || registered[path] {
+				continue
+			}
+			if hasNoFiles(path) {
+				items = append(items, &Item{
+					Category: CatLeftover, Name: filepath.Join(rel, e.Name()), Path: path,
+					Verdict: Remove, Reason: "empty folder git no longer tracks",
+					remove: func() error { return os.RemoveAll(path) },
+				})
+			} else {
+				items = append(items, &Item{
+					Category: CatLeftover, Name: filepath.Join(rel, e.Name()), Path: path,
+					Verdict: Review, Reason: "folder with files that is not a git worktree",
+					remove: func() error { return os.RemoveAll(path) },
+				})
+			}
+		}
+	}
+	return items
+}
+
+func hasNoFiles(dir string) bool {
+	empty := true
+	_ = filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+		if err != nil {
+			empty = false
+			return filepath.SkipAll
+		}
+		if !d.IsDir() {
+			empty = false
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return empty
+}

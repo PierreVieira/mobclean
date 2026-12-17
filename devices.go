@@ -1,0 +1,196 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func slugOfPath(p string) string { return slug(filepath.Base(p)) }
+
+func home() string {
+	h, _ := os.UserHomeDir()
+	return h
+}
+
+// avdHome follows the emulator's own lookup order.
+func avdHome() string {
+	if d := os.Getenv("ANDROID_AVD_HOME"); d != "" {
+		return d
+	}
+	if d := os.Getenv("ANDROID_USER_HOME"); d != "" {
+		return filepath.Join(d, "avd")
+	}
+	return filepath.Join(home(), ".android", "avd")
+}
+
+// scanAVDs reports Android emulators made for a task (BiblePlanner_<task>, ...).
+func scanAVDs(tasks TaskIndex, procs ProcessIndex, opts Options) []*Item {
+	dir := avdHome()
+	inis, _ := filepath.Glob(filepath.Join(dir, "*.ini"))
+	var items []*Item
+	for _, ini := range inis {
+		name := strings.TrimSuffix(filepath.Base(ini), ".ini")
+		avdPath := iniValue(ini, "path")
+		if avdPath == "" {
+			avdPath = filepath.Join(dir, name+".avd")
+		}
+		slugs := deviceTaskSlugs(name, opts.DevicePrefixes)
+		prefixed := len(opts.DevicePrefixes) > 0 && len(slugs) > 0
+		task := tasks.find(slugs)
+		verdict, reason := decideDevice(task, procs.emulatorRunning(name), prefixed)
+		if task == nil && !prefixed && !opts.All {
+			continue
+		}
+		items = append(items, &Item{
+			Category: CatAVD, Name: name, Path: avdPath, Verdict: verdict, Reason: reason,
+			remove: func() error {
+				if err := os.RemoveAll(avdPath); err != nil {
+					return err
+				}
+				return os.Remove(ini)
+			},
+		})
+	}
+	return items
+}
+
+func iniValue(path, key string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		k, v, ok := strings.Cut(sc.Text(), "=")
+		if ok && strings.TrimSpace(k) == key {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+type simDevice struct {
+	UDID        string `json:"udid"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	IsAvailable bool   `json:"isAvailable"`
+	Error       string `json:"availabilityError"`
+	DataPath    string `json:"dataPath"`
+}
+
+func parseSimctl(out string) []simDevice {
+	var parsed struct {
+		Devices map[string][]simDevice `json:"devices"`
+	}
+	if json.Unmarshal([]byte(out), &parsed) != nil {
+		return nil
+	}
+	var res []simDevice
+	for _, devs := range parsed.Devices {
+		res = append(res, devs...)
+	}
+	return res
+}
+
+// scanSimulators reports simulators whose runtime is gone and simulators made for a task.
+func scanSimulators(tasks TaskIndex, opts Options) []*Item {
+	if !hasCommand("xcrun") {
+		return nil
+	}
+	out, err := run("", nil, "xcrun", "simctl", "list", "devices", "--json")
+	if err != nil {
+		return nil
+	}
+	var items []*Item
+	for _, d := range parseSimctl(out) {
+		var verdict Verdict
+		var reason string
+		slugs := deviceTaskSlugs(d.Name, opts.DevicePrefixes)
+		prefixed := len(opts.DevicePrefixes) > 0 && len(slugs) > 0
+		task := tasks.find(slugs)
+		switch {
+		case !d.IsAvailable:
+			// Why: an unmounted runtime image also reports this, and it can come back;
+			// deleting a simulator is final, so a person decides.
+			verdict, reason = Review, "unavailable ("+d.Error+"); reinstalling its runtime would bring it back"
+		case task != nil || prefixed:
+			verdict, reason = decideDevice(task, d.State == "Booted", prefixed)
+		case opts.All:
+			verdict, reason = Keep, "not tied to a task"
+		default:
+			continue
+		}
+		dir := filepath.Dir(d.DataPath)
+		if d.DataPath == "" {
+			dir = filepath.Join(home(), "Library", "Developer", "CoreSimulator", "Devices", d.UDID)
+		}
+		udid := d.UDID
+		items = append(items, &Item{
+			Category: CatSimulator, Name: d.Name, Path: dir, Verdict: verdict, Reason: reason,
+			remove: func() error { _, err := run("", nil, "xcrun", "simctl", "delete", udid); return err },
+		})
+	}
+	return items
+}
+
+// scanDerivedData reports DerivedData folders whose project no longer exists,
+// which is what removed worktrees leave behind in Xcode's shared folder.
+func scanDerivedData(opts Options) []*Item {
+	root := filepath.Join(home(), "Library", "Developer", "Xcode", "DerivedData")
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil
+	}
+	var items []*Item
+	for _, e := range entries {
+		dir := filepath.Join(root, e.Name())
+		plist := filepath.Join(dir, "info.plist")
+		if _, err := os.Stat(plist); err != nil {
+			continue
+		}
+		ws, err := run("", nil, "plutil", "-extract", "WorkspacePath", "raw", "-o", "-", plist)
+		if err != nil || ws == "" {
+			continue
+		}
+		verdict, reason := Keep, "project still exists"
+		if _, err := os.Stat(ws); os.IsNotExist(err) {
+			verdict, reason = Remove, "its project is gone: "+ws
+		} else if !opts.All {
+			continue
+		}
+		items = append(items, &Item{
+			Category: CatDerivedData, Name: e.Name(), Path: dir, Verdict: verdict, Reason: reason,
+			remove: func() error { return os.RemoveAll(dir) },
+		})
+	}
+	return items
+}
+
+// scanAgentData reports what AI agents keep outside repositories that is large
+// and rarely needed again. It is always left for review.
+func scanAgentData() []*Item {
+	h := home()
+	known := []struct{ path, reason string }{
+		{filepath.Join(h, ".gemini", "antigravity", "browser_recordings"), "Antigravity's recordings of its browser sessions"},
+	}
+	backups, _ := filepath.Glob(filepath.Join(h, ".gemini", "antigravity-backup*"))
+	for _, b := range backups {
+		known = append(known, struct{ path, reason string }{b, "an old Antigravity backup"})
+	}
+	var items []*Item
+	for _, k := range known {
+		if _, err := os.Stat(k.path); err != nil {
+			continue
+		}
+		p := k.path
+		items = append(items, &Item{
+			Category: CatAgentData, Name: strings.TrimPrefix(p, h+"/"), Path: p, Verdict: Review, Reason: k.reason,
+			remove: func() error { return os.RemoveAll(p) },
+		})
+	}
+	return items
+}
