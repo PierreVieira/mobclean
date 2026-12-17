@@ -51,29 +51,29 @@ mobclean runs on macOS and needs git and [`gh`](https://cli.github.com) signed i
 (`gh auth login`). Without `gh` signed in, or for a repository with no GitHub remote,
 squash-merged worktrees show as REVIEW.
 
-It is written in [Go](https://go.dev) and installed with Go's own tool, so you need Go first.
+With [Homebrew](https://brew.sh):
 
-1. Install Go 1.26.4 or newer, with [Homebrew](https://brew.sh) or the installer on
-   [go.dev/dl](https://go.dev/dl/):
+```bash
+brew install pierrevieira/tap/mobclean
+```
 
-   ```bash
-   brew install go
-   ```
+Update with `brew upgrade mobclean`.
 
-2. Install mobclean:
+### From source
 
-   ```bash
-   go install github.com/PierreVieira/mobclean@latest
-   ```
+If you'd rather build it, you need [Go](https://go.dev) 1.26.4 or newer
+(`brew install go`, or the installer on [go.dev/dl](https://go.dev/dl/)):
 
-3. `go install` puts the binary in `~/go/bin`. If `mobclean` is not found, add that folder to
-   your `PATH` in `~/.zshrc`, then open a new terminal (or run `source ~/.zshrc`):
+```bash
+go install github.com/PierreVieira/mobclean@latest
+```
 
-   ```bash
-   export PATH="$PATH:$HOME/go/bin"
-   ```
+`go install` puts the binary in `~/go/bin`. If `mobclean` is not found, add that folder to your
+`PATH` in `~/.zshrc`, then open a new terminal (or run `source ~/.zshrc`):
 
-To update, run the `go install` line again.
+```bash
+export PATH="$PATH:$HOME/go/bin"
+```
 
 ## Use
 
