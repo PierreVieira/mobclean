@@ -82,9 +82,7 @@ func JSON(w io.Writer, items []*scan.Item) error {
 	for _, it := range items {
 		rows = append(rows, row{Item: it, Verdict: it.Verdict.String()})
 	}
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	return enc.Encode(rows)
+	return WriteJSON(w, rows)
 }
 
 // Removed is an item clean deleted.
@@ -93,6 +91,8 @@ type Removed struct {
 	Name  string `json:"name"`
 	Path  string `json:"path"`
 	Bytes int64  `json:"bytes"`
+	// BackupRef is where a worktree's uncommitted work was saved.
+	BackupRef string `json:"backup_ref,omitempty"`
 }
 
 // Failed is an item clean tried and could not delete.
@@ -115,7 +115,7 @@ type CleanResult struct {
 	Error      string `json:"error,omitempty"`
 }
 
-// WriteJSON prints any value as indented JSON, with empty lists as [].
+// WriteJSON prints any value as indented JSON.
 func WriteJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")

@@ -3,13 +3,35 @@ package scan
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"strconv"
+	"syscall"
 )
 
+// categoryKeys are fixed, so rewording a category's heading keeps its IDs.
+var categoryKeys = map[Category]string{
+	CatWorktree: "worktree", CatLeftover: "leftover", CatAVD: "avd", CatSimulator: "simulator",
+	CatDerivedData: "deriveddata", CatXcode: "xcode", CatToolchain: "toolchain", CatAgentData: "agentdata",
+}
+
 // itemID is stable across scans as long as the item stays where it is, so a
-// scan's IDs can be passed to a later clean.
-func itemID(c Category, path string) string {
-	sum := sha256.Sum256([]byte(string(c) + "\x00" + path))
+// scan's IDs can be passed to a later clean. The inode is part of it: a folder
+// removed and made again at the same path is a new item a stale ID must not
+// reach.
+func itemID(c Category, path string, inode uint64) string {
+	key := categoryKeys[c]
+	if key == "" {
+		key = string(c)
+	}
+	sum := sha256.Sum256([]byte(key + "\x00" + path + "\x00" + strconv.FormatUint(inode, 10)))
 	return hex.EncodeToString(sum[:6])
+}
+
+func inodeOf(path string) uint64 {
+	var st syscall.Stat_t
+	if syscall.Lstat(path, &st) != nil {
+		return 0
+	}
+	return uint64(st.Ino)
 }
 
 // Skip is a requested item clean leaves alone, and why.
@@ -42,7 +64,7 @@ func Select(items []*Item, ids []string, includeReview bool) (targets []*Item, s
 		case picked[id]:
 			continue
 		case it == nil:
-			skipped = append(skipped, Skip{ID: id, Reason: "not found: the item is gone, or the scan options differ from the scan that listed it"})
+			skipped = append(skipped, Skip{ID: id, Reason: "not found: the item is gone or was made again, or the scan options (--repo, --scan-dir) differ from the scan that listed it"})
 		case it.Verdict == Keep:
 			skipped = append(skipped, Skip{ID: id, Name: it.Name, Reason: "kept: " + it.Reason})
 		case !it.CanRemove():

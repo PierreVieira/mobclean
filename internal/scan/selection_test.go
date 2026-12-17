@@ -19,12 +19,15 @@ func names(items []*Item) []string {
 }
 
 func TestItemIDIsStableAndDistinct(t *testing.T) {
-	a := itemID(CatDerivedData, "/x/App-abc")
-	if a != itemID(CatDerivedData, "/x/App-abc") || len(a) != 12 {
+	a := itemID(CatDerivedData, "/x/App-abc", 7)
+	if a != itemID(CatDerivedData, "/x/App-abc", 7) || len(a) != 12 {
 		t.Fatalf("unstable or wrong length: %q", a)
 	}
-	if a == itemID(CatDerivedData, "/x/App-abd") || a == itemID(CatToolchain, "/x/App-abc") {
+	if a == itemID(CatDerivedData, "/x/App-abd", 7) || a == itemID(CatToolchain, "/x/App-abc", 7) {
 		t.Fatal("a different path or category must give a different id")
+	}
+	if a == itemID(CatDerivedData, "/x/App-abc", 8) {
+		t.Fatal("a folder made again at the same path (a new inode) must get a new id")
 	}
 }
 

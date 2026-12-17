@@ -100,6 +100,7 @@ mobclean clean --id 56dfee93291d --yes --json  # and print what was removed as J
 | `--sim-idle 720h` | List a simulator not tied to a task for review once it has not been booted for this long; `0` turns it off. |
 | `--keep-branches` | Keep the local branch of a removed merged worktree. |
 | `--all` | Also list devices and DerivedData that are kept. |
+| `--id ID` | `clean`: remove exactly this item, by the `id` a scan printed (repeatable, or comma-separated). See [Scripts and apps](#scripts-and-apps). |
 | `--no-discover` | Count only the scanned repositories as Gradle users, not every project Spotlight finds. |
 
 A Gradle version counts as used when the wrapper of any project on the Mac names it, or of one of

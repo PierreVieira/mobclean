@@ -196,40 +196,42 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		// Why: like a finished task, a worktree whose work is merged takes its branch
 		// with it; a REVIEW one keeps it, since the branch is where its commits live.
 		deleteBranch := verdict == Remove && wt.Branch != "" && !opts.KeepBranches
-		items = append(items, &Item{
+		it := &Item{
 			Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
 			Verdict: verdict, Reason: reason,
-			remove: func() error {
-				if err := removeWorktree(repo, wt, dirty); err != nil {
-					return err
-				}
-				if deleteBranch {
-					// -D: a squash-merged branch never looks merged to git.
-					_, err := gitx.Git(repo, "branch", "-D", wt.Branch)
-					return err
-				}
-				return nil
-			},
-		})
+		}
+		it.remove = func() error {
+			ref, err := removeWorktree(repo, wt, dirty)
+			it.BackupRef = ref
+			if err != nil {
+				return err
+			}
+			if deleteBranch {
+				// -D: a squash-merged branch never looks merged to git.
+				_, err := gitx.Git(repo, "branch", "-D", wt.Branch)
+				return err
+			}
+			return nil
+		}
+		items = append(items, it)
 	}
 	return items, facts
 }
 
 // removeWorktree deletes a worktree. Uncommitted work is first saved as a commit
 // under refs/mobclean/, so `git worktree add <dir> <ref>` brings it back.
-func removeWorktree(repo string, wt Worktree, dirty bool) error {
+// It returns the backup ref, "" when there was nothing to save.
+func removeWorktree(repo string, wt Worktree, dirty bool) (ref string, err error) {
 	if dirty {
-		ref, err := backupWorktree(wt)
-		if err != nil {
-			return fmt.Errorf("backing up uncommitted work: %w", err)
+		if ref, err = backupWorktree(wt); err != nil {
+			return "", fmt.Errorf("backing up uncommitted work: %w", err)
 		}
-		fmt.Printf("  saved uncommitted work of %s to %s\n", filepath.Base(wt.Path), ref)
 	}
 	if _, err := gitx.Git(repo, "worktree", "remove", "--force", "--force", wt.Path); err != nil {
-		return err
+		return ref, err
 	}
-	_, err := gitx.Git(repo, "worktree", "prune")
-	return err
+	_, err = gitx.Git(repo, "worktree", "prune")
+	return ref, err
 }
 
 func backupWorktree(wt Worktree) (string, error) {

@@ -94,7 +94,7 @@ func All(repos []string, opts Options) []*Item {
 	items = append(items, scanToolchain(repos, procs, opts, now)...)
 	items = append(items, scanAgentData()...)
 	for _, it := range items {
-		it.ID = itemID(it.Category, it.Path)
+		it.ID = itemID(it.Category, it.Path, inodeOf(it.Path))
 	}
 	return items
 }
