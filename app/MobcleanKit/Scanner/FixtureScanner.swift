@@ -11,6 +11,9 @@ import Foundation
 /// - `history.json`: what `history --json` prints. Missing: an empty history.
 /// - `recreate.json`, or `recreate-error.txt`: the result of recreating a device.
 /// - `disk.json`: the volume's name, free and total bytes. Missing: 257 of 994 GB free.
+/// - `system.json`: `{"github": GitHubStatus, "tools": ToolsStatus, "folders": {path: repositories}}`.
+///   Missing: gh signed in as "octocat", Xcode 27.3, the Android SDK and Spotlight found,
+///   20 repositories in any folder.
 ///
 /// Items a clean removed are gone from the next scan and are added to the history,
 /// so a flow plays out like it does with the CLI.
@@ -118,6 +121,40 @@ public actor FixtureScanner: ScannerClient {
         return DiskSpace(name: base.name, free: min(base.total, base.free + freed), total: base.total)
     }
 
+    private struct System: Decodable {
+        var github: GitHubStatus?
+        var tools: ToolsStatus?
+        var folders: [String: Int]?
+    }
+
+    private func system() -> System? {
+        (try? readIfPresent("system.json")).flatMap { $0 }.flatMap { try? JSONDecoder().decode(System.self, from: $0) }
+    }
+
+    public func inspect(folder: String) async -> FolderSummary {
+        guard let folders = system()?.folders else { return FolderSummary(exists: true, repositories: 20) }
+        return folders[folder].map { FolderSummary(exists: true, repositories: $0) } ?? FolderSummary(exists: false, repositories: 0)
+    }
+
+    public func gitHubStatus() async -> GitHubStatus {
+        system()?.github ?? GitHubStatus(installed: true, signedIn: true, account: "octocat")
+    }
+
+    public func tools() async -> ToolsStatus {
+        system()?.tools ?? ToolsStatus(xcode: "Xcode 27.3", androidSDK: "~/Library/Android/sdk", spotlight: true)
+    }
+
+    private var terminalLinked = false
+
+    public func terminalCommand() async -> TerminalCommandStatus {
+        terminalLinked ? .linked("/opt/homebrew/bin/mobclean") : .off
+    }
+
+    public func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus {
+        terminalLinked = on
+        return await terminalCommand()
+    }
+
     private func pause() async throws {
         if stepDelay > .zero { try await Task.sleep(for: stepDelay) }
     }
@@ -141,12 +178,19 @@ public actor FixtureScanner: ScannerClient {
 /// `-fixtures <folder>` launch argument names a folder, the CLI otherwise.
 public enum ScannerFactory {
     public static func make(environment: [String: String] = ProcessInfo.processInfo.environment,
-                            arguments: [String] = ProcessInfo.processInfo.arguments) -> any ScannerClient {
+                            arguments: [String] = ProcessInfo.processInfo.arguments,
+                            gitHubEnvironment: @escaping @Sendable () -> [String: String] = { [:] }) -> any ScannerClient {
         if let dir = fixtureDirectory(environment: environment, arguments: arguments) {
             let ms = Int(environment["MOBCLEAN_FIXTURE_DELAY_MS"] ?? "") ?? 0
             return FixtureScanner(directory: dir, stepDelay: .milliseconds(ms))
         }
-        return CLIScanner(locator: CLILocator(environment: environment))
+        return CLIScanner(locator: CLILocator(environment: environment), gitHubEnvironment: gitHubEnvironment)
+    }
+
+    /// Whether this launch runs on fixtures.
+    public static func usesFixtures(environment: [String: String] = ProcessInfo.processInfo.environment,
+                                    arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        fixtureDirectory(environment: environment, arguments: arguments) != nil
     }
 
     public static func fixtureDirectory(environment: [String: String], arguments: [String]) -> URL? {
@@ -157,5 +201,18 @@ public enum ScannerFactory {
             return URL(fileURLWithPath: dir, isDirectory: true)
         }
         return nil
+    }
+}
+
+/// GitHub's device flow answered from memory, for e2e on fixtures: a fixed code, then
+/// a token on the first poll.
+public struct FixtureHTTPClient: HTTPClient {
+    public init() {}
+
+    public func postForm(_ url: URL, _ form: [String: String]) async throws -> Data {
+        if url.path.hasSuffix("/device/code") {
+            return Data(#"{"device_code":"dc","user_code":"8F2C-71KD","verification_uri":"https://github.com/login/device","interval":1,"expires_in":900}"#.utf8)
+        }
+        return Data(#"{"access_token":"fixture-token","token_type":"bearer"}"#.utf8)
     }
 }

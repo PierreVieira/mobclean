@@ -15,10 +15,6 @@ struct MainWindow: View {
                 Detail()
             }
         }
-        .task {
-            // The scan reads the disk and the history as it starts and ends.
-            if case .idle = model.scanState { model.startScan() }
-        }
         .sheet(isPresented: Binding(get: { model.showsCleanSheet }, set: { if !$0 { model.closeCleanSheet() } })) {
             CleanSheet()
         }

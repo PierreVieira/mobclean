@@ -93,6 +93,21 @@ actor StubScanner: ScannerClient {
     func history() async throws -> [HistoryRecord] { historyRecords }
     func recreate(id: String) async throws -> RecreateResult { throw ScannerError.fixture("none") }
     func diskSpace() async -> DiskSpace? { disk }
+    var folderSummaries: [String: FolderSummary] = [:]
+    var github = GitHubStatus(installed: true, signedIn: true, account: "octocat")
+    func set(folders: [String: FolderSummary]) { folderSummaries = folders }
+    func set(github: GitHubStatus) { self.github = github }
+    func inspect(folder: String) async -> FolderSummary { folderSummaries[folder] ?? FolderSummary(exists: false, repositories: 0) }
+    func gitHubStatus() async -> GitHubStatus { github }
+    func tools() async -> ToolsStatus { ToolsStatus(xcode: "Xcode 27.3", androidSDK: nil, spotlight: false) }
+    var terminal: TerminalCommandStatus = .off
+    func terminalCommand() async -> TerminalCommandStatus { terminal }
+    func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus {
+        if on, case .unavailable = terminal { throw TerminalCommandError.noWritableFolder }
+        terminal = on ? .linked("/opt/homebrew/bin/mobclean") : .off
+        return terminal
+    }
+    func set(terminal: TerminalCommandStatus) { self.terminal = terminal }
 }
 
 @MainActor

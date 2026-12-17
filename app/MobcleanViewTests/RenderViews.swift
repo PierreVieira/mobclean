@@ -39,6 +39,17 @@ struct RenderViews {
         let empty = PreviewData.model("empty")
         await empty.scan()
         try await render(MainWindow().environment(empty), "empty", size: main)
+        let prefs = Preferences(defaults: UserDefaults(suiteName: "render-\(UUID())")!)
+        prefs.devicePrefixes = ["BiblePlanner_", "BlitzSplit_"]
+        let onboarding = OnboardingModel(preferences: prefs, scanner: model.scanner,
+                                         deviceFlow: GitHubDeviceFlow(clientID: "x", http: FixtureHTTPClient(), sleep: { _ in }),
+                                         tokens: MemoryTokenStore())
+        await onboarding.load()
+        let size = CGSize(width: 760, height: 640)
+        for step in OnboardingModel.Step.allCases {
+            try await render(OnboardingView {}.environment(onboarding), "onboarding-\(step.rawValue)", size: size)
+            onboarding.next()
+        }
         let problems = PreviewData.model("problems")
         await problems.scan()
         try await render(MainWindow().environment(problems), "problems", size: main)

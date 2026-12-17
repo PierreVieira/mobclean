@@ -40,6 +40,9 @@ public final class AppModel {
     public private(set) var lastScanOptions: ScanOptions?
     /// The last scan failed because the CLI is missing: skipping `git fetch` can't help.
     public private(set) var scanFailedForMissingCLI = false
+    /// When the last scan started, whether it finished or not: background scans wait
+    /// from it, so a failed scan doesn't stop them.
+    public private(set) var lastScanStarted: Date?
     /// How long the last finished scan took.
     public private(set) var lastScanDuration: Duration?
     /// The scan finished and the user has not looked at it yet.
@@ -68,10 +71,17 @@ public final class AppModel {
     /// How far the scanning screen's steps went; they only move forward.
     public private(set) var scanStepIndex = -1
 
-    public init(scanner: any ScannerClient, options: ScanOptions = ScanOptions()) {
+    /// The user's choices; when set, scans take their options from them.
+    public let preferences: Preferences?
+
+    public init(scanner: any ScannerClient, options: ScanOptions = ScanOptions(), preferences: Preferences? = nil) {
         self.scanner = scanner
         self.options = options
+        self.preferences = preferences
     }
+
+    /// What the next scan is told: the preferences' options, or `options`.
+    public var effectiveOptions: ScanOptions { preferences?.scanOptions ?? options }
 
     public var isScanning: Bool {
         if case .scanning = scanState { return true }
@@ -100,7 +110,7 @@ public final class AppModel {
         scanSectionsReached = []
         scanStepIndex = -1
         scanJustFinished = false
-        var opts = options
+        var opts = effectiveOptions
         opts.noFetch = opts.noFetch || noFetch
         let generation = scanGeneration
         scanTask = Task { await runScan(opts, generation: generation) }
@@ -122,6 +132,7 @@ public final class AppModel {
 
     private func runScan(_ opts: ScanOptions, generation: Int) async {
         let start = Date()
+        lastScanStarted = start
         if disk == nil { disk = await scanner.diskSpace() }
         do {
             let result = try await scanner.scan(options: opts) { [weak self] p in
@@ -131,11 +142,13 @@ public final class AppModel {
             lastScanOptions = opts
             scanFailedForMissingCLI = false
             previousReport = report
-            report = result
-            checked = Set(result.items.filter { $0.verdict == .remove && !unticked.contains($0.id) }.map(\.id))
+            let adjusted = Self.applyingChoices(result, tieDevicesToTasks: preferences?.tieDevicesToTasks ?? true,
+                                                gitHub: preferences?.gitHub ?? .cli)
+            report = adjusted
+            checked = Set(adjusted.items.filter { $0.verdict == .remove && !unticked.contains($0.id) }.map(\.id))
             focused = [:]
             lastScanDuration = .seconds(Date().timeIntervalSince(start))
-            scanState = .finished(result)
+            scanState = .finished(adjusted)
             scanJustFinished = true
             problemsDismissed = false
         } catch {
@@ -167,6 +180,10 @@ public final class AppModel {
 
     /// The user has seen the finished scan.
     public func acknowledgeScan() { scanJustFinished = false }
+
+    public func refreshDisk() async {
+        disk = await scanner.diskSpace()
+    }
 
     public func refreshDiskAndHistory() async {
         disk = await scanner.diskSpace()
@@ -271,7 +288,7 @@ public final class AppModel {
         guard case .cleaning(let start) = cleanState else { return }
         // The scan just fetched: the clean re-reads the repositories without fetching
         // again, with the folders and prefixes the scan used.
-        var opts = lastScanOptions ?? options
+        var opts = lastScanOptions ?? effectiveOptions
         opts.noFetch = true
         let items = start.items
         let summary: CleanSummary
@@ -320,6 +337,28 @@ public final class AppModel {
         } else {
             await refreshDiskAndHistory()
         }
+    }
+
+    /// The user's choices applied to a report. With devices not tied to tasks, a device
+    /// the CLI would remove because of its task (any `task_` code) is kept: the app only
+    /// ever makes the CLI's verdicts safer, never riskier. With GitHub off by choice,
+    /// the problems that say GitHub couldn't be read are not news.
+    static func applyingChoices(_ report: ScanReport, tieDevicesToTasks: Bool, gitHub: GitHubMode = .cli) -> ScanReport {
+        var r = report
+        if gitHub == .none {
+            r.problems.removeAll { $0.code == "gh_unavailable" || $0.code == "gh_missing" }
+        }
+        guard !tieDevicesToTasks else { return r }
+        r.items = r.items.map { item in
+            guard [.android, .ios].contains(item.section), item.verdict != .keep,
+                  item.reasonCode?.hasPrefix("task_") == true else { return item }
+            var kept = item
+            kept.verdict = .keep
+            kept.reason = String(localized: "tying devices to tasks is off")
+            kept.reasonCode = "tasks_off"
+            return kept
+        }
+        return r
     }
 
     static func outcome(of item: Item, in r: CleanResult) -> ItemOutcome {

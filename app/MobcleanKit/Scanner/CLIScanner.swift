@@ -1,29 +1,44 @@
 import Foundation
 
-/// Finds the mobclean binary. For now: `MOBCLEAN_CLI`, then the PATH, then the
-/// folders Homebrew and `go install` use (an app started from Finder gets a short
-/// PATH). Bundling the CLI in the app comes later.
+/// Finds the mobclean binary: `MOBCLEAN_CLI`, then the copy inside the app
+/// (`Contents/Helpers/mobclean`, so app and CLI are one version), then the PATH and
+/// the folders Homebrew and `go install` use (an app started from Finder gets a short PATH).
 public struct CLILocator: Sendable {
     public var environment: [String: String]
     public var isExecutable: @Sendable (String) -> Bool
 
+    /// The CLI inside the app's bundle, when there is one.
+    public var bundled: String?
+
     public init(environment: [String: String] = ProcessInfo.processInfo.environment,
+                bundled: String? = CLILocator.bundledPath,
                 isExecutable: @escaping @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) {
         self.environment = environment
+        self.bundled = bundled
         self.isExecutable = isExecutable
+    }
+
+    /// Where the app's build puts the CLI (app/scripts/embed-cli.sh).
+    public static var bundledPath: String? {
+        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/mobclean")
+        return Bundle.main.bundleURL.pathExtension == "app" ? url.path : nil
     }
 
     public func locate() -> URL? {
         if let explicit = environment["MOBCLEAN_CLI"], !explicit.isEmpty {
             return isExecutable(explicit) ? URL(fileURLWithPath: explicit) : nil
         }
+        if let bundled, isExecutable(bundled) { return URL(fileURLWithPath: bundled) }
         let home = environment["HOME"] ?? NSHomeDirectory()
+        return find("mobclean", extra: [home + "/go/bin"])
+    }
+
+    /// A tool on the PATH, then in Homebrew's folders and `extra`. Only absolute
+    /// folders: a relative PATH entry would pick a binary by the working directory.
+    public func find(_ name: String, extra: [String] = []) -> URL? {
         let path = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
-        let fallback = ["/opt/homebrew/bin", "/usr/local/bin", home + "/go/bin"]
-        // Only absolute folders: a relative PATH entry would pick a binary by the
-        // app's working directory.
-        for dir in path + fallback where dir.hasPrefix("/") {
-            let candidate = (dir as NSString).appendingPathComponent("mobclean")
+        for dir in path + ["/opt/homebrew/bin", "/usr/local/bin"] + extra where dir.hasPrefix("/") {
+            let candidate = (dir as NSString).appendingPathComponent(name)
             if isExecutable(candidate) { return URL(fileURLWithPath: candidate) }
         }
         return nil
@@ -36,12 +51,27 @@ public struct CLIScanner: ScannerClient {
     public var runner: ProcessRunner
     /// Passes `--progress`: the CLI writes NDJSON events on standard error.
     public var reportsProgress: Bool
+    /// Added to the CLI's environment on every run: how it reaches GitHub (a token
+    /// from the browser sign-in, or no GitHub at all), per the user's choice.
+    public var gitHubEnvironment: @Sendable () -> [String: String]
 
     public init(locator: CLILocator = CLILocator(), runner: ProcessRunner = SystemProcessRunner(),
-                reportsProgress: Bool = true) {
+                reportsProgress: Bool = true, gitHubEnvironment: @escaping @Sendable () -> [String: String] = { [:] }) {
         self.locator = locator
         self.runner = runner
         self.reportsProgress = reportsProgress
+        self.gitHubEnvironment = gitHubEnvironment
+    }
+
+    /// The environment that makes the CLI's `gh` use a mode. `.none` points gh at an
+    /// empty config folder, so it finds no account and the CLI decides by git alone.
+    public static func gitHubEnvironment(mode: GitHubMode, token: String?, emptyConfigDir: String) -> [String: String] {
+        switch mode {
+        case .cli: [:]
+        // A browser mode with no token yet is git only, not the user's gh.
+        case .browser: token.map { ["GH_TOKEN": $0] } ?? ["GH_CONFIG_DIR": emptyConfigDir, "GH_TOKEN": "", "GITHUB_TOKEN": ""]
+        case .none: ["GH_CONFIG_DIR": emptyConfigDir, "GH_TOKEN": "", "GITHUB_TOKEN": ""]
+        }
     }
 
     public func scan(options: ScanOptions, progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> ScanReport {
@@ -107,7 +137,7 @@ public struct CLIScanner: ScannerClient {
     func scanFlags(_ options: ScanOptions) -> [String] {
         let home = locator.environment["HOME"] ?? NSHomeDirectory()
         var dirs = options.scanDirs.map { Self.expandTilde($0, home: home) }
-        if dirs.isEmpty {
+        if dirs.isEmpty && options.usesDefaultFolders {
             dirs = ScanOptions.defaultScanDirs(home: home) { path in
                 var isDir: ObjCBool = false
                 return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
@@ -135,6 +165,7 @@ public struct CLIScanner: ScannerClient {
         let extra = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
         let current = (env["PATH"] ?? "").split(separator: ":").map(String.init)
         env["PATH"] = (current + extra.filter { !current.contains($0) }).joined(separator: ":")
+        env.merge(gitHubEnvironment()) { $1 }
         // The home folder, not the app's working directory (/ from Finder).
         let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory(), isDirectory: true)
         return try await runner.run(executable: cli, arguments: args, environment: env, directory: home,
