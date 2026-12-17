@@ -55,20 +55,22 @@ private struct NormalContent: View {
 
     var body: some View {
         let summary = model.summary
+        let ready = model.safeItems
+        let readyBytes = ready.reduce(0) { $0 + $1.bytes }
         DiskHeader()
-        if let summary, summary.removeCount > 0 {
+        if !ready.isEmpty {
             Card {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Ready to clean").fontWeight(.semibold)
                     Spacer()
-                    Bytes(summary.removeBytes).font(.title3.bold()).foregroundStyle(Color.accentColor)
+                    Bytes(readyBytes).font(.title3.bold()).foregroundStyle(Color.accentColor)
                 }
-                Text("\(summary.removeCount) items in \(sectionList(summary.removeSections)). Nothing here holds unsaved work.")
+                Text("\(ready.count) items in \(sectionList(SidebarSection.categories.filter { s in ready.contains { $0.section == s } })). Nothing here holds unsaved work.")
                     .font(.caption).foregroundStyle(.secondary)
                 Button {
-                    model.startClean(model.safeItems)
+                    model.startClean(ready)
                 } label: {
-                    Text("Clean \(ByteFormat.string(summary.removeBytes))").frame(maxWidth: .infinity)
+                    Text("Clean \(ByteFormat.string(readyBytes))").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
@@ -126,6 +128,8 @@ private struct ScanCompleteContent: View {
 
     var body: some View {
         let summary = model.summary
+        let ready = model.safeItems
+        let readyBytes = ready.reduce(0) { $0 + $1.bytes }
         HStack(spacing: 14) {
             Badge(symbol: "checkmark", tint: .green)
             VStack(alignment: .leading, spacing: 2) {
@@ -139,20 +143,19 @@ private struct ScanCompleteContent: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Safe to clean").fontWeight(.semibold)
                     Spacer()
-                    Bytes(summary.removeBytes).font(.title2.bold()).foregroundStyle(Color.accentColor)
+                    Bytes(readyBytes).font(.title2.bold()).foregroundStyle(Color.accentColor)
                 }
                 Text(foundText(summary)).font(.caption).foregroundStyle(.secondary)
-                if summary.removeCount > 0 {
+                if !ready.isEmpty {
                     Button {
-                        model.requestCleanConfirmation(of: model.safeItems)
-                        openMain(nil)
+                        model.startClean(ready)
                     } label: {
-                        Text("Clean \(ByteFormat.string(summary.removeBytes))…").frame(maxWidth: .infinity)
+                        Text("Clean \(ByteFormat.string(readyBytes))").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.glassProminent).controlSize(.large)
                     .accessibilityIdentifier("menubar.cleanConfirm")
                     if let disk = model.disk {
-                        Text("Free space after: about \(ByteFormat.whole(disk.free + summary.removeBytes))")
+                        Text("Free space after: about \(ByteFormat.whole(disk.free + readyBytes))")
                             .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                     }
                 }
@@ -224,14 +227,18 @@ private struct ScanFailedContent: View {
         Card {
             Text(message).fontWeight(.semibold)
             HStack {
-                Button { model.startScan(noFetch: true) } label: { Text("Scan Without Updating").frame(maxWidth: .infinity) }
-                    .buttonStyle(.glassProminent)
+                if !model.scanFailedForMissingCLI {
+                    Button { model.startScan(noFetch: true) } label: { Text("Scan Without Updating").frame(maxWidth: .infinity) }
+                        .buttonStyle(.glassProminent)
+                }
                 Button("Try Again") { model.startScan() }
                     .buttonStyle(.glass)
                     .accessibilityIdentifier("menubar.tryAgain")
             }
-            Text("Without updating, merged branches may look unmerged and wait for your review.")
-                .font(.caption).foregroundStyle(.secondary)
+            if !model.scanFailedForMissingCLI {
+                Text("Without updating, merged branches may look unmerged and wait for your review.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         if let last {
             Card(spacing: 6) {
@@ -331,7 +338,7 @@ private struct CleanedContent: View {
             }
         }
         StepList(steps: summary.steps) { step in
-            if step.status == .kept { Text("kept, in use") } else { Bytes(step.freed) }
+            if step.status == .kept { Text("kept") } else { Bytes(step.freed) }
         }
         if let s = model.summary, s.reviewCount > 0 {
             Button { openMain(nil) } label: {
@@ -396,7 +403,7 @@ private struct CleanAttentionContent: View {
         Divider()
         HStack {
             Button {
-                showLog(summary.failedItems.map { "\($0.item.name) (\($0.item.id)): \($0.error)" }.joined(separator: "\n"))
+                showLog(summary.logText)
             } label: { Text("Show Log…").frame(maxWidth: .infinity) }
                 .buttonStyle(.glass)
             Button { model.dismissClean() } label: { Text("Done").frame(maxWidth: .infinity) }

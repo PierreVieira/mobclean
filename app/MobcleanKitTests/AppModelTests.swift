@@ -11,6 +11,7 @@ actor StubScanner: ScannerClient {
     var historyRecords: [HistoryRecord] = []
     var disk = DiskSpace(name: "Macintosh HD", free: 100_000_000_000, total: 1_000_000_000_000)
     private(set) var cleanedIDs: [[String]] = []
+    private(set) var cleanOptions: [ScanOptions] = []
     private(set) var scans = 0
     private(set) var scanOptions: [ScanOptions] = []
     private var gate: CheckedContinuation<Void, Never>?
@@ -44,6 +45,7 @@ actor StubScanner: ScannerClient {
 
     func clean(ids: [String], options: ScanOptions) async throws -> CleanResult {
         cleanedIDs.append(ids)
+        cleanOptions.append(options)
         if holdClean {
             holdClean = false
             await withCheckedContinuation { gate = $0 }
@@ -254,7 +256,7 @@ struct AppModelTests {
         #expect(summary.stopped)
         #expect(summary.removedCount == 1)
         #expect(summary.notTried.count == 3)
-        #expect(summary.steps.first?.status == .running) // part done
+        #expect(summary.steps.first?.status == .done) // part done, part not tried: never a spinner once it ended
         // The items not tried stay ticked.
         #expect(model.checkedItems(in: .worktrees).count == 3)
         model.stopCleanAfterCurrentItem() // nothing running
@@ -304,14 +306,17 @@ struct AppModelTests {
     @Test func cleanThatThrewGoesOnWithTheNextItem() async throws {
         let (model, stub) = try await scanned()
         let items = model.checkedItems(in: .worktrees)
-        await stub.set(clean: items[0].id, .failure(.failed(status: 2, message: "boom")))
+        await stub.set(clean: items[0].id, .failure(.failed(status: 2, message: "boom", log: "panic: x")))
         await model.clean(items)
         guard case .finished(let summary) = model.cleanState else { Issue.record("not finished"); return }
         #expect(summary.failedItems.map(\.error) == ["boom"])
+        #expect(summary.logText == "\(items[0].name) (\(items[0].id)): boom\npanic: x")
         #expect(summary.removedCount == 3)
-        // It may have removed part of that item: the lists are read again.
+        // It may have removed part of that item: the lists are read again, quietly.
         #expect(await stub.scans == 2)
         #expect(model.menuBarState == .cleanNeedsAttention(summary))
+        model.dismissClean()
+        #expect(model.menuBarState == .normal)
     }
 
     @Test func unticksSurviveAScan() async throws {
@@ -333,15 +338,70 @@ struct AppModelTests {
         await model.clean(model.items(in: .worktrees, filter: .keep))
         #expect(await stub.cleanedIDs.isEmpty)
         #expect(model.cleanState == .idle)
-        model.requestCleanConfirmation(of: model.items(in: .worktrees, filter: .keep))
-        #expect(model.pendingConfirmation == nil)
     }
 
-    @Test func requestConfirmation() async throws {
-        let (model, _) = try await scanned()
-        model.requestCleanConfirmation(of: model.safeItems)
-        #expect(model.pendingConfirmation == model.safeItems)
-        #expect(!model.scanJustFinished)
+    @Test func safeItemsLeaveOutWhatTheUserUnticked() async throws {
+        let (model, stub) = try await scanned()
+        let unticked = try #require(model.safeItems.first)
+        model.setChecked(unticked, false)
+        #expect(!model.safeItems.contains(unticked))
+        await model.clean(model.safeItems)
+        #expect(await !stub.cleanedIDs.contains([unticked.id]))
+    }
+
+    @Test func cleanUsesTheScansOptionsWithoutFetching() async throws {
+        let stub = StubScanner()
+        await stub.set(scan: .success(try standard()))
+        let model = AppModel(scanner: stub, options: ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"]))
+        await model.scan()
+        #expect(model.lastScanOptions == ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"]))
+        await model.clean([model.safeItems[0]])
+        #expect(await stub.cleanOptions == [ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"], noFetch: true)])
+    }
+
+    @Test func cancelPutsBackAFailedState() async throws {
+        let (model, stub) = try await scanned()
+        await stub.set(scan: .failure(.failed(status: 1, message: "offline")))
+        await model.scan()
+        await stub.holdNextScan()
+        model.startScan()
+        try await eventually { await stub.isHolding }
+        model.cancelScan()
+        #expect(model.scanState == .failed(message: "offline", log: ""))
+        #expect(!model.canClean)
+        await stub.release()
+    }
+
+    @Test func progressOfACancelledScanIsDropped() async throws {
+        let stub = StubScanner()
+        await stub.holdNextScan()
+        let model = AppModel(scanner: stub)
+        model.startScan()
+        let old = model.scanGeneration
+        try await eventually { await stub.isHolding }
+        model.cancelScan()
+        await stub.release()
+        await stub.holdNextScan()
+        model.startScan()
+        try await eventually { await stub.isHolding }
+        // A progress event the cancelled scan queued arrives now.
+        model.receive(ScanProgress(phase: "simulators"), generation: old)
+        #expect(model.scanState == .scanning(nil))
+        #expect(model.scanSectionsReached.isEmpty)
+        model.receive(ScanProgress(phase: "simulators"), generation: model.scanGeneration)
+        #expect(model.scanSectionsReached == [.ios])
+        await stub.release()
+    }
+
+    @Test func missingCLIOffersNoScanWithoutUpdating() async {
+        let stub = StubScanner()
+        await stub.set(scan: .failure(.cliNotFound))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        #expect(model.scanFailedForMissingCLI)
+        await stub.set(scan: .success(ScanReport(items: [])))
+        await model.scan()
+        #expect(!model.scanFailedForMissingCLI)
     }
 
     @Test func menuBarStates() async throws {

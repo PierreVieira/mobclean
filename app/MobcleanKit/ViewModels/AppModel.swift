@@ -26,9 +26,20 @@ public final class AppModel {
     public private(set) var scanState: ScanState = .idle
     public private(set) var cleanState: CleanState = .idle
     /// The last report that finished, kept while a new scan runs or after one fails.
-    public private(set) var report: ScanReport?
+    public private(set) var report: ScanReport? {
+        didSet { summary = report.map(ReportSummary.init) }
+    }
     /// The report before it, to say what changed.
-    public private(set) var previousReport: ScanReport?
+    public private(set) var previousReport: ScanReport? {
+        didSet { previousSummary = previousReport.map(ReportSummary.init) }
+    }
+    /// The figures of `report` and `previousReport`, worked out once per report.
+    public private(set) var summary: ReportSummary?
+    private var previousSummary: ReportSummary?
+    /// The options the last finished scan ran with; cleans pass the same ones.
+    public private(set) var lastScanOptions: ScanOptions?
+    /// The last scan failed because the CLI is missing: skipping `git fetch` can't help.
+    public private(set) var scanFailedForMissingCLI = false
     /// How long the last finished scan took.
     public private(set) var lastScanDuration: Duration?
     /// The scan finished and the user has not looked at it yet.
@@ -48,6 +59,10 @@ public final class AppModel {
     public var focused: [SidebarSection: String] = [:]
 
     private var scanTask: Task<Void, Never>?
+    /// Which scan is current: progress from an older, cancelled one is dropped.
+    private(set) var scanGeneration = 0
+    /// The state before the running scan, put back when it is cancelled.
+    private var stateBeforeScan: ScanState = .idle
     private var cleanTask: Task<Void, Never>?
 
     public init(scanner: any ScannerClient, options: ScanOptions = ScanOptions()) {
@@ -76,12 +91,15 @@ public final class AppModel {
     /// Starts a scan, unless a scan or a clean is running.
     public func startScan(noFetch: Bool = false) {
         guard !isScanning, !isCleaning else { return }
+        stateBeforeScan = scanState
+        scanGeneration += 1
         scanState = .scanning(nil)
         scanSectionsReached = []
         scanJustFinished = false
         var opts = options
         opts.noFetch = opts.noFetch || noFetch
-        scanTask = Task { await runScan(opts) }
+        let generation = scanGeneration
+        scanTask = Task { await runScan(opts, generation: generation) }
     }
 
     /// Scans and waits for it to end.
@@ -90,20 +108,24 @@ public final class AppModel {
         await scanTask?.value
     }
 
-    /// Stops the running scan. The last results stay.
+    /// Stops the running scan. Everything goes back to how it was before it.
     public func cancelScan() {
         guard isScanning else { return }
         scanTask?.cancel()
-        scanState = report.map { .finished($0) } ?? .idle
+        scanGeneration += 1
+        scanState = stateBeforeScan
     }
 
-    private func runScan(_ opts: ScanOptions) async {
+    private func runScan(_ opts: ScanOptions, generation: Int) async {
         let start = Date()
+        if disk == nil { disk = await scanner.diskSpace() }
         do {
             let result = try await scanner.scan(options: opts) { [weak self] p in
-                Task { @MainActor in self?.receive(p) }
+                Task { @MainActor in self?.receive(p, generation: generation) }
             }
-            guard !Task.isCancelled, isScanning else { return }
+            guard !Task.isCancelled, isScanning, generation == scanGeneration else { return }
+            lastScanOptions = opts
+            scanFailedForMissingCLI = false
             previousReport = report
             report = result
             checked = Set(result.items.filter { $0.verdict == .remove && !unticked.contains($0.id) }.map(\.id))
@@ -112,14 +134,15 @@ public final class AppModel {
             scanState = .finished(result)
             scanJustFinished = true
         } catch {
-            guard !Task.isCancelled, isScanning else { return }
+            guard !Task.isCancelled, isScanning, generation == scanGeneration else { return }
+            scanFailedForMissingCLI = error as? ScannerError == .cliNotFound
             scanState = .failed(message: Self.message(error), log: Self.log(error))
         }
         await refreshDiskAndHistory()
     }
 
-    private func receive(_ p: ScanProgress) {
-        guard isScanning else { return }
+    func receive(_ p: ScanProgress, generation: Int) {
+        guard isScanning, generation == scanGeneration else { return }
         scanState = .scanning(p)
         if let s = p.section, !scanSectionsReached.contains(s) { scanSectionsReached.append(s) }
     }
@@ -186,8 +209,9 @@ public final class AppModel {
         return list.first { $0.id == focused[section] } ?? list.first
     }
 
-    /// Every REMOVE item of the last scan: what "Clean" in the menu bar takes.
-    public var safeItems: [Item] { (report?.items ?? []).filter { $0.verdict == .remove } }
+    /// The ticked REMOVE items: what "Clean" in the menu bar takes. A REMOVE item the
+    /// user unticked is left out.
+    public var safeItems: [Item] { checkedItems().filter { $0.verdict == .remove } }
 
     // MARK: Clean
 
@@ -217,6 +241,11 @@ public final class AppModel {
         guard case .cleaning(var p) = cleanState else { return }
         var merged = CleanResult()
         var fatal: String?
+        var logs: [String: String] = [:]
+        // The scan just fetched: each clean re-reads the repositories without fetching
+        // again, with the folders and prefixes the scan used.
+        var opts = lastScanOptions ?? options
+        opts.noFetch = true
         var threw = false
         for item in p.items {
             syncStop(&p)
@@ -224,7 +253,7 @@ public final class AppModel {
             p.currentID = item.id
             cleanState = .cleaning(p)
             do {
-                let r = try await scanner.clean(ids: [item.id], options: options)
+                let r = try await scanner.clean(ids: [item.id], options: opts)
                 merged.removed += r.removed
                 merged.failed += r.failed
                 merged.skipped += r.skipped
@@ -237,6 +266,7 @@ public final class AppModel {
                 threw = true
                 let message = Self.message(error)
                 p.outcomes[item.id] = .failed(message)
+                if !Self.log(error).isEmpty { logs[item.id] = Self.log(error) }
                 merged.failed.append(.init(id: item.id, name: item.name, error: message))
                 // mobclean could not run at all: the next items would fail the same way.
                 if error as? ScannerError == .cliNotFound {
@@ -257,11 +287,14 @@ public final class AppModel {
         }
         checked.subtract(removedIDs)
         let stopped = p.stopRequested && p.outcomes.count < p.items.count
-        cleanState = .finished(CleanSummary(items: p.items, outcomes: p.outcomes, result: merged, stopped: stopped, error: fatal))
+        cleanState = .finished(CleanSummary(items: p.items, outcomes: p.outcomes, result: merged, stopped: stopped,
+                                            error: fatal, logs: logs))
         if threw && fatal == nil {
             // mobclean died while removing an item: part of it may be gone, so the
             // lists are read again. The clean's summary stays on screen.
             await scan()
+            // The user didn't ask for this scan: it is not news for the menu bar.
+            acknowledgeScan()
         } else {
             await refreshDiskAndHistory()
         }
@@ -277,17 +310,6 @@ public final class AppModel {
         if let failed = r.failed.first(where: { $0.id == item.id }) { return .failed(failed.error) }
         if let skipped = r.skipped.first(where: { $0.id == item.id }) { return .skipped(skipped.reason) }
         return .failed(r.error ?? "mobclean did not say what happened to it.")
-    }
-
-    /// Items waiting for the user to confirm them in the clean sheet.
-    public var pendingConfirmation: [Item]?
-
-    /// Asks the main window to confirm cleaning these items.
-    public func requestCleanConfirmation(of items: [Item]) {
-        let picked = items.filter(\.isSelectable)
-        guard !picked.isEmpty, canClean else { return }
-        scanJustFinished = false
-        pendingConfirmation = picked
     }
 
     /// Back to the last results, once the user has seen how the clean went.

@@ -71,10 +71,12 @@ public struct CleanProgress: Hashable, Sendable {
 
     /// One line per section that has items in this clean, biggest first.
     public var steps: [SectionStep] {
-        Self.steps(items: items, outcomes: outcomes, currentID: currentID)
+        Self.steps(items: items, outcomes: outcomes, currentID: currentID, ended: false)
     }
 
-    static func steps(items: [Item], outcomes: [String: ItemOutcome], currentID: String?) -> [SectionStep] {
+    /// A section is running only while it holds the item being removed. One left
+    /// part-way waits while the clean runs; once it ended, it shows what happened.
+    static func steps(items: [Item], outcomes: [String: ItemOutcome], currentID: String?, ended: Bool) -> [SectionStep] {
         let bySection = Dictionary(grouping: items, by: \.section)
         return bySection.map { section, list in
             var removed = 0, failed = 0, skipped = 0
@@ -93,8 +95,8 @@ public struct CleanProgress: Hashable, Sendable {
             let status: StepStatus
             if list.contains(where: { $0.id == currentID }) {
                 status = .running
-            } else if finished < list.count {
-                status = finished == 0 ? .waiting : .running
+            } else if finished == 0 || (finished < list.count && !ended) {
+                status = .waiting
             } else if failed > 0 {
                 status = .partlyFailed
             } else if removed == 0 {
@@ -119,13 +121,27 @@ public struct CleanSummary: Hashable, Sendable {
     public var stopped: Bool
     /// Why it ended early, when mobclean itself could not run.
     public var error: String?
+    /// What mobclean printed on standard error for an item that failed, by id.
+    public var logs: [String: String]
 
-    public init(items: [Item], outcomes: [String: ItemOutcome], result: CleanResult, stopped: Bool = false, error: String? = nil) {
+    public init(items: [Item], outcomes: [String: ItemOutcome], result: CleanResult, stopped: Bool = false, error: String? = nil,
+                logs: [String: String] = [:]) {
         self.items = items
         self.outcomes = outcomes
         self.result = result
         self.stopped = stopped
         self.error = error
+        self.logs = logs
+    }
+
+    /// The failures, with what mobclean printed, for "Show Log".
+    public var logText: String {
+        failedItems.map { f in
+            var text = "\(f.item.name) (\(f.item.id)): \(f.error)"
+            if let log = logs[f.item.id], !log.isEmpty { text += "\n" + log }
+            return text
+        }
+        .joined(separator: "\n\n")
     }
 
     public var removedCount: Int { result.removed.count }
@@ -148,5 +164,5 @@ public struct CleanSummary: Hashable, Sendable {
     /// Something needs the user: an item failed, or mobclean could not run.
     public var needsAttention: Bool { error != nil || !failedItems.isEmpty }
 
-    public var steps: [SectionStep] { CleanProgress.steps(items: items, outcomes: outcomes, currentID: nil) }
+    public var steps: [SectionStep] { CleanProgress.steps(items: items, outcomes: outcomes, currentID: nil, ended: true) }
 }

@@ -81,11 +81,9 @@ extension AppModel {
         }
     }
 
-    public var summary: ReportSummary? { report.map(ReportSummary.init) }
-
     /// How much more (or less) the last scan found safe to remove than the one before.
     public var removeChangeSinceLastScan: Int64? {
-        guard let report, let previousReport else { return nil }
-        return ReportSummary(report).removeBytes - ReportSummary(previousReport).removeBytes
+        guard let summary, let before = previousReport.map(ReportSummary.init) else { return nil }
+        return summary.removeBytes - before.removeBytes
     }
 }
