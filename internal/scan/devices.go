@@ -20,28 +20,67 @@ func home() string {
 	return h
 }
 
-// avdHome follows the emulator's own lookup order.
-func avdHome() string {
+// avdHomes are the folders emulators may be in, in the emulator's own lookup
+// order: ANDROID_AVD_HOME, ANDROID_USER_HOME/avd, ~/.android/avd. The emulator
+// uses the first; the others hold emulators made before a variable was set
+// (or by a shell without it), and they count too.
+func avdHomes() []string {
+	var dirs []string
 	if d := os.Getenv("ANDROID_AVD_HOME"); d != "" {
-		return d
+		dirs = append(dirs, d)
 	}
 	if d := os.Getenv("ANDROID_USER_HOME"); d != "" {
-		return filepath.Join(d, "avd")
+		dirs = append(dirs, filepath.Join(d, "avd"))
 	}
-	return filepath.Join(home(), ".android", "avd")
+	dirs = append(dirs, filepath.Join(home(), ".android", "avd"))
+	var out []string
+	seen := map[string]bool{}
+	for _, d := range dirs {
+		if !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// avdHome is where the emulator looks first, and where recreate makes one.
+func avdHome() string { return avdHomes()[0] }
+
+// avdRef is one emulator: its <name>.ini and the folder its path= names.
+type avdRef struct{ name, ini, path string }
+
+// listAVDs finds the emulators of every AVD folder the way the emulator does,
+// through <name>.ini and its path= (an AVD may live on another disk); a name
+// found twice counts once, from the folder looked in first. os.ReadDir, not a
+// glob: a folder name may hold [ or *.
+func listAVDs() []avdRef {
+	var out []avdRef
+	seen := map[string]bool{}
+	for _, dir := range avdHomes() {
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			name, ok := strings.CutSuffix(e.Name(), ".ini")
+			if !ok || e.IsDir() || seen[name] {
+				continue
+			}
+			seen[name] = true
+			ini := filepath.Join(dir, e.Name())
+			path := iniValue(ini, "path")
+			if path == "" {
+				path = filepath.Join(dir, name+".avd")
+			}
+			out = append(out, avdRef{name, ini, path})
+		}
+	}
+	return out
 }
 
 // scanAVDs reports Android emulators made for a task (BiblePlanner_<task>, ...).
 func scanAVDs(tasks TaskIndex, procs ProcessIndex, opts Options) []*Item {
-	dir := avdHome()
-	inis, _ := filepath.Glob(filepath.Join(dir, "*.ini"))
 	var items []*Item
-	for _, ini := range inis {
-		name := strings.TrimSuffix(filepath.Base(ini), ".ini")
-		avdPath := iniValue(ini, "path")
-		if avdPath == "" {
-			avdPath = filepath.Join(dir, name+".avd")
-		}
+	for _, avd := range listAVDs() {
+		name, ini, avdPath := avd.name, avd.ini, avd.path
 		slugs := deviceTaskSlugs(name, opts.DevicePrefixes)
 		prefixed := len(opts.DevicePrefixes) > 0 && len(slugs) > 0
 		task := tasks.find(slugs)

@@ -18,7 +18,7 @@ import (
 func scanToolchain(repos []string, procs ProcessIndex, opts Options, now time.Time, note func(Problem)) []*Item {
 	var items []*Item
 	items = append(items, scanStudioVersions()...)
-	items = append(items, scanSystemImages()...)
+	items = append(items, scanSystemImages(note)...)
 	discover := func() []string {
 		dirs := discoverGradleProjects()
 		if len(dirs) == 0 && spotlightOff() {
@@ -134,18 +134,30 @@ func sdkRoot() string {
 	return filepath.Join(home(), "Library", "Android", "sdk")
 }
 
-// scanSystemImages reports SDK system images no AVD is built on.
-func scanSystemImages() []*Item {
+// scanSystemImages reports SDK system images no AVD is built on. With no
+// emulator whose image could be read, it reports none, and note says so: an
+// SDK whose emulators live where mobclean does not look (an ANDROID_AVD_HOME
+// set only in another shell) would have every image look unused.
+func scanSystemImages(note func(Problem)) []*Item {
 	used := map[string]bool{}
-	configs, _ := filepath.Glob(filepath.Join(avdHome(), "*.avd", "config.ini"))
-	for _, c := range configs {
-		if v := iniValue(c, "image.sysdir.1"); v != "" {
+	avds := 0
+	for _, avd := range listAVDs() {
+		if v := iniValue(filepath.Join(avd.path, "config.ini"), "image.sysdir.1"); v != "" {
 			used[filepath.Clean(v)] = true
+			avds++
 		}
 	}
+	looked := strings.Join(avdHomes(), ", ")
 	root := sdkRoot()
 	// system-images/<api>/<tag>/<abi>
 	images, _ := filepath.Glob(filepath.Join(root, "system-images", "*", "*", "*"))
+	if avds == 0 {
+		if len(images) > 0 {
+			note(Problem{Code: ProblemAVDsNotFound, Categories: []Category{CatToolchain},
+				Message: "no Android emulator found in " + looked + ": system images are not checked, since every one would look unused (set ANDROID_AVD_HOME to where your emulators are)"})
+		}
+		return nil
+	}
 	var items []*Item
 	for _, img := range images {
 		rel, _ := filepath.Rel(root, img)
@@ -155,7 +167,7 @@ func scanSystemImages() []*Item {
 		items = append(items, &Item{
 			Category: CatToolchain, Name: rel, Path: img, Verdict: Review, ReasonCode: CodeImageUnused,
 			Details: Details{Version: strings.Split(rel, string(filepath.Separator))[1]},
-			Reason:  "Android system image no emulator uses (the next emulator on it downloads it again)",
+			Reason:  "Android system image no emulator in " + looked + " uses (the next emulator on it downloads it again)",
 			remove:  func() error { return os.RemoveAll(img) },
 		})
 	}
