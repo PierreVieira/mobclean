@@ -88,6 +88,7 @@ func TestJSONContractDocumented(t *testing.T) {
 		"clean --yes --json":      reflect.TypeFor[report.CleanResult](),
 		"history --json":          reflect.TypeFor[[]scan.HistoryRecord](),
 		"recreate ID|NAME --json": reflect.TypeFor[report.RecreateResult](),
+		"restore ID|NAME --json":  reflect.TypeFor[report.RestoreResult](),
 		"progress":                reflect.TypeFor[progress.Event](),
 	} {
 		checkFields(t, sections, typ, section, own, "")

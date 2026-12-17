@@ -195,7 +195,7 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 			items = append(items, &Item{
 				Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
 				Verdict: Remove, ReasonCode: CodeWorktreeGone, Reason: "folder already gone; stale git record",
-				Details: Details{Branch: wt.Branch}, taskKey: wt.Path,
+				Details: Details{Branch: wt.Branch}, taskKey: wt.Path, repo: repo, head: wt.Head,
 				remove: func() error { _, err := gitx.GitShielded(repo, "worktree", "prune"); return err },
 			})
 			continue
@@ -236,7 +236,7 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		it := &Item{
 			Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
 			Verdict: verdict, ReasonCode: code, Reason: reason,
-			Details: worktreeDetails(f), taskKey: wt.Path,
+			Details: worktreeDetails(f), taskKey: wt.Path, repo: repo, head: wt.Head,
 		}
 		it.remove = func() error {
 			ref, err := removeWorktree(repo, wt, dirty)

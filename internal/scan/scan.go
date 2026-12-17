@@ -64,17 +64,26 @@ type Options struct {
 	Progress *progress.Reporter
 }
 
+// repoRoot is the main folder of the repository dir is in (for a linked
+// worktree, the repository's, not the worktree's).
+func repoRoot(dir string) (string, error) {
+	top, err := gitx.Git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return "", err
+	}
+	return filepath.Dir(top), nil
+}
+
 // ResolveRepos turns --repo and --scan-dir into repository roots; with
 // neither, it is the repository of the current folder.
 func ResolveRepos(opts Options) []string {
 	var repos []string
 	seen := map[string]bool{}
 	add := func(dir string) {
-		top, err := gitx.Git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		root, err := repoRoot(dir)
 		if err != nil {
 			return
 		}
-		root := filepath.Dir(top)
 		if !seen[root] {
 			seen[root] = true
 			repos = append(repos, root)
