@@ -38,6 +38,8 @@ homebrew_casks:
     description: Free the disk AI coding agents fill on a mobile dev Mac
     homepage: https://github.com/PierreVieira/mobclean
     license: MIT
+    # Why: a pre-release tag (v1.0.0-rc1) must not move every brew user onto it.
+    skip_upload: auto
     repository:
       owner: PierreVieira
       name: homebrew-tap
