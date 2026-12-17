@@ -150,7 +150,8 @@ func clean(items []*scan.Item, includeReview, yes bool) int {
 	}
 	fmt.Printf("Removed %s.", report.HumanBytes(freed))
 	if before > 0 {
-		fmt.Printf(" Free space: %s -> %s.", report.HumanBytes(before), report.HumanBytes(scan.FreeBytes()))
+		after := scan.SettledFreeBytes(before, freed, scan.FreeBytes, time.Sleep, scan.DefaultSettle)
+		fmt.Printf(" Free space: %s -> %s.", report.HumanBytes(before), report.HumanBytes(after))
 	}
 	fmt.Println()
 	if failed > 0 {
