@@ -14,11 +14,15 @@ import (
 // scanToolchain reports what Android Studio, the Android SDK and Gradle keep for
 // versions nothing uses anymore. Only provably unused versions are listed; the
 // live caches of the versions in use are never touched.
-func scanToolchain(repos []string, now time.Time) []*Item {
+func scanToolchain(repos []string, procs ProcessIndex, opts Options, now time.Time) []*Item {
 	var items []*Item
 	items = append(items, scanStudioVersions()...)
 	items = append(items, scanSystemImages()...)
-	items = append(items, scanGradleVersions(repos, now)...)
+	discover := discoverGradleProjects
+	if opts.NoDiscover {
+		discover = nil
+	}
+	items = append(items, scanGradleVersions(repos, discover, procs, now)...)
 	return items
 }
 
@@ -170,65 +174,135 @@ func gradleLastUse(gradleHome string) map[string]time.Time {
 
 var wrapperVersion = regexp.MustCompile(`gradle-([0-9][0-9A-Za-z.\-]*?)-(?:bin|all)\.zip`)
 
-// gradleVersionsInUse reads the wrapper version of every scanned repository
-// and of each of its worktrees.
-func gradleVersionsInUse(repos []string) map[string]bool {
-	used := map[string]bool{}
-	for _, repo := range repos {
-		dirs := []string{repo}
-		if out, err := gitx.Git(repo, "worktree", "list", "--porcelain"); err == nil {
-			for _, wt := range parseWorktrees(out) {
-				dirs = append(dirs, wt.Path)
+// buildFiles mark a folder as a project, so a "build" folder inside it is
+// that project's output.
+var buildFiles = []string{"build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "pubspec.yaml", "package.json"}
+
+// projectOfWrapper is the project folder of a .../gradle/wrapper/gradle-wrapper.properties
+// file, or "" for wrappers that are not a project someone builds: inside an
+// app bundle, ~/Library (IDE plugins; iCloud Drive and cloud storage folders
+// are kept), node_modules, or the build output of another project.
+func projectOfWrapper(file, home string, exists func(string) bool) string {
+	const suffix = "/gradle/wrapper/gradle-wrapper.properties"
+	if !strings.HasSuffix(file, suffix) || strings.Contains(file, ".app/Contents/") {
+		return ""
+	}
+	lib := filepath.Join(home, "Library") + "/"
+	if strings.HasPrefix(file, lib) && !strings.HasPrefix(file, lib+"Mobile Documents/") && !strings.HasPrefix(file, lib+"CloudStorage/") {
+		return ""
+	}
+	parts := strings.Split(file, "/")
+	for i, part := range parts {
+		if part == "node_modules" {
+			return ""
+		}
+		if part == "build" && i > 0 {
+			parent := strings.Join(parts[:i], "/")
+			for _, f := range buildFiles {
+				if exists(filepath.Join(parent, f)) {
+					return ""
+				}
 			}
 		}
-		for _, d := range dirs {
-			data, err := os.ReadFile(filepath.Join(d, "gradle", "wrapper", "gradle-wrapper.properties"))
-			if err != nil {
-				continue
+	}
+	return strings.TrimSuffix(file, suffix)
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// discoverGradleProjects asks Spotlight for every Gradle wrapper on the Mac, so
+// a version counts as used when any project uses it, not only a scanned one.
+// Nil when Spotlight cannot answer (not macOS, indexing off).
+func discoverGradleProjects() []string {
+	if !gitx.HasCommand("mdfind") {
+		return nil
+	}
+	out, err := gitx.Run("", nil, "mdfind", "kMDItemFSName == 'gradle-wrapper.properties'")
+	if err != nil {
+		return nil
+	}
+	h := home()
+	var dirs []string
+	for _, line := range strings.Split(out, "\n") {
+		if d := projectOfWrapper(strings.TrimSpace(line), h, fileExists); d != "" {
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs
+}
+
+// gradleVersionsInUse reads the wrapper version of every project and of the
+// same folder in each worktree of its repository: Spotlight skips the hidden
+// folders agents put worktrees in, and an old branch may pin another version.
+// A project may sit below its repository's root (android/ of a Flutter app).
+func gradleVersionsInUse(projects []string) map[string]bool {
+	used := map[string]bool{}
+	seen := map[string]bool{}
+	listed := map[string][]string{} // repository root -> worktree roots
+	read := func(d string) {
+		if seen[d] {
+			return
+		}
+		seen[d] = true
+		data, err := os.ReadFile(filepath.Join(d, "gradle", "wrapper", "gradle-wrapper.properties"))
+		if err != nil {
+			return
+		}
+		if m := wrapperVersion.FindStringSubmatch(string(data)); m != nil {
+			used[m[1]] = true
+		}
+	}
+	for _, project := range projects {
+		if seen[project] {
+			continue
+		}
+		read(project)
+		top, err := gitx.Git(project, "rev-parse", "--show-toplevel")
+		if err != nil {
+			continue
+		}
+		top = strings.TrimSpace(top)
+		rel, err := filepath.Rel(top, project)
+		if err != nil {
+			continue
+		}
+		wts, ok := listed[top]
+		if !ok {
+			if out, err := gitx.Git(top, "worktree", "list", "--porcelain"); err == nil {
+				for _, wt := range parseWorktrees(out) {
+					wts = append(wts, wt.Path)
+				}
 			}
-			if m := wrapperVersion.FindStringSubmatch(string(data)); m != nil {
-				used[m[1]] = true
-			}
+			listed[top] = wts
+		}
+		for _, wt := range wts {
+			read(filepath.Join(wt, rel))
 		}
 	}
 	return used
 }
 
 // scanGradleVersions reports per-version Gradle folders (caches/<v>, daemon/<v>,
-// wrapper/dists/gradle-<v>-*) of versions no scanned repository uses. Shared
-// caches (modules-2, build-cache-1, jars-9) are left alone.
-func scanGradleVersions(repos []string, now time.Time) []*Item {
-	used := gradleVersionsInUse(repos)
-	if len(used) == 0 {
-		// Why: without one known version in use, every version would look stale.
-		return nil
-	}
+// wrapper/dists/gradle-<v>-*) of versions no project uses. Shared caches
+// (modules-2, build-cache-1, jars-9) are left alone. discover, when not nil,
+// finds the projects beyond the scanned repositories; it only runs when a
+// version is not used by a scanned one.
+func scanGradleVersions(repos []string, discover func() []string, procs ProcessIndex, now time.Time) []*Item {
 	gh := os.Getenv("GRADLE_USER_HOME")
 	if gh == "" {
 		gh = filepath.Join(home(), ".gradle")
 	}
+	type folder struct{ path, version, what string }
+	var folders []folder
 	versionDir := regexp.MustCompile(`^\d+\.\d+`)
-	var items []*Item
-	lastUsed := gradleLastUse(gh)
-	add := func(path, version, what string) {
-		if used[version] {
-			return
-		}
-		verdict, reason := Remove, "Gradle "+version+" "+what+"; no scanned repository uses that version"
-		if now.Sub(lastUsed[version]) < recentGradleUse {
-			verdict, reason = Review, reason+", but it ran in the last two weeks (a project not scanned?)"
-		}
-		items = append(items, &Item{
-			Category: CatToolchain, Name: strings.TrimPrefix(path, home()+"/"), Path: path,
-			Verdict: verdict, Reason: reason,
-			remove: func() error { return os.RemoveAll(path) },
-		})
-	}
 	for _, sub := range []string{"caches", "daemon"} {
 		entries, _ := os.ReadDir(filepath.Join(gh, sub))
 		for _, e := range entries {
 			if e.IsDir() && versionDir.MatchString(e.Name()) {
-				add(filepath.Join(gh, sub, e.Name()), e.Name(), sub)
+				folders = append(folders, folder{filepath.Join(gh, sub, e.Name()), e.Name(), sub})
 			}
 		}
 	}
@@ -236,8 +310,68 @@ func scanGradleVersions(repos []string, now time.Time) []*Item {
 	distName := regexp.MustCompile(`^gradle-(.+)-(?:bin|all)$`)
 	for _, d := range dists {
 		if m := distName.FindStringSubmatch(filepath.Base(d)); m != nil {
-			add(d, m[1], "distribution")
+			folders = append(folders, folder{d, m[1], "distribution"})
 		}
 	}
+
+	used := gradleVersionsInUse(repos)
+	discovered := false
+	for _, f := range folders {
+		if !used[f.version] && discover != nil {
+			if projects := discover(); len(projects) > 0 {
+				discovered = true
+				for v := range gradleVersionsInUse(projects) {
+					used[v] = true
+				}
+			}
+			break
+		}
+	}
+	if len(used) == 0 {
+		// Why: without one known version in use, every version would look stale.
+		return nil
+	}
+	lastUsed := gradleLastUse(gh)
+	var items []*Item
+	for _, f := range folders {
+		if used[f.version] {
+			continue
+		}
+		running, known := procs.gradleRunning(f.version)
+		verdict, reason := decideGradleVersion(f.version, f.what, discovered, running, known, now.Sub(lastUsed[f.version]))
+		path := f.path
+		items = append(items, &Item{
+			Category: CatToolchain, Name: strings.TrimPrefix(path, home()+"/"), Path: path,
+			Verdict: verdict, Reason: reason,
+			remove: func() error { return os.RemoveAll(path) },
+		})
+	}
 	return items
+}
+
+// recentGradleRun is how recently a version must have run, though no known
+// project uses it, to be left for review: Spotlight does not see a disk that is
+// unplugged or not indexed, nor hidden folders.
+const recentGradleRun = 3 * 24 * time.Hour
+
+// decideGradleVersion is the verdict on the folders of a Gradle version no
+// known project uses. Removing them costs a download and a slower first build.
+func decideGradleVersion(version, what string, discovered, running, psKnown bool, sinceUse time.Duration) (Verdict, string) {
+	prefix := "Gradle " + version + " " + what + "; "
+	nobody := "no scanned repository uses that version"
+	window, windowText, guess := recentGradleUse, "the last two weeks", "a project not scanned?"
+	if discovered {
+		nobody = "no project on this Mac uses that version"
+		window, windowText, guess = recentGradleRun, "the last three days", "a project on a disk Spotlight does not index?"
+	}
+	switch {
+	case running:
+		return Keep, prefix + "a Gradle " + version + " process is running"
+	case !psKnown:
+		return Review, prefix + nobody + ", but the running processes could not be listed"
+	case sinceUse < window:
+		return Review, prefix + nobody + ", but it ran in " + windowText + " (" + guess + ")"
+	default:
+		return Remove, prefix + nobody
+	}
 }

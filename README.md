@@ -22,7 +22,7 @@ Android emulators
   KEEP      2.2G  MyApp_episode_vote              its task's PR #1020 is open
 
 Old toolchain versions
-  REMOVE   21.3G  .gradle/caches/9.8.2            Gradle 9.8.2 caches; no scanned repository uses that version
+  REMOVE   21.3G  .gradle/caches/9.8.2            Gradle 9.8.2 caches; no project on this Mac uses that version
   REVIEW    2.5G  Library/Application Support/Google/AndroidStudio2026.1.1  settings and plugins of an Android Studio version you upgraded from
 
 REMOVE frees 33.7G. REVIEW holds 4.8G more (--include-review).
@@ -40,7 +40,7 @@ REMOVE frees 33.7G. REVIEW holds 4.8G more (--include-review).
 - **Mobile toolchains.** DerivedData of projects that no longer exist, simulators nobody booted
   for a month, simulator runtimes no simulator uses, DeviceSupport of iOS versions your devices
   moved past, old Xcode archives, older copies of Xcode and Android Studio, Android Studio versions
-  you upgraded from, system images no emulator uses, and Gradle versions no repository uses. It never
+  you upgraded from, system images no emulator uses, and Gradle versions no project on the Mac uses. It never
   wipes the live caches of what you use: that only buys a slow next build.
 - **Never removes what is in use**: a worktree with a process working in it, or an app still
   running from its build, a locked worktree, a running emulator, a booted simulator.
@@ -98,9 +98,14 @@ mobclean scan --json                       # for scripts and agents
 | `--sim-idle 720h` | List a simulator not tied to a task for review once it has not been booted for this long; `0` turns it off. |
 | `--keep-branches` | Keep the local branch of a removed merged worktree. |
 | `--all` | Also list devices and DerivedData that are kept. |
+| `--no-discover` | Count only the scanned repositories as Gradle users, not every project Spotlight finds. |
 
-Scan with `--scan-dir` over all your projects before removing Gradle versions: a version counts as
-used only if a scanned repository's wrapper names it.
+A Gradle version counts as used when the wrapper of any project on the Mac names it, or of one of
+its repository's worktrees: mobclean finds the projects with Spotlight, wherever they are, so you
+don't have to scan them all. A version no project uses but that ran in the last three days is left
+for review, since Spotlight does not see an unplugged disk. Where Spotlight can't answer (indexing
+off), or with `--no-discover`, only the scanned repositories count, and that window is two weeks. A
+version a running Gradle process uses is kept.
 
 ### Verdicts
 
@@ -125,7 +130,7 @@ used only if a scanned repository's wrapper names it.
 | Xcode and Android Studio apps | | a copy older than another one installed (never the one `xcode-select` points to, nor a running one) |
 | Android Studio | caches and logs of versions you upgraded from | settings and plugins of those versions |
 | Android SDK system images | | no AVD uses them |
-| Gradle | `caches/<v>`, `daemon/<v>`, `wrapper/dists/gradle-<v>` of versions no scanned repository uses | those versions ran in the last two weeks |
+| Gradle | `caches/<v>`, `daemon/<v>`, `wrapper/dists/gradle-<v>` of versions no project on the Mac uses | those versions ran in the last three days (two weeks without Spotlight) |
 | Agent data | | Antigravity browser recordings and backups |
 
 Restoring uncommitted work saved by mobclean:
