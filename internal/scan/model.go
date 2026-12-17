@@ -42,6 +42,8 @@ var CategoryOrder = []Category{CatWorktree, CatLeftover, CatAVD, CatSimulator, C
 
 // Item is one thing mobclean can remove.
 type Item struct {
+	// ID is stable across scans: pass it to clean --id.
+	ID       string   `json:"id"`
 	Category Category `json:"category"`
 	Name     string   `json:"name"`
 	Path     string   `json:"path"`

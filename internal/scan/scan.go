@@ -93,6 +93,9 @@ func All(repos []string, opts Options) []*Item {
 	items = append(items, scanXcode(procs, sims, now)...)
 	items = append(items, scanToolchain(repos, procs, opts, now)...)
 	items = append(items, scanAgentData()...)
+	for _, it := range items {
+		it.ID = itemID(it.Category, it.Path)
+	}
 	return items
 }
 
