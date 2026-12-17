@@ -1,0 +1,231 @@
+# mobclean JSON contract
+
+This is what mobclean prints for programs: the Mac app, scripts and agents. Every command that
+takes `--json` prints **one JSON document on stdout** (an object or an array, indented) and nothing
+else there. Notes and warnings go to stderr as plain text; a program may show or ignore them.
+
+Rules a reader can rely on:
+
+- Fields are only added, never renamed or removed, within a major version. Ignore fields you don't
+  know.
+- Lists are `[]`, never `null`, unless this document says a field can be missing.
+- Sizes are bytes (`int64`). Times are RFC 3339 with a time zone (`2026-12-17T20:30:42.123-03:00`).
+- An `id` is 12 hex characters. It stays the same while the item stays where it is (same category,
+  path and inode); an item removed and made again at the same path gets a new id.
+- Field marked *omitempty* are left out when empty.
+
+Commands:
+
+| Command | Prints | Section |
+| --- | --- | --- |
+| `mobclean scan --json` | array of items | [scan](#scan---json) |
+| `mobclean clean --yes --json` | one clean result | [clean](#clean---yes---json) |
+| `mobclean history --json` | array of history records | [history](#history---json) |
+| `mobclean recreate ID\|NAME --json` | one recreate result | [recreate](#recreate-idname---json) |
+| `mobclean version` | `mobclean <version>` as text | |
+
+## scan --json
+
+```bash
+mobclean scan --json [--repo DIR]... [--scan-dir DIR]... [--all] [other scan flags]
+```
+
+Prints an array of items, in category order, then in the order they were found. The table output
+(without `--json`) sorts by verdict and size; the JSON does not, so sort as you need.
+
+```json
+[
+  {
+    "id": "7f263ec25c13",
+    "category": "Git worktrees",
+    "name": "bp-hero",
+    "path": "/Users/me/StudioProjects/app/.claude/worktrees/bp-hero",
+    "bytes": 9987654321,
+    "reason": "PR #806 merged",
+    "verdict": "REMOVE"
+  }
+]
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Stable id; pass it to `clean --id`. |
+| `category` | string | One of the categories below. |
+| `name` | string | What to show: a worktree folder, a device name, a path relative to the home folder. Not unique. |
+| `path` | string | Absolute path of what removing the item deletes. For a worktree whose folder is already gone, the path it had. For a simulator runtime, its disk image. |
+| `bytes` | int64 | What removing this item alone frees (APFS clones and hard links shared with something outside it are not counted). `0` when unknown or empty. |
+| `reason` | string | Why the verdict, in English, for people. Wording may change; don't parse it. |
+| `verdict` | string | `REMOVE`, `REVIEW` or `KEEP`. |
+| `backup_ref` | string | *omitempty.* Not set by a scan. |
+
+Verdicts:
+
+| Verdict | Meaning | Removed by `clean` |
+| --- | --- | --- |
+| `REMOVE` | The work is merged, pushed or rebuilt on demand. | Yes |
+| `REVIEW` | Removing it may lose something. | With `--include-review`, or when named by `--id` |
+| `KEEP` | In use, running, locked, or still needed. Listed only with `--all` for devices and DerivedData. | Never (except a recreated device named by `--id`) |
+
+Categories (the values are fixed; the app may translate them):
+
+| `category` | Items |
+| --- | --- |
+| `Git worktrees` | Linked git worktrees of the scanned repositories. |
+| `Leftover worktree folders` | Folders in `.claude/worktrees`, `.worktrees` and `--worktree-dir` that git does not know. |
+| `Android emulators` | AVDs. |
+| `iOS simulators` | Simulators (`simctl`). |
+| `Xcode DerivedData` | Folders of `~/Library/Developer/Xcode/DerivedData`. |
+| `Xcode leftovers` | Unused simulator runtimes, old DeviceSupport, archives over 90 days old. |
+| `Old toolchain versions` | Android Studio folders of versions you upgraded from, older Xcode and Android Studio apps, unused system images, Gradle versions no project uses. |
+| `Agent data` | Large agent leftovers, such as Antigravity's browser recordings. |
+
+Exit codes:
+
+| Code | When | stdout |
+| --- | --- | --- |
+| 0 | The scan ran, whatever it found. | The array (`[]` when nothing was found). |
+| 2 | Usage error: unknown flag, bad value, `--id` without `clean`. | Empty; the message is on stderr. |
+
+A scan that could not read something (no `gh`, `simctl` failing) still exits 0, with a note on
+stderr; the items it could not decide are missing or come out as REVIEW.
+
+## clean --yes --json
+
+```bash
+mobclean clean --yes --json [--id ID]... [--include-review] [the scan's flags]
+```
+
+Removes what the scan would and prints one object. `--json` needs `--yes`: a program can't answer
+the confirmation. With `--id` (repeatable, or comma-separated), exactly those items are removed,
+REVIEW ones too; pass the same scan flags (`--repo`, `--scan-dir`, ...) as the scan that printed
+the ids, or they may not be found. `--id` and `--match` can't be combined.
+
+```json
+{
+  "removed": [
+    {
+      "id": "56dfee93291d",
+      "name": "MyApp_watch_page",
+      "path": "/Users/me/.android/avd/MyApp_watch_page.avd",
+      "bytes": 1932735283,
+      "device": {
+        "kind": "android-emulator",
+        "config": {"image.sysdir.1": "system-images/android-36/google_apis_playstore/arm64-v8a/"},
+        "recreate": "mobclean recreate 56dfee93291d",
+        "manual": "sdkmanager 'system-images;android-36;google_apis_playstore;arm64-v8a' && avdmanager create avd -n 'MyApp_watch_page' -k '...'",
+        "note": "mobclean recreate brings it back empty with every setting of config; it needs its system image installed."
+      }
+    }
+  ],
+  "failed": [{"id": "1cee96f1c153", "name": "bump-compose", "error": "git worktree remove ...: ..."}],
+  "skipped": [{"id": "71290d3c29ca", "name": "iosApp-abc", "reason": "kept: project still exists"}],
+  "freed_bytes": 1932735283,
+  "free_before": 271224008704,
+  "free_after": 273156743987
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `removed` | array | Items removed, in the order they went. |
+| `removed[].id`, `.name`, `.path`, `.bytes` | | As in the scan. |
+| `removed[].backup_ref` | string | *omitempty.* A worktree's uncommitted work, saved as a commit under `refs/mobclean/` before it went. |
+| `removed[].device` | object | *omitempty.* How to make a removed emulator or simulator again; see [device](#device). |
+| `failed` | array | Items that could not be removed: `id`, `name`, `error` (English text). |
+| `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text). |
+| `freed_bytes` | int64 | What the removals free together; can be more than the sum of `bytes` (blocks shared between removed items count once). |
+| `free_before`, `free_after` | int64 | Free space on the data volume before and after; `0` when unknown. `free_after` waits a few seconds for macOS to release the space. |
+| `error` | string | *omitempty.* Set only on a usage error (exit 2). |
+
+Exit codes:
+
+| Code | When |
+| --- | --- |
+| 0 | Everything asked for was removed (or there was nothing to remove). |
+| 1 | An item failed or was skipped. The object still lists what was removed. |
+| 2 | Usage error; `error` says why, the lists are empty and nothing was removed. |
+
+Every removed item is also recorded in the [history](#history---json), including an item that
+failed after its folder was already gone.
+
+### device
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `kind` | string | `android-emulator` or `ios-simulator`. |
+| `config` | object | *omitempty.* An emulator's whole `config.ini`, key to value. |
+| `device_type`, `runtime` | string | *omitempty.* A simulator's `simctl` device type and runtime identifiers. |
+| `recreate` | string | The mobclean command that makes it again, empty: `mobclean recreate <id>`. |
+| `manual` | string | *omitempty.* The same without mobclean: `xcrun simctl create ...`, or `sdkmanager ... && avdmanager ...` (image and device profile only). |
+| `note` | string | *omitempty.* What `recreate` does not bring back, or what it needs first. |
+
+## history --json
+
+```bash
+mobclean history --json
+```
+
+Prints every record of the history file (`~/Library/Application Support/mobclean/history.jsonl`,
+or `$MOBCLEAN_HOME/history.jsonl`), newest first. `[]` when nothing was removed yet.
+
+```json
+[
+  {
+    "time": "2026-12-17T20:30:42.123456-03:00",
+    "event": "removed",
+    "id": "56dfee93291d",
+    "category": "Android emulators",
+    "name": "MyApp_watch_page",
+    "path": "/Users/me/.android/avd/MyApp_watch_page.avd",
+    "bytes": 1932735283,
+    "device": {"kind": "android-emulator", "recreate": "mobclean recreate 56dfee93291d"}
+  }
+]
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `time` | string | When it happened. |
+| `event` | string | `removed` (by `clean`) or `recreated` (by `recreate`). |
+| `id` | string | The item's id when it was removed; for `recreated`, the id of the new device. |
+| `category`, `name`, `path` | string | As in the scan, at that time. |
+| `bytes` | int64 | What it freed; `0` for `recreated`. |
+| `backup_ref` | string | *omitempty.* A removed worktree's saved uncommitted work. |
+| `device` | object | *omitempty.* A removed device's [device](#device) record. |
+
+Exit codes: 0 when the history was read (missing file: `[]`); 1 when it can't be read, with the
+message on stderr and nothing on stdout; 2 on a usage error (text on stderr).
+
+## recreate ID|NAME --json
+
+```bash
+mobclean recreate --json ID|NAME
+```
+
+Makes a removed emulator or simulator again, empty, from its history record: by id, or by name
+when only one kind of device had that name.
+
+```json
+{
+  "name": "MyApp_watch_page",
+  "kind": "android-emulator",
+  "id": "a1b2c3d4e5f6",
+  "path": "/Users/me/.android/avd/MyApp_watch_page.avd"
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | The device's name. |
+| `kind` | string | `android-emulator` or `ios-simulator`. |
+| `id` | string | The new device's id, as a later scan lists it. Scans keep it (`KEEP`) until `clean --id` removes it. |
+| `path` | string | The new device's folder. |
+| `error` | string | *omitempty.* Why it failed. |
+
+Exit codes:
+
+| Code | When | Object |
+| --- | --- | --- |
+| 0 | Recreated and recorded. | The fields above. |
+| 1 | Not found in the history, not recreated (image or runtime missing, name taken), or recreated but not recorded. | Only `error`; or, when recreated but not recorded, the fields above and `error`. |
+| 2 | Usage error (not exactly one ID or name, unknown flag). | Only `error`. |
