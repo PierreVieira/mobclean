@@ -12,7 +12,7 @@ final class SmokeTests: XCTestCase {
         defer { app.terminate() }
         app.descendants(matching: .any)["sidebar.worktrees"].waitToAppear().click()
         app.descendants(matching: .any)["row.wt-watch-page-drag-minimize"].waitToAppear()
-        XCTAssertTrue(app.staticTexts["PR #1006 merged"].exists)
+        XCTAssertTrue(app.shows("PR #1006 merged"))
     }
 
     @MainActor

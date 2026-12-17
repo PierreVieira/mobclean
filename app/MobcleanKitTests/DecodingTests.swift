@@ -6,14 +6,14 @@ import Testing
 struct DecodingTests {
     @Test func scanEnvelopeWithReasonCodesAndDetails() throws {
         let report = try ScanReport.decode(Fixtures.data("standard", "scan.json"))
-        #expect(report.items.count == 20)
+        #expect(report.items.count == 21)
         #expect(report.problems.isEmpty)
         let first = try #require(report.items.first)
         #expect(first.id == "wt-watch-page-drag-minimize")
         #expect(first.verdict == .remove)
         #expect(first.reasonCode == "pr_merged")
-        #expect(first.details?["pr"] == .string("#1006"))
-        #expect(first.details?["commits"] == .number(6))
+        #expect(first.facts.pr?.number == 1006)
+        #expect(first.facts.commitsAhead == 6)
         #expect(first.section == .worktrees)
     }
 
@@ -25,8 +25,8 @@ struct DecodingTests {
 
     @Test func problems() throws {
         let report = try ScanReport.decode(Fixtures.data("problems", "scan.json"))
-        #expect(report.problems.map(\.code) == ["gh_not_signed_in", "permission_denied"])
-        #expect(report.problems[1].path == "~/Library/Developer/CoreSimulator")
+        #expect(report.problems.map(\.code) == ["simctl_failed", "gh_unreachable", "spotlight_off"])
+        #expect(report.problems[2].path == "/")
     }
 
     @Test func problemWithErrorFieldAndRoundTrip() throws {

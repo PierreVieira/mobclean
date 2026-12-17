@@ -8,19 +8,38 @@ public struct ScanProblem: Codable, Hashable, Sendable {
     /// The folder or repository it was about.
     public var path: String?
     public var message: String
+    /// What it means for the results: some items were not checked at all, or more
+    /// items wait for review than would otherwise.
+    public var impact: Impact
+    /// The sidebar section it is about, when the CLI says.
+    public var section: SidebarSection?
+    /// A command that fixes it, for the user to run.
+    public var command: String?
 
-    public init(code: String? = nil, path: String? = nil, message: String) {
+    public enum Impact: String, Hashable, Sendable {
+        case notChecked = "not_checked"
+        case moreToReview = "more_to_review"
+    }
+
+    public init(code: String? = nil, path: String? = nil, message: String, impact: Impact = .moreToReview,
+                section: SidebarSection? = nil, command: String? = nil) {
         self.code = code
         self.path = path
         self.message = message
+        self.impact = impact
+        self.section = section
+        self.command = command
     }
 
-    enum CodingKeys: String, CodingKey { case code, path, message, error }
+    enum CodingKeys: String, CodingKey { case code, path, message, error, impact, section, command }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         code = try c.decodeIfPresent(String.self, forKey: .code)
         path = try c.decodeIfPresent(String.self, forKey: .path)
+        impact = (try? c.decodeIfPresent(String.self, forKey: .impact)).flatMap { $0.flatMap(Impact.init) } ?? .moreToReview
+        section = (try? c.decodeIfPresent(String.self, forKey: .section)).flatMap { $0.flatMap(SidebarSection.init(rawValue:)) }
+        command = try c.decodeIfPresent(String.self, forKey: .command)
         message = try c.decodeIfPresent(String.self, forKey: .message)
             ?? c.decodeIfPresent(String.self, forKey: .error) ?? ""
     }
@@ -30,6 +49,9 @@ public struct ScanProblem: Codable, Hashable, Sendable {
         try c.encodeIfPresent(code, forKey: .code)
         try c.encodeIfPresent(path, forKey: .path)
         try c.encode(message, forKey: .message)
+        try c.encode(impact.rawValue, forKey: .impact)
+        try c.encodeIfPresent(section?.rawValue, forKey: .section)
+        try c.encodeIfPresent(command, forKey: .command)
     }
 }
 

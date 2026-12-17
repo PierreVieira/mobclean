@@ -13,6 +13,7 @@ remove on its own.
 | `Mobclean/` | The app: SwiftUI views and assets. |
 | `MobcleanKitTests/` | Unit tests, with Swift Testing. |
 | `MobcleanUITests/` | End-to-end tests, with XCUITest, on fixtures. |
+| `MobcleanViewTests/` | Renders screens off-screen to PNG files, to compare them with the design canvas. |
 | `Fixtures/` | JSON shaped like the CLI's output (see `docs/cli-json.md`), one folder per scenario. |
 | `scripts/coverage-gate.sh` | Fails under 80% line coverage of `MobcleanKit`, measured with `xccov`. |
 
@@ -42,6 +43,12 @@ End-to-end tests (they launch the app; the e2e harness points it at `Fixtures/`)
 
 ```bash
 xcodebuild test -project Mobclean.xcodeproj -scheme Mobclean -only-testing:MobcleanUITests -destination 'platform=macOS'
+```
+
+To look at the screens without a screen recording permission, render them off-screen into a folder:
+
+```bash
+TEST_RUNNER_SCREENSHOT_DIR=/tmp/mobclean-shots xcodebuild test -project Mobclean.xcodeproj -scheme Mobclean -only-testing:MobcleanViewTests -destination 'platform=macOS'
 ```
 
 The `app` workflow in `.github/workflows/app.yml` runs all of this on a macOS runner.

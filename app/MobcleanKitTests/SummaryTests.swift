@@ -7,7 +7,7 @@ struct SummaryTests {
     @Test func reportSummary() throws {
         let s = ReportSummary(try ScanReport.decode(Fixtures.data("standard", "scan.json")))
         #expect(s.removeCount == 8)
-        #expect(s.reviewCount == 7)
+        #expect(s.reviewCount == 8)
         #expect(s.keepCount == 5)
         #expect(s.removeSections == [.gradle, .android, .worktrees, .xcode])
         #expect(s.reviewSections.first == .ios)

@@ -1,0 +1,296 @@
+import AppKit
+import MobcleanKit
+import SwiftUI
+
+/// One category: its items with a verdict filter and checkboxes, and the picked
+/// item's details beside them.
+struct CategoryScreen: View {
+    @Environment(AppModel.self) private var model
+    let section: SidebarSection
+    @State private var filter: Verdict?
+
+    var body: some View {
+        let items = model.items(in: section, filter: filter)
+        let picked = model.checkedItems(in: section)
+        VStack(spacing: 0) {
+            header(picked: picked)
+            Divider()
+            HStack(spacing: 0) {
+                Group {
+                    if items.isEmpty {
+                        ContentUnavailableView {
+                            Text(filter.map { "No \($0.filterName) items here." } ?? "Nothing here.")
+                        }
+                    } else {
+                        List(items) { item in ItemRow(item: item, section: section) }
+                            .listStyle(.inset)
+                    }
+                }
+                .frame(minWidth: 380, maxWidth: .infinity)
+                Divider()
+                if let focused = model.focusedItem(in: section) {
+                    ItemDetailPane(item: focused).frame(width: 340)
+                }
+            }
+        }
+        .navigationTitle(Text(section.titleResource))
+        .onChange(of: section) { filter = nil }
+    }
+
+    private func header(picked: [Item]) -> some View {
+        let totals = model.report?.totals(in: section) ?? (remove: 0, review: 0)
+        let count = model.items(in: section).count
+        let bytes = picked.reduce(0) { $0 + $1.bytes }
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                section.title.font(.title3.bold())
+                Text("\(count) items · \(ByteFormat.string(totals.remove)) safe, \(ByteFormat.string(totals.review)) for review")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Picker("Filter by verdict", selection: $filter) {
+                Text("All").tag(Verdict?.none)
+                Text("Remove").tag(Verdict?.some(.remove))
+                Text("Review").tag(Verdict?.some(.review))
+                Text("Keep").tag(Verdict?.some(.keep))
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityIdentifier("category.filter")
+            Button { model.startScan() } label: { Label("Scan", systemImage: "arrow.clockwise") }
+                .buttonStyle(.glass)
+                .disabled(model.isScanning || model.isCleaning)
+            Button { model.requestCleanConfirmation(of: picked) } label: {
+                Text(picked.isEmpty ? "Nothing selected" : "Clean \(picked.count) items · \(ByteFormat.string(bytes))…")
+            }
+            .buttonStyle(.glassProminent)
+            .disabled(picked.isEmpty || !model.canClean)
+            .accessibilityIdentifier("category.clean")
+        }
+        .padding(.horizontal, 20).padding(.vertical, 14)
+    }
+}
+
+private struct ItemRow: View {
+    @Environment(AppModel.self) private var model
+    let item: Item
+    let section: SidebarSection
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if item.isSelectable {
+                Toggle(isOn: Binding(get: { model.isChecked(item) }, set: { model.setChecked(item, $0) })) { EmptyView() }
+                    .toggleStyle(.checkbox)
+                    .labelsHidden()
+                    .accessibilityLabel(Text("Select \(item.name)"))
+                    .accessibilityIdentifier("check.\(item.id)")
+            } else {
+                Image(systemName: "lock").frame(width: 16).accessibilityLabel(Text("Kept"))
+            }
+            Button {
+                model.focused[section] = item.id
+            } label: {
+                HStack(spacing: 12) {
+                    VerdictPill(verdict: item.verdict)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name).fontWeight(.semibold).lineLimit(1)
+                        Text(item.reason).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer()
+                    Bytes(item.bytes).fontWeight(.semibold)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("row.\(item.id)")
+        }
+        .padding(.vertical, 6)
+        .opacity(item.verdict == .keep ? 0.72 : 1)
+        .listRowBackground(model.focusedItem(in: section)?.id == item.id ? Color.accentColor.opacity(0.13) : Color.clear)
+    }
+}
+
+/// The picked item: why its verdict, what to know before removing it, its facts and
+/// the items of the same task.
+struct ItemDetailPane: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    let item: Item
+
+    var body: some View {
+        let facts = item.facts
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    kicker.font(.caption.weight(.bold)).foregroundStyle(item.verdict.tint)
+                    Text(item.name).font(.title3.bold()).textSelection(.enabled)
+                    Text(item.path).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+                Text(ReasonText.why(item)).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 14))
+                    .accessibilityIdentifier("detail.why")
+                if let warning = ReasonText.warning(item) {
+                    (Text("Before you remove it: ").bold().foregroundStyle(.orange) + Text(warning))
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.orange.opacity(0.15), in: .rect(cornerRadius: 14))
+                        .accessibilityIdentifier("detail.warning")
+                }
+                LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)],
+                          alignment: .leading, spacing: 10) {
+                    ForEach(Array(factRows(facts).enumerated()), id: \.offset) { _, row in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(row.0).foregroundStyle(.secondary)
+                            Text(row.1)
+                        }
+                        .font(.caption)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                let linked = model.linkedItems(of: item)
+                if !linked.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Goes with this task").font(.caption.weight(.semibold))
+                        VStack(spacing: 0) {
+                            ForEach(linked) { l in
+                                HStack {
+                                    Text(l.name).lineLimit(1)
+                                    Spacer()
+                                    Bytes(l.bytes).foregroundStyle(.secondary)
+                                }
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                if l.id != linked.last?.id { Divider() }
+                            }
+                        }
+                        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 14))
+                    }
+                }
+                HStack {
+                    Button("Show in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.path)])
+                    }
+                    if let url = facts.pr?.url {
+                        Button("Open PR") { openURL(url) }
+                    }
+                    if item.isSelectable && model.isChecked(item) {
+                        Button("Keep it") { model.setChecked(item, false) }
+                            .accessibilityIdentifier("detail.keep")
+                    }
+                }
+                .buttonStyle(.glass)
+            }
+            .padding(20)
+        }
+    }
+
+    private var kicker: Text {
+        switch item.verdict {
+        case .keep: Text("KEEP · \(item.reason)")
+        case .remove: Text("REMOVE · frees \(ByteFormat.string(item.bytes))")
+        case .review: Text("REVIEW · frees \(ByteFormat.string(item.bytes))")
+        }
+    }
+
+    private func factRows(_ f: ItemDetails) -> [(LocalizedStringKey, String)] {
+        var rows: [(LocalizedStringKey, String)] = []
+        if let pr = f.pr {
+            var text = "#\(pr.number)"
+            if let state = pr.state { text += " · " + state.lowercased() }
+            if let merged = pr.mergedAt { text += " " + merged.formatted(.dateTime.month(.abbreviated).day()) }
+            rows.append(("Pull request", text))
+        }
+        if let b = f.branch { rows.append(("Branch", b)) }
+        if let n = f.commitsAhead { rows.append(("Commits", String(localized: "\(n) beyond the default branch"))) }
+        if let n = f.commitsAfterMerge, n > 0 { rows.append(("After the merge", String(localized: "\(n) commits, not pushed"))) }
+        else if let n = f.unpushed, n > 0, f.pr?.state != "MERGED" { rows.append(("Unpushed", String(localized: "\(n) commits"))) }
+        if let n = f.uncommitted { rows.append(("Uncommitted", n == 0 ? String(localized: "None") : String(localized: "\(n) files"))) }
+        if let d = f.lastActive { rows.append(("Last active", d.formatted(.relative(presentation: .named)))) }
+        if let d = f.lastUsed { rows.append(("Last used", d.formatted(.relative(presentation: .named)))) }
+        if let v = f.version { rows.append(("Version", v)) }
+        if let p = f.project { rows.append(("Project", p)) }
+        rows.append(("Size", ByteFormat.string(item.bytes)))
+        return rows
+    }
+}
+
+extension Verdict {
+    var filterName: String {
+        switch self {
+        case .remove: String(localized: "Remove")
+        case .review: String(localized: "Review")
+        case .keep: String(localized: "Keep")
+        }
+    }
+}
+
+/// What the app says about a decision, by its stable reason code; the CLI's
+/// English text when the code is new to this app.
+enum ReasonText {
+    static func why(_ item: Item) -> String {
+        let f = item.facts
+        switch item.reasonCode {
+        case "pr_merged":
+            return String(localized: "Its pull request merged, so every commit is already in the default branch. The branch is deleted with it.")
+        case "no_commits_idle":
+            return String(localized: "It has no commits beyond the default branch and nobody worked in it lately.")
+        case "worktree_gone":
+            return String(localized: "Its folder is already gone; only git’s record of it is left.")
+        case "commits_after_merge":
+            return String(localized: "Its pull request merged, but commits were made after it and never pushed.")
+        case "unpushed_commits":
+            return String(localized: "It has commits on no remote, and no pull request.")
+        case "uncommitted_changes":
+            return String(localized: "It would go, but it has uncommitted changes.")
+        case "pr_open":
+            return String(localized: "Its pull request is still open.")
+        case "task_pr_merged", "task_done", "task_pr_closed", "task_gone":
+            return String(localized: "It was made for a task that is done: its worktree goes too. A new task makes its own device.")
+        case "no_task":
+            return String(localized: "Not tied to a task: an emulator you made yourself.")
+        case "device_running":
+            return String(localized: "It is running now.")
+        case "idle_simulator":
+            return String(localized: "Not tied to a task, and nobody booted it for a long time.")
+        case "project_gone":
+            if let p = f.project { return String(localized: "Its project, \(p), no longer exists. Xcode rebuilds DerivedData when needed.") }
+            return String(localized: "Its project no longer exists. Xcode rebuilds DerivedData when needed.")
+        case "archive_old":
+            return String(localized: "An archive over 90 days old. It holds that build’s dSYMs.")
+        case "gradle_unused":
+            return String(localized: "No Gradle project on this Mac uses this version. If one ever does, Gradle downloads it again.")
+        case "image_unused":
+            return String(localized: "No emulator uses this system image.")
+        case "older_app_copy":
+            return String(localized: "An older copy of an app you have a newer one of.")
+        case "studio_old_settings":
+            return String(localized: "Settings and plugins of an Android Studio version you upgraded from; they were copied into the newer one.")
+        default:
+            let verdictWhy: String = switch item.verdict {
+            case .remove: String(localized: "Safe to remove: everything in it is merged, pushed or rebuilt on demand.")
+            case .review: String(localized: "It may hold something you want, so it is only removed if you tick it.")
+            case .keep: String(localized: "In use or still needed, so mobclean never removes it.")
+            }
+            return item.reason.prefix(1).uppercased() + item.reason.dropFirst() + ". " + verdictWhy
+        }
+    }
+
+    /// What may be lost by removing a REVIEW item, when the app knows.
+    static func warning(_ item: Item) -> String? {
+        guard item.verdict == .review else { return nil }
+        switch item.reasonCode {
+        case "archive_old":
+            return String(localized: "it holds the only dSYMs of that build. Without them, its crashes can’t be symbolicated.")
+        case "idle_simulator", "idle_no_record", "simulator_unavailable":
+            return String(localized: "its installed apps and their data go with it.")
+        case "studio_old_settings":
+            return String(localized: "this is the old copy of settings that were carried into the newer version.")
+        default: break
+        }
+        guard let w = item.unsavedWork else { return nil }
+        if w.unpushed > 0 {
+            return String(localized: "its \(w.unpushed) commits were never pushed. The branch stays, and uncommitted work is saved to refs/mobclean first.")
+        }
+        return String(localized: "its uncommitted changes are saved to \(item.backupRefName) first.")
+    }
+}

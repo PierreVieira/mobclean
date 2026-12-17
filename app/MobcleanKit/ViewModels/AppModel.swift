@@ -133,6 +133,7 @@ public final class AppModel {
             lastScanDuration = .seconds(Date().timeIntervalSince(start))
             scanState = .finished(result)
             scanJustFinished = true
+            problemsDismissed = false
         } catch {
             guard !Task.isCancelled, isScanning, generation == scanGeneration else { return }
             scanFailedForMissingCLI = error as? ScannerError == .cliNotFound
@@ -311,6 +312,43 @@ public final class AppModel {
         if let skipped = r.skipped.first(where: { $0.id == item.id }) { return .skipped(skipped.reason) }
         return .failed(r.error ?? "mobclean did not say what happened to it.")
     }
+
+    /// Items waiting for the user to confirm them in the clean sheet.
+    public private(set) var pendingConfirmation: [Item]?
+    /// The clean sheet stays open from the confirmation to the result.
+    public var showsCleanSheet = false
+
+    /// Asks the main window to confirm cleaning these items.
+    public func requestCleanConfirmation(of items: [Item]) {
+        let picked = items.filter(\.isSelectable)
+        guard !picked.isEmpty, canClean else { return }
+        scanJustFinished = false
+        pendingConfirmation = picked
+        showsCleanSheet = true
+    }
+
+    /// What the confirmation sheet shows.
+    public var confirmation: CleanConfirmation? {
+        pendingConfirmation.map { CleanConfirmation(items: $0, freeBefore: disk?.free) }
+    }
+
+    /// The user confirmed: the sheet goes on to show the progress.
+    public func confirmClean() {
+        guard let items = pendingConfirmation else { return }
+        pendingConfirmation = nil
+        startClean(items)
+    }
+
+    /// Closes the clean sheet. Cleaning goes on in the menu bar; a finished clean is put away.
+    public func closeCleanSheet() {
+        pendingConfirmation = nil
+        showsCleanSheet = false
+        if case .finished = cleanState { dismissClean() }
+    }
+
+    /// The scan's problems were seen: the results are shown.
+    public private(set) var problemsDismissed = false
+    public func dismissProblems() { problemsDismissed = true }
 
     /// Back to the last results, once the user has seen how the clean went.
     public func dismissClean() {

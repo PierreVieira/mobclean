@@ -31,7 +31,7 @@ struct CLIScannerTests {
         let scanner = CLIScanner(locator: .fake, runner: runner, reportsProgress: true)
         let seen = Collector<ScanProgress>()
         let report = try await scanner.scan(options: ScanOptions(scanDirs: ["~/S"], devicePrefixes: ["App_"])) { seen.add($0) }
-        #expect(report.items.count == 20)
+        #expect(report.items.count == 21)
         #expect(runner.calls.first?.executable == "/fake/mobclean")
         #expect(runner.calls.first?.arguments == ["scan", "--json", "--progress", "--scan-dir", "/nonexistent-home/S", "--device-prefix", "App_"])
         #expect(runner.calls.first?.directory == "/nonexistent-home")
@@ -222,7 +222,7 @@ struct FixtureScannerTests {
         let seen = Collector<ScanProgress>()
         let report = try await scanner.scan(options: ScanOptions()) { seen.add($0) }
         #expect(seen.values.count == 4)
-        #expect(report.items.count == 20)
+        #expect(report.items.count == 21)
     }
 
     @Test func cleanRemovesFromNextScanAndAddsToHistory() async throws {

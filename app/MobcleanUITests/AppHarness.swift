@@ -29,3 +29,11 @@ extension XCUIElement {
         return self
     }
 }
+
+extension XCUIApplication {
+    /// Any element that shows this text in its value or its label.
+    @MainActor
+    func shows(_ text: String) -> Bool {
+        descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", text, text)).firstMatch.exists
+    }
+}
