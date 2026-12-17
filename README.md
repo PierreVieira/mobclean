@@ -101,6 +101,7 @@ mobclean clean --id 56dfee93291d --yes --json  # and print what was removed as J
 | `--keep-branches` | Keep the local branch of a removed merged worktree. |
 | `--all` | Also list devices and DerivedData that are kept. |
 | `--id ID` | `clean`: remove exactly this item, by the `id` a scan printed (repeatable, or comma-separated). See [Scripts and apps](#scripts-and-apps). |
+| `--fetch-timeout 60s` | Skip a repository's `git fetch` when it takes longer than this, and go on with the last fetch (`0`: no limit). |
 | `--no-discover` | Count only the scanned repositories as Gradle users, not every project Spotlight finds. |
 
 A Gradle version counts as used when the wrapper of any project on the Mac names it, or of one of
@@ -114,7 +115,9 @@ version a running Gradle process uses is kept.
 
 The full JSON contract (every field, every exit code) is in [`docs/cli-json.md`](docs/cli-json.md).
 
-`scan --json` prints an array of items; each has an `id` that stays the same while the item stays
+`scan --json` prints an object: `repos` (what was scanned), `items`, and `problems`, what the scan
+could not read (a `git fetch` that timed out, `gh` missing or signed out, `simctl` failing, Spotlight
+off), each with a stable `code`, a message and the categories it affects. Each item has an `id` that stays the same while the item stays
 where it is. Each item also has a `reason_code`, a stable snake_case code for its `reason`
 (`pr_merged`, `unpushed_commits`, `device_running`, ...), for programs to translate and group by.
 Its `details` carry the facts behind the verdict: the PR (number, url, state, merge time), branch

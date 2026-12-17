@@ -3,6 +3,7 @@
 package scan
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -57,6 +58,8 @@ type Options struct {
 	KeepBranches   bool
 	NoFetch        bool
 	NoDiscover     bool
+	// FetchTimeout limits each git fetch; 0 means no limit.
+	FetchTimeout time.Duration
 	// Progress, when not nil, receives what the scan is doing as it goes.
 	Progress *progress.Reporter
 }
@@ -95,9 +98,11 @@ func ResolveRepos(opts Options) []string {
 	return repos
 }
 
-// All scans the repositories and the machine-wide folders. With
-// opts.Progress, each step writes phase_start and phase_end events.
-func All(repos []string, opts Options) []*Item {
+// All scans the repositories and the machine-wide folders, and says what it
+// could not read. With opts.Progress, each step writes phase_start and
+// phase_end events.
+func All(repos []string, opts Options) ([]*Item, []Problem) {
+	var probs problems
 	rep := opts.Progress
 	end := rep.Phase(PhaseProcesses, "", nil)
 	procs := loadProcesses()
@@ -115,14 +120,22 @@ func All(repos []string, opts Options) []*Item {
 	for _, repo := range repos {
 		if !opts.NoFetch {
 			end := rep.Phase(PhaseFetch, repo, nil)
-			_, _ = gitx.Git(repo, "fetch", "--quiet", "--prune", "origin")
+			if p := fetch(repo, opts.FetchTimeout); p != nil {
+				probs.add(*p)
+			}
 			end(0)
 		}
 		end := rep.Phase(PhasePullRequests, repo, nil)
 		prs := loadPRs(repo, opts.PRLimit)
 		end(0)
-		if !prs.ok {
-			fmt.Fprintf(os.Stderr, "note: no pull requests read for %s (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW\n", repo)
+		devices := []Category{CatWorktree, CatAVD, CatSimulator}
+		switch {
+		case prs.missing:
+			probs.add(Problem{Code: ProblemGHMissing, Repo: repo, Categories: devices,
+				Message: fmt.Sprintf("no pull requests read for %s: gh is not installed (brew install gh, then gh auth login); squash-merged worktrees show as REVIEW", repo)})
+		case !prs.ok:
+			probs.add(Problem{Code: ProblemGHUnavailable, Repo: repo, Categories: devices,
+				Message: fmt.Sprintf("no pull requests read for %s (%s): gh is signed out, offline, or the repository has no GitHub remote; squash-merged worktrees show as REVIEW", repo, firstLine(prs.err))})
 		}
 		end = rep.Phase(PhaseBranches, repo, nil)
 		tasks.addPRs(prs)
@@ -146,12 +159,16 @@ func All(repos []string, opts Options) []*Item {
 	now := time.Now()
 	var sims []simDevice
 	step(PhaseSimulators, "", func() []*Item {
-		sims = loadSimulators()
+		var err error
+		if sims, err = readSimulators(); err != nil {
+			probs.add(Problem{Code: ProblemSimctlFailed, Categories: []Category{CatSimulator, CatXcode},
+				Message: fmt.Sprintf("simctl failed (%s): simulators and simulator runtimes are not listed; if the Xcode license is not accepted, run sudo xcodebuild -license", firstLine(err))})
+		}
 		return scanSimulators(sims, tasks, opts, now)
 	})
 	step(PhaseDerivedData, "", func() []*Item { return scanDerivedData(opts) })
 	step(PhaseXcode, "", func() []*Item { return scanXcode(procs, sims, now) })
-	step(PhaseToolchain, "", func() []*Item { return scanToolchain(repos, procs, opts, now) })
+	step(PhaseToolchain, "", func() []*Item { return scanToolchain(repos, procs, opts, now, probs.add) })
 	step(PhaseAgentData, "", scanAgentData)
 	end = rep.Phase(PhaseHistory, "", nil)
 	defer func() { end(len(items)) }()
@@ -161,13 +178,32 @@ func All(repos []string, opts Options) []*Item {
 	recs, err := ReadHistory()
 	keepRecreated(items, recs)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "warning: mobclean history unreadable (%v); devices go to review\n", err)
+		probs.add(Problem{Code: ProblemHistoryUnreadable, Categories: []Category{CatAVD, CatSimulator},
+			Message: fmt.Sprintf("mobclean history unreadable (%v): emulators and simulators that would be removed wait for review", err)})
 		distrustDevices(items)
 	}
 	SetRecreateCommands(items)
 	linkTasks(items)
 	sortByCategory(items)
-	return items
+	if probs.list == nil {
+		probs.list = []Problem{}
+	}
+	return items, probs.list
+}
+
+// fetch runs git fetch --prune in repo, stopped after timeout (0: no limit).
+// It returns the problem when the fetch timed out or failed.
+func fetch(repo string, timeout time.Duration) *Problem {
+	_, err := gitx.RunTimeout(repo, timeout, "git", "fetch", "--quiet", "--prune", "origin")
+	switch {
+	case errors.Is(err, gitx.ErrTimeout):
+		return &Problem{Code: ProblemFetchTimeout, Repo: repo, Categories: []Category{CatWorktree},
+			Message: fmt.Sprintf("git fetch of %s took more than %s and was skipped: worktrees are decided from what was fetched before (--fetch-timeout)", repo, timeout)}
+	case err != nil:
+		return &Problem{Code: ProblemFetchFailed, Repo: repo, Categories: []Category{CatWorktree},
+			Message: fmt.Sprintf("git fetch of %s failed (%s): worktrees are decided from what was fetched before", repo, firstLine(err))}
+	}
+	return nil
 }
 
 // sortByCategory puts the items in CategoryOrder, keeping the order they were

@@ -14,11 +14,19 @@ import (
 // scanToolchain reports what Android Studio, the Android SDK and Gradle keep for
 // versions nothing uses anymore. Only provably unused versions are listed; the
 // live caches of the versions in use are never touched.
-func scanToolchain(repos []string, procs ProcessIndex, opts Options, now time.Time) []*Item {
+// note is told when Spotlight can't be asked for the projects on the Mac.
+func scanToolchain(repos []string, procs ProcessIndex, opts Options, now time.Time, note func(Problem)) []*Item {
 	var items []*Item
 	items = append(items, scanStudioVersions()...)
 	items = append(items, scanSystemImages()...)
-	discover := discoverGradleProjects
+	discover := func() []string {
+		dirs := discoverGradleProjects()
+		if len(dirs) == 0 && spotlightOff() {
+			note(Problem{Code: ProblemSpotlightOff, Categories: []Category{CatToolchain},
+				Message: "Spotlight indexing is off on the startup disk: only the scanned repositories count as using a Gradle version, so a version another project uses may be listed (turn it on with sudo mdutil -i on /)"})
+		}
+		return dirs
+	}
 	if opts.NoDiscover {
 		discover = nil
 	}

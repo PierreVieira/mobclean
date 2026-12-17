@@ -106,6 +106,7 @@ func main() {
 	fs.Var((*listFlag)(&opts.DevicePrefixes), "device-prefix", "only devices named <prefix><task> are task devices, e.g. MyApp_ (repeatable)")
 	fs.DurationVar(&opts.MinIdle, "min-idle", 24*time.Hour, "keep a worktree with no commits yet if it was active within this time")
 	fs.DurationVar(&opts.SimIdle, "sim-idle", 30*24*time.Hour, "list a simulator not tied to a task for review when unused this long (0 turns it off)")
+	fs.DurationVar(&opts.FetchTimeout, "fetch-timeout", 60*time.Second, "skip a repository's git fetch when it takes longer than this (0: no limit)")
 	fs.IntVar(&opts.PRLimit, "pr-limit", 500, "how many recent pull requests to look up per repository")
 	fs.BoolVar(&opts.All, "all", false, "also list devices and DerivedData that are kept")
 	fs.BoolVar(&includeReview, "include-review", false, "clean: also remove REVIEW items")
@@ -155,7 +156,7 @@ func main() {
 		signal.Ignore(syscall.SIGPIPE)
 	}
 	repos := scan.ResolveRepos(opts)
-	items := scan.All(repos, opts)
+	items, problems := scan.All(repos, opts)
 	if match != "" {
 		items = scan.Filter(items, match)
 	}
@@ -164,7 +165,7 @@ func main() {
 		targets, skipped := scan.Select(items, ids, includeReview)
 		scan.Measure(targets, opts.Progress)
 		if asJSON {
-			os.Exit(cleanJSON(targets, skipped, opts.Progress))
+			os.Exit(cleanJSON(targets, skipped, problems, opts.Progress))
 		}
 		report.Table(os.Stdout, targets, repos)
 		os.Exit(clean(targets, skipped, yes, opts.Progress))
@@ -173,10 +174,10 @@ func main() {
 
 	if cmd == "clean" && asJSON {
 		targets, skipped := scan.Select(items, nil, includeReview)
-		os.Exit(cleanJSON(targets, skipped, opts.Progress))
+		os.Exit(cleanJSON(targets, skipped, problems, opts.Progress))
 	}
 	if asJSON {
-		_ = report.JSON(os.Stdout, items)
+		_ = report.JSON(os.Stdout, repos, items, problems)
 	} else {
 		report.Table(os.Stdout, items, repos)
 	}
@@ -341,9 +342,10 @@ func history(asJSON bool) int {
 }
 
 // cleanJSON removes the targets and prints one JSON object.
-func cleanJSON(targets []*scan.Item, skipped []scan.Skip, rep *progress.Reporter) int {
+func cleanJSON(targets []*scan.Item, skipped []scan.Skip, problems []scan.Problem, rep *progress.Reporter) int {
 	res := report.NewCleanResult()
 	res.Skipped = append(res.Skipped, skipped...)
+	res.Problems = append(res.Problems, problems...)
 	res.FreeBefore = scan.FreeBytes()
 	stop := catchStop()
 	defer stop.release()

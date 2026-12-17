@@ -82,9 +82,9 @@ func checkFields(t *testing.T, sections map[string]string, typ reflect.Type, sec
 // It reads the types the commands print, so empty optional fields count too.
 func TestJSONContractDocumented(t *testing.T) {
 	sections := docSections(t)
-	own := map[reflect.Type]string{reflect.TypeFor[scan.DeviceConfig](): "device"}
+	own := map[reflect.Type]string{reflect.TypeFor[scan.DeviceConfig](): "device", reflect.TypeFor[scan.Problem](): "problems"}
 	for section, typ := range map[string]reflect.Type{
-		"scan --json":             reflect.TypeFor[[]report.ScanRow](),
+		"scan --json":             reflect.TypeFor[report.ScanResult](),
 		"clean --yes --json":      reflect.TypeFor[report.CleanResult](),
 		"history --json":          reflect.TypeFor[[]scan.HistoryRecord](),
 		"recreate ID|NAME --json": reflect.TypeFor[report.RecreateResult](),
@@ -179,5 +179,20 @@ func TestProgressEventsDocumented(t *testing.T) {
 	}
 	for p := range rows {
 		t.Errorf("the phases table has a row for %q, which is no phase", p)
+	}
+}
+
+// TestProblemCodesDocumented fails when a problem code has no row in the
+// problems section of docs/cli-json.md.
+func TestProblemCodesDocumented(t *testing.T) {
+	rows := tableRows(t, docSections(t)["problems"], "Problem codes:")
+	for _, c := range scan.ProblemCodes {
+		if _, ok := rows[c]; !ok {
+			t.Errorf("problem %q has no row", c)
+		}
+		delete(rows, c)
+	}
+	for c := range rows {
+		t.Errorf("the problems table has a row for %q, which is no problem code", c)
 	}
 }

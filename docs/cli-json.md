@@ -23,11 +23,12 @@ Commands:
 
 | Command | Prints | Section |
 | --- | --- | --- |
-| `mobclean scan --json` | array of items | [scan](#scan---json) |
+| `mobclean scan --json` | one scan result: items and problems | [scan](#scan---json) |
 | `mobclean clean --yes --json` | one clean result | [clean](#clean---yes---json) |
 | `mobclean history --json` | array of history records | [history](#history---json) |
 | `mobclean recreate ID\|NAME --json` | one recreate result | [recreate](#recreate-idname---json) |
 | | a removed device's record, in clean and history | [device](#device) |
+| | what a scan could not read, in scan and clean | [problems](#problems) |
 | `scan --progress`, `clean --progress` | events on stderr while it works | [progress](#progress) |
 | `mobclean version` | `mobclean <version>` as text | |
 
@@ -37,12 +38,20 @@ Commands:
 mobclean scan --json [--repo DIR]... [--scan-dir DIR]... [--all] [other scan flags]
 ```
 
-Prints an array of items, grouped by category in the order of the [Categories](#categories) table below, and within a
-category in the order they were found. The table output
-(without `--json`) sorts by verdict and size; the JSON does not, so sort as you need.
+Prints one object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `repos` | array of string | The repositories scanned (from `--repo`, `--scan-dir`, or the current folder). |
+| `items` | array | What was found, one object per item (fields below). Grouped by category in the order of the [Categories](#categories) table, and within a category in the order they were found. The table output (without `--json`) sorts by verdict and size; the JSON does not, so sort as you need. |
+| `problems` | array | What the scan could not read; `[]` when nothing went wrong. See [problems](#problems). |
+
+Before 1.0, `scan --json` printed the items array alone.
 
 ```json
-[
+{
+  "repos": ["/Users/me/StudioProjects/app"],
+  "items": [
   {
     "id": "7f263ec25c13",
     "category": "Git worktrees",
@@ -68,8 +77,12 @@ category in the order they were found. The table output
     },
     "verdict": "REMOVE"
   }
-]
+  ],
+  "problems": []
+}
 ```
+
+Each item:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -209,12 +222,11 @@ Exit codes:
 
 | Code | When | stdout |
 | --- | --- | --- |
-| 0 | The scan ran, whatever it found. | The array (`[]` when nothing was found). |
+| 0 | The scan ran, whatever it found or could not read. | The object (`items: []` when nothing was found). |
 | 2 | Usage error: unknown flag, bad value, `--id` without `clean`. | Empty; the message is on stderr. |
 
-A scan that could not read something still exits 0: without `gh` (or signed out), squash-merged
-worktrees come out as REVIEW, with a note on stderr; when `simctl` fails, simulators and runtimes
-are missing, with no note.
+A scan that could not read something still exits 0, and lists it in `problems` (and as a `note:`
+line on stderr).
 
 ## clean --yes --json
 
@@ -264,6 +276,7 @@ the ids, or they may not be found. `--id` and `--match` can't be combined.
 | `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text), `reason_code`, and `item_reason_code` (*omitempty*). |
 | `skipped[].reason_code` | string | `not_found` (gone, made again, or other scan flags), `kept` (its verdict is KEEP) or `not_removable` (mobclean can't delete it). |
 | `skipped[].item_reason_code` | string | *omitempty.* For `kept`: the item's own `reason_code`, such as `pr_open`. |
+| `problems` | array | What the scan before the removal could not read; see [problems](#problems). |
 | `stopped` | bool | `true` when SIGINT or SIGTERM stopped the clean, even during the last item; see [stopping](#stopping-a-clean). |
 | `not_reached` | array | Items a stopped clean did not try: `id`, `name`, `bytes`. `[]` when it was not stopped. |
 | `freed_bytes` | int64 | What the removals free together; can be more than the sum of `bytes` (blocks shared between removed items count once). |
@@ -292,6 +305,39 @@ removed and nothing on stdout. To stop the app's clean, send SIGTERM to the mobc
 
 Every removed item is also recorded in the [history](#history---json), including an item that
 failed after its folder was already gone.
+
+## problems
+
+What a scan could not read, in `scan --json` and `clean --json` (`problems`). The scan still ran;
+the items of the categories a problem names may be missing, or decided with less to go on.
+
+```json
+{
+  "code": "fetch_timeout",
+  "message": "git fetch of /Users/me/StudioProjects/app took more than 1m0s and was skipped: worktrees are decided from what was fetched before (--fetch-timeout)",
+  "categories": ["Git worktrees"],
+  "repo": "/Users/me/StudioProjects/app"
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `code` | string | Stable code, below; translate by it. |
+| `message` | string | English, for people: what happened, what it changes, and how to fix it when there is a fix. |
+| `categories` | array of string | The [categories](#categories) it affects. |
+| `repo` | string | *omitempty.* The repository, for a per-repository problem. |
+
+Problem codes:
+
+| `code` | Categories | Meaning |
+| --- | --- | --- |
+| `fetch_timeout` | Git worktrees | `git fetch` of `repo` took longer than `--fetch-timeout` (default 60s) and was stopped; worktrees are decided from the last fetch. |
+| `fetch_failed` | Git worktrees | `git fetch` of `repo` failed (offline, no access); same consequence. |
+| `gh_missing` | Git worktrees, Android emulators, iOS simulators | `gh` is not installed: no PR is read, so squash-merged worktrees come out as REVIEW and task devices can't follow their PR. |
+| `gh_unavailable` | Git worktrees, Android emulators, iOS simulators | `gh` failed for `repo`: signed out, offline, or no GitHub remote. Same consequence. |
+| `simctl_failed` | iOS simulators, Xcode leftovers | `xcrun simctl` failed, for example because the Xcode license is not accepted (`sudo xcodebuild -license`): no simulator and no simulator runtime is listed. |
+| `spotlight_off` | Old toolchain versions | Spotlight indexing is off, so only the scanned repositories count as using a Gradle version. |
+| `history_unreadable` | Android emulators, iOS simulators | The history can't be read: devices that would be removed are downgraded to REVIEW (`downgrade: history_unreadable`). |
 
 ## device
 
