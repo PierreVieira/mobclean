@@ -15,8 +15,10 @@ cask "mobclean" do
     strategy :sparkle, &:short_version
   end
 
-  # The app updates itself with Sparkle; brew upgrade leaves it alone unless --greedy.
-  auto_updates true
+  # No auto_updates, though Sparkle updates the app: with it, brew upgrade would leave the
+  # users of the old CLI-only mobclean cask on it. Brew then reinstalls what Sparkle already
+  # installed, which is harmless.
+  # The app's MACOSX_DEPLOYMENT_TARGET (app/project.yml): macOS 26.
   depends_on macos: ">= :tahoe"
   conflicts_with cask: "mobclean-cli"
 

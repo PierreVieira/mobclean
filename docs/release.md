@@ -8,13 +8,14 @@ everything:
 | --- | --- | --- |
 | `mobclean-<version>.zip`: `mobclean.app`, universal, with the CLI in `Contents/Helpers/mobclean` | GitHub release | `release.yml`, job `app` |
 | `appcast.xml`: Sparkle's feed, with the release notes in every language | GitHub release; the app reads `releases/latest/download/appcast.xml` | `release.yml`, job `app` |
-| `mobclean_<version>_darwin_<arch>.tar.gz`: the CLI alone, signed and notarized | GitHub release | GoReleaser, job `cli` |
-| Cask `mobclean`: the app, and the `mobclean` command linked from inside it | `PierreVieira/homebrew-tap` | `packaging/homebrew/mobclean.rb.tmpl`, job `publish` |
-| Cask `mobclean-cli`: the command alone | `PierreVieira/homebrew-tap` | GoReleaser, job `cli` |
+| `mobclean_<version>_darwin_<arch>.tar.gz`: the CLI alone, signed and notarized | GitHub release | GoReleaser, job `release` |
+| Cask `mobclean`: the app, and the `mobclean` command linked from inside it | `PierreVieira/homebrew-tap` | `packaging/homebrew/mobclean.rb.tmpl`, job `release` |
+| Cask `mobclean-cli`: the command alone | `PierreVieira/homebrew-tap` | GoReleaser, job `release` |
 | Screenshots in English, Brazilian Portuguese and Spanish | Workflow artifact | `app/scripts/screenshots.sh` |
 
 Users of the old `mobclean` cask (the CLI only) get the app with the command on their next
-`brew upgrade`; the two casks conflict, so a Mac has one or the other.
+`brew upgrade`; the two casks conflict, so a Mac has one or the other. The `mobclean` cask
+leaves out `auto_updates` on purpose: with it, `brew upgrade` would skip those users.
 
 ## One-time setup
 
@@ -50,15 +51,21 @@ maintainer does it; nothing in the repository holds a secret.
 
 ## Release
 
+Before the first one, the app has to start Sparkle's updater and run the CLI it carries; the
+`app` job checks both and stops otherwise.
+
 1. Write the release notes: the `# What's new in <version>` section of each file in
    `packaging/metadata/`. The workflow fails if one is missing. The appcast shows them in the
    user's language, English otherwise.
 2. Actions → **release** → Run workflow, with the version and **publish off**. It tests, builds,
    signs, notarizes, staples and checks everything, then keeps the zip, appcast, CLI tarballs,
    casks and screenshots as workflow artifacts. Install the zip on a Mac and try it.
-3. Run it again with **publish on**. It tags `v<version>`, has GoReleaser make a draft release
-   with the CLI and push the `mobclean-cli` cask, uploads the app and appcast, publishes the
-   release, and pushes the `mobclean` cask.
+3. Run it again from `main` with **publish on** (it refuses any other branch). It tags
+   `v<version>`, has GoReleaser publish the release with the CLI and push the `mobclean-cli`
+   cask, puts the app's zip and appcast on the release, and pushes the `mobclean` cask. For the
+   minute between the release and the app's zip, Sparkle finds no appcast and offers nothing.
+   If a step fails, re-run the failed jobs: the tag, the uploads and the tap commit all accept a
+   second run.
 
 A version with a hyphen (`1.1.0-rc1`) is a pre-release: neither cask moves, and Sparkle's
 `releases/latest` skips it.

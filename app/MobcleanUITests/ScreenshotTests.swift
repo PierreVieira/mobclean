@@ -13,17 +13,6 @@ final class ScreenshotTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String, locale: String) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchEnvironment["MOBCLEAN_FIXTURES"] = AppHarness.fixturesRoot.appendingPathComponent("standard").path
-        app.launchEnvironment["MOBCLEAN_FIXTURE_DELAY_MS"] = "0"
-        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES",
-                                "-AppleLanguages", "(\(language))", "-AppleLocale", locale]
-        app.launch()
-        return app
-    }
-
-    @MainActor
     private func keep(_ shot: XCUIScreenshot, _ name: String) {
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = name
@@ -34,7 +23,7 @@ final class ScreenshotTests: XCTestCase {
     @MainActor
     func testScreenshots() {
         for (language, locale) in Self.languages {
-            let app = launch(language: language, locale: locale)
+            let app = AppHarness.launch(fixture: "standard", language: language, locale: locale)
             let window = app.windows.firstMatch
             app.descendants(matching: .any)["sidebar.overview"].waitToAppear(timeout: 20).click()
             keep(window.screenshot(), "\(language)-1-overview")

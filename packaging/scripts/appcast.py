@@ -2,10 +2,11 @@
 """Writes the Sparkle appcast for one release, with its notes in every language of
 packaging/metadata (the "What's new in <version>" section of each file).
 
-  appcast.py --version 1.0.0 --build 42 --zip mobclean-1.0.0.zip \
+  appcast.py --version 1.0.0 --build 42 --zip mobclean-1.0.0.zip --min-system 26.0 \
              --signature "sparkle:edSignature=... length=..." --out appcast.xml
 
-The signature is what Sparkle's sign_update prints for the zip.
+The signature is what Sparkle's sign_update prints for the zip, and the minimum system the
+app's LSMinimumSystemVersion, so Sparkle never offers it to a Mac that can't run it.
 """
 import argparse
 import email.utils
@@ -16,7 +17,6 @@ import time
 
 REPO = "https://github.com/PierreVieira/mobclean"
 METADATA = pathlib.Path(__file__).resolve().parent.parent / "metadata"
-MIN_SYSTEM = "26.0"
 
 
 def whats_new(path: pathlib.Path, version: str) -> str:
@@ -42,6 +42,7 @@ def main() -> None:
     p.add_argument("--build", required=True)
     p.add_argument("--zip", required=True, help="the zip's file name on the release")
     p.add_argument("--signature", required=True)
+    p.add_argument("--min-system", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args()
 
@@ -63,7 +64,7 @@ def main() -> None:
       <pubDate>{email.utils.formatdate(time.time(), usegmt=True)}</pubDate>
       <sparkle:version>{html.escape(a.build)}</sparkle:version>
       <sparkle:shortVersionString>{html.escape(a.version)}</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>{MIN_SYSTEM}</sparkle:minimumSystemVersion>
+      <sparkle:minimumSystemVersion>{html.escape(a.min_system)}</sparkle:minimumSystemVersion>
       <link>{REPO}/releases/tag/v{html.escape(a.version)}</link>
 {chr(10).join(notes)}
       <enclosure url="{html.escape(url)}" type="application/octet-stream"

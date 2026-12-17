@@ -42,9 +42,9 @@ checksum:
   name_template: checksums.txt
 
 release:
-  # The release workflow publishes it once the app's zip and appcast are on it.
-  draft: true
   prerelease: auto
+  # A re-run of the release workflow uploads the same files again.
+  replace_existing_artifacts: true
 
 changelog:
   use: github

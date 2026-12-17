@@ -2,7 +2,8 @@ name: release
 # Releases mobclean: the Mac app (Developer ID, notarized, Sparkle) with the CLI inside it, and the
 # CLI on its own. It runs only when someone starts it from the Actions tab (docs/release.md).
 # With publish off (the default) it builds, signs and notarizes everything and keeps it as
-# workflow artifacts: no tag, no GitHub release, no tap push.
+# workflow artifacts: no tag, no GitHub release, no tap push. Publishing works only from main,
+# and every step of it can be re-run.
 on:
   workflow_dispatch:
     inputs:
@@ -39,14 +40,24 @@ jobs:
       - name: Check the inputs and the secrets
         env:
           P12: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
           NOTARY_KEY: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
           SPARKLE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
           TEAM: ${{ vars.APPLE_TEAM_ID }}
           SPARKLE_PUBLIC: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+          PUBLISH: ${{ inputs.publish }}
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::version must look like 1.0.0"; exit 1; }
+          if [ "$PUBLISH" = true ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::publish only from main, not $GITHUB_REF"; exit 1
+          fi
+          required=(P12 P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID SPARKLE_KEY TEAM SPARKLE_PUBLIC)
+          if [ "$PUBLISH" = true ]; then required+=(TAP_TOKEN); fi
           missing=()
-          for v in P12 NOTARY_KEY SPARKLE_KEY TEAM SPARKLE_PUBLIC; do [ -n "${!v}" ] || missing+=("$v"); done
+          for v in "${required[@]}"; do [ -n "${!v}" ] || missing+=("$v"); done
           if [ ${#missing[@]} -gt 0 ]; then echo "::error::missing: ${missing[*]} (see docs/release.md)"; exit 1; fi
       - name: Select the newest Xcode
         run: |
@@ -114,6 +125,11 @@ jobs:
           [ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION" ]
           [ -n "$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")" ]
           plutil -lint "$app/Contents/Resources/PrivacyInfo.xcprivacy"
+          # A release must update itself and run the CLI it carries: both are wired in Swift.
+          grep -rqa SPUStandardUpdaterController "$app/Contents/MacOS" "$app/Contents/Frameworks/MobcleanKit.framework" \
+            || { echo "::error::the app never starts Sparkle's updater"; exit 1; }
+          grep -rqa "Contents/Helpers/mobclean" "$app/Contents/MacOS" "$app/Contents/Frameworks/MobcleanKit.framework" \
+            || { echo "::error::the app does not look for the CLI inside its bundle"; exit 1; }
       - name: Notarize and staple
         working-directory: app/build/export
         env:
@@ -142,7 +158,8 @@ jobs:
           signature="$("$sign_update" --ed-key-file "$RUNNER_TEMP/sparkle.key" "$zip")"
           rm "$RUNNER_TEMP/sparkle.key"
           python3 -I "$GITHUB_WORKSPACE/packaging/scripts/appcast.py" --version "$VERSION" \
-            --build "$GITHUB_RUN_NUMBER" --zip "$zip" --signature "$signature" --out appcast.xml
+            --build "$GITHUB_RUN_NUMBER" --zip "$zip" --signature "$signature" \
+            --min-system "$(plutil -extract LSMinimumSystemVersion raw mobclean.app/Contents/Info.plist)" --out appcast.xml
           xmllint --noout appcast.xml
           echo "sha256=$(shasum -a 256 "$zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Screenshots in every language
@@ -156,14 +173,21 @@ jobs:
           path: |
             app/build/export/mobclean-*.zip
             app/build/export/appcast.xml
-            app/build/screenshots/*.png
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: app/build/screenshots/*.png
+          if-no-files-found: warn
       - name: Remove the keychain
         if: always()
         run: security delete-keychain "$RUNNER_TEMP/release.keychain-db" 2>/dev/null || true
 
-  cli:
-    # The CLI tarballs and the mobclean-cli cask. With publish on, this job tags the release.
+  release:
+    # The CLI on its own (GoReleaser) and, with publish on, the tag, the GitHub release with the
+    # app on it, and both casks. GoReleaser publishes the release and the mobclean-cli cask; the
+    # app's zip and appcast follow a minute later. Until then Sparkle finds no appcast on the
+    # latest release and offers nothing, and the mobclean cask still points at the last version.
     needs: app
     runs-on: ubuntu-latest
     permissions:
@@ -175,17 +199,25 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache-dependency-path: go.mod
       - name: Tag
         if: inputs.publish
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "v$VERSION" -m "mobclean $VERSION"
-          git push origin "v$VERSION"
+          # A re-run finds the tag it pushed the first time.
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+            [ "$(git rev-list -n1 "v$VERSION")" = "$(git rev-parse HEAD)" ] \
+              || { echo "::error::v$VERSION already exists on another commit"; exit 1; }
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "v$VERSION" -m "mobclean $VERSION"
+            git push origin "v$VERSION"
+          fi
       - uses: goreleaser/goreleaser-action@v6
         with:
           version: "~> v2"
-          args: ${{ inputs.publish && 'release --clean' || 'release --clean --snapshot' }}
+          # The app job already ran the tests on this commit.
+          args: ${{ inputs.publish && 'release --clean --skip=before' || 'release --clean --snapshot --skip=before' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # A fine-grained token with Contents: write on PierreVieira/homebrew-tap.
@@ -203,29 +235,22 @@ jobs:
             dist/*.tar.gz
             dist/checksums.txt
             dist/homebrew/Casks/*.rb
-
-  publish:
-    # The app's zip and appcast on the release GoReleaser made, and the mobclean cask in the tap.
-    if: inputs.publish
-    needs: [app, cli]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: inputs.publish
         with:
           name: app
           path: app-artifact
-      - name: Upload the app to the release
+      - name: Put the app on the release
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "v$VERSION" app-artifact/export/mobclean-*.zip app-artifact/export/appcast.xml --clobber
-          # GoReleaser leaves the release a draft until the app is on it: Sparkle's
-          # releases/latest/download/appcast.xml must never point at a release without the app.
-          gh release edit "v$VERSION" --draft=false
+          # Wherever upload-artifact put them: its root folder depends on what was uploaded.
+          mapfile -t files < <(find app-artifact -name 'mobclean-*.zip' -o -name appcast.xml)
+          [ ${#files[@]} -eq 2 ] || { echo "::error::expected the zip and the appcast, found: ${files[*]}"; exit 1; }
+          gh release upload "v$VERSION" "${files[@]}" --clobber
       - name: Update the mobclean cask in the tap
+        if: inputs.publish
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
           SHA256: ${{ needs.app.outputs.sha256 }}
@@ -240,5 +265,4 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Casks/mobclean.rb
-          git commit -m "mobclean $VERSION"
-          git push
+          git diff --cached --quiet || { git commit -m "mobclean $VERSION" && git push; }
