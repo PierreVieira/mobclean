@@ -8,7 +8,7 @@ SIGN_ID="${SIGN_ID:--}"
 APP=build/SandboxSpike.app
 rm -rf build && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers"
 cp Info.plist "$APP/Contents/Info.plist"
-swiftc -O -target arm64-apple-macos14 Sources/main.swift -o "$APP/Contents/MacOS/SandboxSpike"
+swiftc -O -target "$(uname -m)-apple-macos14" Sources/main.swift -o "$APP/Contents/MacOS/SandboxSpike"
 ( cd ../.. && CGO_ENABLED=0 go build -o "spikes/sandbox/$APP/Contents/Helpers/mobclean" . )
 # Inside-out: the helper first, with only app-sandbox + inherit.
 # gh is copied in to see whether a bundled gh could work; it is not part of the plan.

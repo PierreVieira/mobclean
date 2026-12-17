@@ -25,7 +25,7 @@
     "ok" : false
   },
   {
-    "detail" : "The file “pierrevieira” couldn’t be opened because you don’t have permission to view it.",
+    "detail" : "The file “<user>” couldn’t be opened because you don’t have permission to view it.",
     "name" : "list ~",
     "ok" : false
   },
@@ -86,7 +86,7 @@
   },
   {
     "detail" : "exit 0: git version 2.54.0 (Apple Git-157)",
-    "name" : "git from Xcode.app",
+    "name" : "git from Xcode",
     "ok" : true
   },
   {
@@ -98,6 +98,11 @@
     "detail" : "exit 0: /Applications/Xcode.app/Contents/Developer",
     "name" : "xcode-select -p",
     "ok" : true
+  },
+  {
+    "detail" : "exit 128: fatal: unable to access '~/.gitconfig': Operation not permitted",
+    "name" : "git with the real HOME and the user's ~/.gitconfig",
+    "ok" : false
   },
   {
     "detail" : "exit 128: fatal: Unable to read current working directory: Operation not permitted",
@@ -130,24 +135,24 @@
     "ok" : false
   },
   {
-    "detail" : "exit 0: 219 lines; first: You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a Terminal window to review and agree to the Xcode and Apple SDKs license.",
+    "detail" : "exit 0: 218 lines; first: {You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a Terminal window to review and agree to the Xcode and Apple SDKs license.",
     "name" : "simctl list (direct)",
     "ok" : true
   },
   {
-    "detail" : "exit 148: You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a Terminal window to review and agree to the Xcode and Apple SDKs license.\nInvalid device: none",
+    "detail" : "exit 0: You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a Terminal window to review and agree to the Xcode and Apple SDKs license.",
     "name" : "simctl delete (direct)",
-    "ok" : false
+    "ok" : true
   },
   {
     "detail" : "exit 0: 0 lines; first:",
     "name" : "mdfind whole Mac",
-    "ok" : true
+    "ok" : false
   },
   {
     "detail" : "exit 0: 0 lines; first:",
     "name" : "mdfind -onlyin projects",
-    "ok" : true
+    "ok" : false
   },
   {
     "detail" : "exit 1: lsof: can't get PID byte count: Operation not permitted",
@@ -221,7 +226,7 @@
   },
   {
     "detail" : "exit 0; items: []",
-    "name" : "helper mobclean scan --json --all (real HOME, Xcode git first)",
+    "name" : "helper mobclean scan --json --all (real HOME, Xcode git first, no global git config)",
     "ok" : false
   },
   {

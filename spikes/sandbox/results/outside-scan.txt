@@ -1,16 +1,15 @@
 Repositories: ~/StudioProjects/FileKit, ~/StudioProjects/Nuplist, ~/StudioProjects/Shortner, ~/StudioProjects/Sketchy, ~/StudioProjects/TV-Maze, ~/StudioProjects/auth, ~/StudioProjects/blitz-split-mobile, ~/StudioProjects/claude-review, ~/StudioProjects/connectivity-kt, ~/StudioProjects/copied-code-check, ~/StudioProjects/ktlint-rules, ~/StudioProjects/loadable-kt, ~/StudioProjects/mobclean, ~/StudioProjects/nav3-recipes, ~/StudioProjects/quare-investment-analysis, ~/StudioProjects/store-screenshots, ~/StudioProjects/supabase-kt
 
 Git worktrees
-  KEEP    168.4M  mac-app-5a588f                           in use by disclaimer (pid 9281)
+  KEEP    182.1M  mac-app-5a588f                           in use by disclaimer (pid 9281)
   KEEP     42.1M  app-store-spike-cbf0b9                   in use by disclaimer (pid 9475)
-  KEEP    304.0K  cli-1-0-4f1ed6                           in use by disclaimer (pid 9092)
+  KEEP    360.0K  cli-1-0-4f1ed6                           in use by disclaimer (pid 9092)
 
 Android emulators
   KEEP     13.7G  Medium_Phone                             not tied to a task
   KEEP     12.7G  Pixel_Tablet                             not tied to a task
   KEEP     12.1G  Pixel_9                                  not tied to a task
   KEEP      2.4G  BiblePlanner_subscription_plan_switch    not tied to a task
-  KEEP      2.4G  BiblePlanner_shared_search_filter_sort   not tied to a task
   KEEP      1.5G  BlitzSplit_Wear_Large_Round              not tied to a task
 
 iOS simulators

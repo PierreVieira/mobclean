@@ -1,5 +1,5 @@
 // SandboxSpike: a throwaway App Sandbox app that measures what mobclean could do
-// from the Mac App Store. Run it through ../run.sh, never by hand.
+// from the Mac App Store. Build it with build.sh and run it as README.md shows.
 //
 //   SandboxSpike grant [folder...]   ask for each folder in an open panel, keep a bookmark
 //   SandboxSpike probe [nogrant]     run every probe, print JSON (nogrant: skip the bookmarks)
@@ -12,6 +12,7 @@ let home = String(cString: getpwuid(getuid())!.pointee.pw_dir)
 let fixtureRepo = "\(home)/StudioProjects/mobclean-spike-fixture"
 let bookmarksFile = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("bookmarks.plist")
 let defaultGrants = ["\(home)/Library/Developer", "\(home)/.gradle", "\(home)/.android", "\(home)/StudioProjects"]
+let spikeSimulator = "mobclean-spike"
 
 struct Probe: Codable { let name: String; let ok: Bool; let detail: String }
 var results: [Probe] = []
@@ -21,8 +22,12 @@ func record(_ name: String, _ ok: Bool, _ detail: String) {
     results.append(Probe(name: name, ok: ok, detail: String(d.prefix(400))))
 }
 
-/// Runs a tool and returns (exit status, stdout+stderr). -1 means it never started.
-func run(_ path: String, _ args: [String], cwd: String? = nil, env extra: [String: String] = [:], timeout: TimeInterval = 60) -> (Int32, String) {
+struct Output { let code: Int32; let out: String; let err: String; var all: String { out + err } }
+
+/// Runs a tool. code -1: it never started; -2: it timed out.
+/// Output goes to files, not pipes: a grandchild that keeps a pipe open (an ssh or credential
+/// helper) would otherwise hang the read past the timeout.
+func run(_ path: String, _ args: [String], cwd: String? = nil, env extra: [String: String] = [:], timeout: TimeInterval = 60) -> Output {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: path)
     p.arguments = args
@@ -33,28 +38,58 @@ func run(_ path: String, _ args: [String], cwd: String? = nil, env extra: [Strin
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes -o ConnectTimeout=10"
     p.environment = env
-    let pipe = Pipe()
-    p.standardOutput = pipe
-    p.standardError = pipe
-    do { try p.run() } catch { return (-1, "\(error)") }
+    let tmp = FileManager.default.temporaryDirectory
+    let outURL = tmp.appendingPathComponent(UUID().uuidString), errURL = tmp.appendingPathComponent(UUID().uuidString)
+    FileManager.default.createFile(atPath: outURL.path, contents: nil)
+    FileManager.default.createFile(atPath: errURL.path, contents: nil)
+    defer { try? FileManager.default.removeItem(at: outURL); try? FileManager.default.removeItem(at: errURL) }
+    guard let outFH = try? FileHandle(forWritingTo: outURL), let errFH = try? FileHandle(forWritingTo: errURL) else {
+        return Output(code: -1, out: "", err: "cannot open output files")
+    }
+    p.standardOutput = outFH
+    p.standardError = errFH
+    do { try p.run() } catch { return Output(code: -1, out: "", err: "\(error)") }
     let deadline = Date().addingTimeInterval(timeout)
-    var data = Data()
-    let reader = DispatchQueue(label: "read")
-    let done = DispatchSemaphore(value: 0)
-    reader.async { data = pipe.fileHandleForReading.readDataToEndOfFile(); done.signal() }
     while p.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
-    if p.isRunning { p.terminate(); return (-2, "timed out") }
-    done.wait()
-    return (p.terminationStatus, String(decoding: data, as: UTF8.self))
+    if p.isRunning { p.terminate(); return Output(code: -2, out: "", err: "timed out") }
+    try? outFH.close(); try? errFH.close()
+    let read = { (u: URL) in String(decoding: (try? Data(contentsOf: u)) ?? Data(), as: UTF8.self) }
+    return Output(code: p.terminationStatus, out: read(outURL), err: read(errURL))
 }
 
-func cmd(_ name: String, _ path: String, _ args: [String], cwd: String? = nil, summarize: ((String) -> String)? = nil) {
-    let (code, out) = run(path, args, cwd: cwd)
-    let shown = code == 0 ? (summarize?(out) ?? out) : out
-    record(name, code == 0, "exit \(code): \(shown)")
+func lineCount(_ s: String) -> Int { s.split(separator: "\n").count }
+func lines(_ s: String) -> String { "\(lineCount(s)) lines; first: \(s.split(separator: "\n").first ?? "")" }
+
+/// Runs a probe. By default it passes on exit 0; `ok` can ask more of it, such as results
+/// or a side effect, so that a tool that exits 0 having done nothing is not counted.
+func cmd(_ name: String, _ path: String, _ args: [String], cwd: String? = nil, env: [String: String] = [:],
+         summarize: ((String) -> String)? = nil, ok: ((Output) -> Bool)? = nil) {
+    let o = run(path, args, cwd: cwd, env: env)
+    let passed = o.code == 0 && (ok?(o) ?? true)
+    let shown = o.code == 0 ? (summarize?(o.out) ?? o.out) + o.err : o.all
+    record(name, passed, "exit \(o.code): \(shown)")
 }
 
-func lines(_ s: String) -> String { "\(s.split(separator: "\n").count) lines; first: \(s.split(separator: "\n").first ?? "")" }
+/// Xcode's developer folder; `xcode-select -p` runs in the sandbox, the xcrun shims do not.
+let developerDir: String = {
+    let o = run("/usr/bin/xcode-select", ["-p"])
+    let dir = o.out.trimmingCharacters(in: .whitespacesAndNewlines)
+    return o.code == 0 && !dir.isEmpty ? dir : "/Applications/Xcode.app/Contents/Developer"
+}()
+let simctl = "\(developerDir)/usr/bin/simctl"
+/// How the CLI would have to run in the sandbox: the real home, no global git config (which
+/// git can't read there), and Xcode's own tools ahead of the /usr/bin shims.
+let sandboxEnv = ["HOME": home, "GIT_CONFIG_GLOBAL": "/dev/null",
+                  "PATH": "\(developerDir)/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin"]
+
+/// The UDIDs of simulators with this name, read through simctl (which needs no grant to list).
+func simulators(named name: String) -> [String] {
+    let o = run(simctl, ["list", "devices", "--json"])
+    guard let start = o.out.firstIndex(of: "{"), let data = String(o.out[start...]).data(using: .utf8),
+          let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let byRuntime = obj["devices"] as? [String: [[String: Any]]] else { return [] }
+    return byRuntime.values.flatMap { $0 }.filter { $0["name"] as? String == name }.compactMap { $0["udid"] as? String }
+}
 
 // MARK: grants
 
@@ -116,7 +151,7 @@ func fileProbes() {
         catch { record("delete \(path)", false, (error as NSError).localizedDescription) }
     }
     let trash = "\(fixtureRepo)/to-trash"
-    do { try fm.trashItem(at: URL(fileURLWithPath: trash), resultingItemURL: nil); record("trash \(trash)", true, "moved to Trash") }
+    do { try fm.trashItem(at: URL(fileURLWithPath: trash), resultingItemURL: nil); record("trash \(trash)", !fm.fileExists(atPath: trash), "moved to Trash") }
     catch { record("trash \(trash)", false, (error as NSError).localizedDescription) }
     cloneAttrs("\(fixtureRepo)/README")
 }
@@ -134,49 +169,50 @@ func cloneAttrs(_ path: String) {
 }
 
 func commandProbes() {
-    let xcodeGit = "/Applications/Xcode.app/Contents/Developer/usr/bin/git"
+    let xcodeGit = "\(developerDir)/usr/bin/git"
     let cltGit = "/Library/Developer/CommandLineTools/usr/bin/git"
     cmd("git via /usr/bin shim", "/usr/bin/git", ["--version"])
-    cmd("git from Xcode.app", xcodeGit, ["--version"])
+    cmd("git from Xcode", xcodeGit, ["--version"])
     cmd("git from CommandLineTools", cltGit, ["--version"])
     cmd("xcode-select -p", "/usr/bin/xcode-select", ["-p"])
-    cmd("git worktree list", xcodeGit, ["-C", fixtureRepo, "worktree", "list", "--porcelain"], summarize: lines)
+    cmd("git with the real HOME and the user's ~/.gitconfig", xcodeGit, ["-C", fixtureRepo, "rev-parse", "--git-common-dir"], env: ["HOME": home])
+    cmd("git worktree list", xcodeGit, ["-C", fixtureRepo, "worktree", "list", "--porcelain"], summarize: lines, ok: { lineCount($0.out) > 0 })
     cmd("git status in worktree", xcodeGit, ["-C", "\(fixtureRepo)-wt", "status", "--porcelain"])
-    cmd("git worktree remove", xcodeGit, ["-C", fixtureRepo, "worktree", "remove", "--force", "--force", "\(fixtureRepo)-wt"])
+    cmd("git worktree remove", xcodeGit, ["-C", fixtureRepo, "worktree", "remove", "--force", "--force", "\(fixtureRepo)-wt"],
+        ok: { _ in !FileManager.default.fileExists(atPath: "\(fixtureRepo)-wt") })
     cmd("git fetch https", xcodeGit, ["-C", fixtureRepo, "fetch", "--quiet", "https-origin"])
     cmd("git fetch ssh", xcodeGit, ["-C", fixtureRepo, "fetch", "--quiet", "ssh-origin"])
     cmd("xcrun simctl list (shim)", "/usr/bin/xcrun", ["simctl", "list", "devices", "--json"], summarize: lines)
-    let simctl = "/Applications/Xcode.app/Contents/Developer/usr/bin/simctl"
-    cmd("simctl list (direct)", simctl, ["list", "devices", "--json"], summarize: lines)
-    let udid = (try? String(contentsOfFile: "\(fixtureRepo)/.spike-sim-udid", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "none"
-    cmd("simctl delete (direct)", simctl, ["delete", udid])
-    cmd("mdfind whole Mac", "/usr/bin/mdfind", ["kMDItemFSName == 'gradle-wrapper.properties'"], summarize: lines)
-    cmd("mdfind -onlyin projects", "/usr/bin/mdfind", ["-onlyin", "\(home)/StudioProjects", "kMDItemFSName == 'gradle-wrapper.properties'"], summarize: lines)
+    cmd("simctl list (direct)", simctl, ["list", "devices", "--json"], summarize: lines, ok: { lineCount($0.out) > 0 })
+    if let udid = simulators(named: spikeSimulator).first {
+        cmd("simctl delete (direct)", simctl, ["delete", udid], ok: { _ in !simulators(named: spikeSimulator).contains(udid) })
+    } else { record("simctl delete (direct)", false, "no \(spikeSimulator) simulator found: run fixtures.sh") }
+    cmd("mdfind whole Mac", "/usr/bin/mdfind", ["kMDItemFSName == 'gradle-wrapper.properties'"], summarize: lines, ok: { lineCount($0.out) > 0 })
+    cmd("mdfind -onlyin projects", "/usr/bin/mdfind", ["-onlyin", "\(home)/StudioProjects", "kMDItemFSName == 'gradle-wrapper.properties'"], summarize: lines, ok: { lineCount($0.out) > 0 })
     cmd("lsof cwd of all processes", "/usr/sbin/lsof", ["-a", "-d", "cwd", "-F", "pcn"], summarize: lines)
     cmd("ps -axo command", "/bin/ps", ["-axo", "pid=,command="], summarize: lines)
-    cmd("du -sk ~/.gradle", "/usr/bin/du", ["-sk", "\(home)/.gradle"])
-    cmd("plutil Xcode Info.plist", "/usr/bin/plutil", ["-extract", "CFBundleShortVersionString", "raw", "-o", "-", "/Applications/Xcode.app/Contents/Info.plist"])
+    cmd("du -sk ~/.gradle", "/usr/bin/du", ["-sk", "\(home)/.gradle"], ok: { $0.err.isEmpty })
+    cmd("plutil Xcode Info.plist", "/usr/bin/plutil", ["-extract", "CFBundleShortVersionString", "raw", "-o", "-", "\(developerDir)/../Info.plist"])
     cmd("gh --version", "/opt/homebrew/bin/gh", ["--version"], summarize: lines)
     cmd("gh auth status", "/opt/homebrew/bin/gh", ["auth", "status"])
     cmd("gh pr list", "/opt/homebrew/bin/gh", ["pr", "list", "-R", "PierreVieira/mobclean", "--state", "all", "--limit", "1"])
-    cmd("child rm -rf in grant", "/bin/rm", ["-rf", "\(fixtureRepo)/child-delete"])
+    cmd("child rm -rf in grant", "/bin/rm", ["-rf", "\(fixtureRepo)/child-delete"],
+        ok: { _ in !FileManager.default.fileExists(atPath: "\(fixtureRepo)/child-delete") })
 }
 
 func helperProbes() {
     let helpers = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers").path
     let helper = "\(helpers)/mobclean"
-    cmd("helper mobclean version", helper, ["version"])
-    // The CLI as it is today (HOME is the container, git/xcrun come from PATH), then as it
-    // would need to run: the real home, and Xcode's own git and simctl ahead of the /usr/bin shims.
-    let fixed = ["HOME": home, "GIT_CONFIG_GLOBAL": "/dev/null", "PATH": "/Applications/Xcode.app/Contents/Developer/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin"]
-    for (label, env) in [("as is", [String: String]()), ("real HOME, Xcode git first", fixed)] {
-        let (code, out) = run(helper, ["scan", "--json", "--all", "--scan-dir", "\(home)/StudioProjects"], env: env, timeout: 300)
+    cmd("helper mobclean version", helper, ["version"], ok: { $0.out.hasPrefix("mobclean") })
+    // The CLI as it is today (HOME is the container, git/xcrun come from PATH), then as it would
+    // have to run in the sandbox.
+    for (label, env) in [("as is", [String: String]()), ("real HOME, Xcode git first, no global git config", sandboxEnv)] {
+        let o = run(helper, ["scan", "--json", "--all", "--scan-dir", "\(home)/StudioProjects"], env: env, timeout: 300)
         var counts: [String: Int] = [:]
-        if let start = out.firstIndex(of: "["), let data = String(out[start...]).data(using: .utf8),
-           let items = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+        if let data = o.out.data(using: .utf8), let items = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
             for i in items { counts["\(i["category"] ?? "?")/\(i["verdict"] ?? "?")", default: 0] += 1 }
         }
-        record("helper mobclean scan --json --all (\(label))", code == 0 && !counts.isEmpty, "exit \(code); items: \(counts.sorted { $0.key < $1.key })")
+        record("helper mobclean scan --json --all (\(label))", o.code == 0 && !counts.isEmpty, "exit \(o.code); items: \(counts.sorted { $0.key < $1.key })")
     }
     cmd("embedded gh --version", "\(helpers)/gh", ["--version"], summarize: lines)
     cmd("embedded gh auth status", "\(helpers)/gh", ["auth", "status"])
@@ -220,11 +256,11 @@ case "probe":
 case "exec":
     // Runs a command inside the sandbox with the grants active, for poking at one probe.
     let urls = resolveBookmarks()
-    let fixed = ["HOME": home, "GIT_CONFIG_GLOBAL": "/dev/null", "PATH": "/Applications/Xcode.app/Contents/Developer/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin"]
     let argv = Array(args.dropFirst())
-    let tool = argv[0].hasPrefix("/") ? argv[0] : Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/\(argv[0])").path
-    let (code, out) = run(tool, Array(argv.dropFirst()), env: fixed, timeout: 300)
-    print(out); print("exit \(code)")
+    guard let first = argv.first else { print("usage: SandboxSpike exec tool [args...]"); exit(2) }
+    let tool = first.hasPrefix("/") ? first : Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/\(first)").path
+    let o = run(tool, Array(argv.dropFirst()), env: sandboxEnv, timeout: 300)
+    print(o.out + o.err); print("exit \(o.code)")
     urls.forEach { $0.stopAccessingSecurityScopedResource() }
 default:
     print("usage: SandboxSpike grant [folder...] | probe [nogrant] | exec tool [args...]")

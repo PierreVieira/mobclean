@@ -45,7 +45,7 @@
     "ok" : true
   },
   {
-    "detail" : "The file “pierrevieira” couldn’t be opened because you don’t have permission to view it.",
+    "detail" : "The file “<user>” couldn’t be opened because you don’t have permission to view it.",
     "name" : "list ~",
     "ok" : false
   },
@@ -65,7 +65,7 @@
     "ok" : false
   },
   {
-    "detail" : "7 .ini files; BiblePlanner_shared_search_filter_sort.ini: avd.ini.encoding=UTF-8\npath=~/.android/avd/BiblePlanner_shared",
+    "detail" : "6 .ini files; Pixel_Tablet.ini: avd.ini.encoding=UTF-8\npath=~/.android/avd/Pixel_Tablet.avd\npa",
     "name" : "read avd ini",
     "ok" : true
   },
@@ -106,7 +106,7 @@
   },
   {
     "detail" : "exit 0: git version 2.54.0 (Apple Git-157)",
-    "name" : "git from Xcode.app",
+    "name" : "git from Xcode",
     "ok" : true
   },
   {
@@ -118,6 +118,11 @@
     "detail" : "exit 0: /Applications/Xcode.app/Contents/Developer",
     "name" : "xcode-select -p",
     "ok" : true
+  },
+  {
+    "detail" : "exit 128: fatal: unable to access '~/.gitconfig': Operation not permitted",
+    "name" : "git with the real HOME and the user's ~/.gitconfig",
+    "ok" : false
   },
   {
     "detail" : "exit 0: 6 lines; first: worktree ~/StudioProjects/mobclean-spike-fixture",
@@ -150,7 +155,7 @@
     "ok" : false
   },
   {
-    "detail" : "exit 0: 219 lines; first: You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a Terminal window to review and agree to the Xcode and Apple SDKs license.",
+    "detail" : "exit 0: 218 lines; first: {You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a Terminal window to review and agree to the Xcode and Apple SDKs license.",
     "name" : "simctl list (direct)",
     "ok" : true
   },
@@ -180,7 +185,7 @@
     "ok" : false
   },
   {
-    "detail" : "exit 0: 70394004\t~/.gradle",
+    "detail" : "exit 0: 69817824\t~/.gradle",
     "name" : "du -sk ~/.gradle",
     "ok" : true
   },
@@ -240,8 +245,8 @@
     "ok" : false
   },
   {
-    "detail" : "exit 0; items: [(key: \"Android emulators/KEEP\", value: 6), (key: \"Git worktrees/KEEP\", value: 1), (key: \"Git worktrees/REVIEW\", value: 2), (key: \"Xcode DerivedData/KEEP\", value: 1)]",
-    "name" : "helper mobclean scan --json --all (real HOME, Xcode git first)",
+    "detail" : "exit 0; items: [(key: \"Android emulators/KEEP\", value: 5), (key: \"Git worktrees/REVIEW\", value: 3), (key: \"Xcode DerivedData/KEEP\", value: 1)]",
+    "name" : "helper mobclean scan --json --all (real HOME, Xcode git first, no global git config)",
     "ok" : true
   },
   {
