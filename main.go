@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -120,7 +121,7 @@ func main() {
 		fs.Usage()
 		os.Exit(2)
 	}
-	wantsJSON := cmd == "clean" && hasFlag(args, "json")
+	wantsJSON := cmd == "clean" && flagOn(args, "json")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			os.Exit(0)
@@ -176,15 +177,26 @@ func main() {
 	}
 }
 
-// hasFlag tells whether -name or --name appears among the arguments, so a
-// usage error can be printed in the format the caller asked for.
-func hasFlag(args []string, name string) bool {
+// flagOn tells whether the boolean flag -name (or --name) is on, as the flag
+// package will parse it: the last one wins, and --name=false turns it off. It
+// runs before parsing, so a usage error can be printed in the format the caller
+// asked for. A value that is not a boolean counts as on.
+func flagOn(args []string, name string) bool {
+	on := false
 	for _, a := range args {
-		if a == "-"+name || a == "--"+name || strings.HasPrefix(a, "-"+name+"=") || strings.HasPrefix(a, "--"+name+"=") {
-			return true
+		if a == "--" {
+			break
+		}
+		switch {
+		case a == "-"+name || a == "--"+name:
+			on = true
+		case strings.HasPrefix(a, "-"+name+"=") || strings.HasPrefix(a, "--"+name+"="):
+			_, v, _ := strings.Cut(a, "=")
+			b, err := strconv.ParseBool(v)
+			on = b || err != nil
 		}
 	}
-	return false
+	return on
 }
 
 // splitIDs accepts --id a,b as well as --id a --id b.
@@ -355,14 +367,10 @@ func recreate(args []string) int {
 			names = append(names, a)
 		}
 	}
-	wantsJSON := hasFlag(flags, "json")
-	type result struct {
-		*scan.Recreated
-		Error string `json:"error,omitempty"`
-	}
+	wantsJSON := flagOn(flags, "json")
 	fail := func(msg string, code int) int {
 		if wantsJSON {
-			_ = report.WriteJSON(os.Stdout, result{Error: msg})
+			_ = report.WriteJSON(os.Stdout, report.RecreateResult{Error: msg})
 		} else {
 			fmt.Fprintln(os.Stderr, "mobclean:", msg)
 		}
@@ -396,7 +404,7 @@ func recreate(args []string) int {
 		return fail(err.Error(), 1)
 	}
 	if *asJSON {
-		r := result{Recreated: out}
+		r := report.RecreateResult{Recreated: out}
 		if err != nil {
 			r.Error = err.Error()
 		}
