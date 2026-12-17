@@ -1,7 +1,6 @@
 package scan
 
 import (
-	"bufio"
 	"encoding/json"
 	"github.com/PierreVieira/mobclean/internal/gitx"
 	"os"
@@ -49,6 +48,7 @@ func scanAVDs(tasks TaskIndex, procs ProcessIndex, opts Options) []*Item {
 		}
 		items = append(items, &Item{
 			Category: CatAVD, Name: name, Path: avdPath, Verdict: verdict, Reason: reason,
+			Device: avdConfig(name, filepath.Join(avdPath, "config.ini")),
 			remove: func() error {
 				if err := os.RemoveAll(avdPath); err != nil {
 					return err
@@ -60,21 +60,7 @@ func scanAVDs(tasks TaskIndex, procs ProcessIndex, opts Options) []*Item {
 	return items
 }
 
-func iniValue(path, key string) string {
-	f, err := os.Open(path)
-	if err != nil {
-		return ""
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		k, v, ok := strings.Cut(sc.Text(), "=")
-		if ok && strings.TrimSpace(k) == key {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
-}
+func iniValue(path, key string) string { return readIni(path)[key] }
 
 type simDevice struct {
 	UDID        string `json:"udid"`
@@ -86,6 +72,7 @@ type simDevice struct {
 	// DataPathSize and LastUsedAt are missing on older Xcode versions.
 	DataPathSize int64  `json:"dataPathSize"`
 	LastUsedAt   string `json:"lastUsedAt"`
+	DeviceType   string `json:"deviceTypeIdentifier"`
 	// Runtime is the key simctl lists the device under.
 	Runtime string `json:"-"`
 }
@@ -152,6 +139,7 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 		udid := d.UDID
 		items = append(items, &Item{
 			Category: CatSimulator, Name: d.Name, Path: dir, Bytes: d.DataPathSize, Verdict: verdict, Reason: reason,
+			Device: simConfig(d),
 			remove: func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "delete", udid); return err },
 		})
 	}

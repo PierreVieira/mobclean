@@ -178,6 +178,23 @@ git for-each-ref refs/mobclean/
 git worktree add ../restored refs/mobclean/<name>-<time>
 ```
 
+### History
+
+`clean` records every item it removes in `~/Library/Application Support/mobclean/history.jsonl`
+(`MOBCLEAN_HOME` moves it). `mobclean history` lists them, newest first, with `--json` for scripts.
+
+Emulators and simulators are not backed up: their disks are large and rebuilt from a system image.
+Before one goes, mobclean records its configuration (an emulator's whole `config.ini`, a
+simulator's device type and runtime) and a command that makes an empty one like it. For an
+emulator it rebuilds the system image and device profile; memory, storage and other settings come
+back as the profile's defaults, and the old values stay in the record. `clean --json` returns the
+same `device` for each removed device:
+
+```text
+2026-12-15 10:32  13.7G    BiblePlanner_watch_page_drag  (Android emulators)
+    recreate (empty): sdkmanager 'system-images;android-36;google_apis_playstore;arm64-v8a' && avdmanager create avd -n 'BiblePlanner_watch_page_drag' -k 'system-images;android-36;google_apis_playstore;arm64-v8a' -d 'pixel_9'
+```
+
 ## Agent skill
 
 [`skills/mobclean/SKILL.md`](skills/mobclean/SKILL.md) teaches Claude Code (or any agent that reads

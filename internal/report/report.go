@@ -93,6 +93,8 @@ type Removed struct {
 	Bytes int64  `json:"bytes"`
 	// BackupRef is where a worktree's uncommitted work was saved.
 	BackupRef string `json:"backup_ref,omitempty"`
+	// Device is how to make a removed emulator or simulator again.
+	Device *scan.DeviceConfig `json:"device,omitempty"`
 }
 
 // Failed is an item clean tried and could not delete.
