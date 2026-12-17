@@ -264,7 +264,7 @@ the ids, or they may not be found. `--id` and `--match` can't be combined.
 | `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text), `reason_code`, and `item_reason_code` (*omitempty*). |
 | `skipped[].reason_code` | string | `not_found` (gone, made again, or other scan flags), `kept` (its verdict is KEEP) or `not_removable` (mobclean can't delete it). |
 | `skipped[].item_reason_code` | string | *omitempty.* For `kept`: the item's own `reason_code`, such as `pr_open`. |
-| `stopped` | bool | `true` when SIGINT or SIGTERM stopped the clean; see [stopping](#stopping-a-clean). |
+| `stopped` | bool | `true` when SIGINT or SIGTERM stopped the clean, even during the last item; see [stopping](#stopping-a-clean). |
 | `not_reached` | array | Items a stopped clean did not try: `id`, `name`, `bytes`. `[]` when it was not stopped. |
 | `freed_bytes` | int64 | What the removals free together; can be more than the sum of `bytes` (blocks shared between removed items count once). |
 | `free_before`, `free_after` | int64 | Free space on the data volume before and after; `0` when unknown. `free_after` waits a few seconds for macOS to release the space, except after a stop, when it is read at once. |
@@ -284,8 +284,10 @@ Exit codes:
 Once removal begins, SIGINT (Ctrl-C) or SIGTERM asks `clean` to stop: it finishes the item it is
 removing (a worktree is never left half deleted, its uncommitted work saved or not), records it in
 the history, skips the rest, and prints the result with `stopped: true` and the items in
-`not_reached`. A second signal exits at once, with no JSON and the item being removed possibly
-partly gone. Before removal begins (while scanning), a signal ends `clean` at once, with nothing
+`not_reached` (empty when the signal came during the last item). A second signal also stops the
+command removing the item and exits at once, with no JSON: that item may be partly gone and is not in
+the history. Once removal is over (while `clean` waits for the free space to settle), a signal has
+its usual effect. Before removal begins (while scanning), a signal ends `clean` at once, with nothing
 removed and nothing on stdout. To stop the app's clean, send SIGTERM to the mobclean process.
 
 Every removed item is also recorded in the [history](#history---json), including an item that

@@ -221,7 +221,7 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 			Category: CatSimulator, Name: d.Name, Path: dir, Bytes: d.DataPathSize, Verdict: verdict, ReasonCode: code, Reason: reason,
 			Details: deviceDetails(task, simLastUsed(d)), taskKey: taskKeyOf(task, slugs, prefixed),
 			Device: simConfig(d),
-			remove: func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "delete", udid); return err },
+			remove: func() error { _, err := gitx.RunShielded("", nil, "xcrun", "simctl", "delete", udid); return err },
 		})
 	}
 	return items

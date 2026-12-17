@@ -196,7 +196,7 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 				Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
 				Verdict: Remove, ReasonCode: CodeWorktreeGone, Reason: "folder already gone; stale git record",
 				Details: Details{Branch: wt.Branch}, taskKey: wt.Path,
-				remove: func() error { _, err := gitx.Git(repo, "worktree", "prune"); return err },
+				remove: func() error { _, err := gitx.GitShielded(repo, "worktree", "prune"); return err },
 			})
 			continue
 		}
@@ -246,7 +246,7 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 			}
 			if deleteBranch {
 				// -D: a squash-merged branch never looks merged to git.
-				_, err := gitx.Git(repo, "branch", "-D", wt.Branch)
+				_, err := gitx.GitShielded(repo, "branch", "-D", wt.Branch)
 				return err
 			}
 			return nil
@@ -265,10 +265,10 @@ func removeWorktree(repo string, wt Worktree, dirty bool) (ref string, err error
 			return "", fmt.Errorf("backing up uncommitted work: %w", err)
 		}
 	}
-	if _, err := gitx.Git(repo, "worktree", "remove", "--force", "--force", wt.Path); err != nil {
+	if _, err := gitx.GitShielded(repo, "worktree", "remove", "--force", "--force", wt.Path); err != nil {
 		return ref, err
 	}
-	_, err = gitx.Git(repo, "worktree", "prune")
+	_, err = gitx.GitShielded(repo, "worktree", "prune")
 	return ref, err
 }
 
@@ -280,22 +280,22 @@ func backupWorktree(wt Worktree) (string, error) {
 	tmp.Close()
 	defer os.Remove(tmp.Name())
 	env := []string{"GIT_INDEX_FILE=" + tmp.Name()}
-	if _, err := gitx.Run(wt.Path, env, "git", "read-tree", "HEAD"); err != nil {
+	if _, err := gitx.RunShielded(wt.Path, env, "git", "read-tree", "HEAD"); err != nil {
 		return "", err
 	}
-	if _, err := gitx.Run(wt.Path, env, "git", "add", "-A"); err != nil {
+	if _, err := gitx.RunShielded(wt.Path, env, "git", "add", "-A"); err != nil {
 		return "", err
 	}
-	tree, err := gitx.Run(wt.Path, env, "git", "write-tree")
+	tree, err := gitx.RunShielded(wt.Path, env, "git", "write-tree")
 	if err != nil {
 		return "", err
 	}
-	commit, err := gitx.Git(wt.Path, "commit-tree", tree, "-p", "HEAD", "-m", "mobclean: uncommitted work of "+wt.Path)
+	commit, err := gitx.GitShielded(wt.Path, "commit-tree", tree, "-p", "HEAD", "-m", "mobclean: uncommitted work of "+wt.Path)
 	if err != nil {
 		return "", err
 	}
 	ref := fmt.Sprintf("refs/mobclean/%s-%s", slug(filepath.Base(wt.Path)), time.Now().Format("20060102-150405"))
-	if _, err := gitx.Git(wt.Path, "update-ref", ref, commit); err != nil {
+	if _, err := gitx.GitShielded(wt.Path, "update-ref", ref, commit); err != nil {
 		return "", err
 	}
 	return ref, nil

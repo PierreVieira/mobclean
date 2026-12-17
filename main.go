@@ -233,11 +233,12 @@ func usageError(asJSON bool, msg string) {
 	os.Exit(2)
 }
 
-// removeAll deletes the targets and returns what went, how many failed, and
-// the items it did not reach because stop said to stop: it asks before each
-// item, so the one being removed is always finished. rep, when not nil, gets
+// removeAll deletes the targets and returns what went, how many failed, the
+// items it did not reach, and whether stop said to stop (also when that came
+// during the last item, leaving none unreached): it asks before each item,
+// so the one being removed is always finished. rep, when not nil, gets
 // clean_start, item_* events for each item, and clean_end.
-func removeAll(targets []*scan.Item, rep *progress.Reporter, stop func() bool, onRemoved func(*scan.Item), onFailed func(*scan.Item, error)) (removed []*scan.Item, failed int, notReached []*scan.Item) {
+func removeAll(targets []*scan.Item, rep *progress.Reporter, stop func() bool, onRemoved func(*scan.Item), onFailed func(*scan.Item, error)) (removed []*scan.Item, failed int, notReached []*scan.Item, stopped bool) {
 	total := len(targets)
 	// emit writes an item event; nothing is built when progress is off.
 	emit := func(kind string, it *scan.Item, done int, err error) {
@@ -261,14 +262,14 @@ func removeAll(targets []*scan.Item, rep *progress.Reporter, stop func() bool, o
 		defer func() {
 			e := progress.Event{Event: progress.CleanEnd, Phase: scan.PhaseClean, Total: progress.Int(total), Removed: progress.Int(len(removed)),
 				Failed: progress.Int(failed), FreedBytes: progress.Int64(scan.TotalBytes(removed))}
-			if len(notReached) > 0 {
+			if stopped {
 				e.Stopped, e.NotReached = true, progress.Int(len(notReached))
 			}
 			rep.Emit(e)
 		}()
 	}
 	for i, it := range targets {
-		if stop != nil && stop() {
+		if stopped = stop != nil && stop(); stopped {
 			notReached = targets[i:]
 			break
 		}
@@ -293,7 +294,10 @@ func removeAll(targets []*scan.Item, rep *progress.Reporter, stop func() bool, o
 		emit(progress.ItemRemoved, it, i+1, nil)
 		onRemoved(it)
 	}
-	return removed, failed, notReached
+	// Why: a signal during the last item stops nothing more, but the caller
+	// still reports it, as the user asked.
+	stopped = stop != nil && stop()
+	return removed, failed, notReached, stopped
 }
 
 // history prints what clean removed, newest first.
@@ -342,7 +346,8 @@ func cleanJSON(targets []*scan.Item, skipped []scan.Skip, rep *progress.Reporter
 	res.Skipped = append(res.Skipped, skipped...)
 	res.FreeBefore = scan.FreeBytes()
 	stop := catchStop()
-	removed, failed, notReached := removeAll(targets, rep, stop.stopped,
+	defer stop.release()
+	removed, failed, notReached, stopped := removeAll(targets, rep, stop.stopped,
 		func(it *scan.Item) {
 			res.Removed = append(res.Removed, report.Removed{ID: it.ID, Name: it.Name, Path: it.Path, Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device})
 		},
@@ -352,12 +357,14 @@ func cleanJSON(targets []*scan.Item, skipped []scan.Skip, rep *progress.Reporter
 	for _, it := range notReached {
 		res.NotReached = append(res.NotReached, report.NotReached{ID: it.ID, Name: it.Name, Bytes: it.Bytes})
 	}
-	res.Stopped = len(notReached) > 0
+	res.Stopped = stopped
+	// Why: once removal is over a signal has its usual effect: no wait
+	// for the free space to settle holds it back.
+	stop.release()
 	res.FreedBytes = scan.TotalBytes(removed)
 	if res.FreeBefore > 0 {
 		res.FreeAfter = freeAfter(rep, res.FreeBefore, res.FreedBytes, res.Stopped)
 	}
-	stop.release()
 	_ = report.WriteJSON(os.Stdout, res)
 	if res.Stopped {
 		return stop.exitCode()
@@ -403,7 +410,7 @@ func clean(targets []*scan.Item, skipped []scan.Skip, yes bool, rep *progress.Re
 	before := scan.FreeBytes()
 	stop := catchStop()
 	defer stop.release()
-	removed, failed, notReached := removeAll(targets, rep, stop.stopped,
+	removed, failed, notReached, stopped := removeAll(targets, rep, stop.stopped,
 		func(it *scan.Item) {
 			if it.BackupRef != "" {
 				fmt.Printf("  saved uncommitted work of %s to %s\n", it.Name, it.BackupRef)
@@ -411,19 +418,20 @@ func clean(targets []*scan.Item, skipped []scan.Skip, yes bool, rep *progress.Re
 			fmt.Printf("  removed %s\n", it.Name)
 		},
 		func(it *scan.Item, err error) { fmt.Fprintf(os.Stderr, "  failed %s: %v\n", it.Name, err) })
+	stop.release()
 	freed := scan.TotalBytes(removed)
 	fmt.Printf("Removed %s.\n", report.HumanBytes(freed))
-	if len(notReached) > 0 {
+	if stopped {
 		fmt.Printf("Stopped: %d item(s), %s, not removed.\n", len(notReached), report.HumanBytes(scan.TotalBytes(notReached)))
 	}
 	if before > 0 {
-		if freed > 0 && len(notReached) == 0 {
+		if freed > 0 && !stopped {
 			fmt.Println("Waiting for macOS to free the space...")
 		}
-		after := freeAfter(rep, before, freed, len(notReached) > 0)
+		after := freeAfter(rep, before, freed, stopped)
 		fmt.Printf("Free space: %s -> %s.\n", report.HumanBytes(before), report.HumanBytes(after))
 	}
-	if len(notReached) > 0 {
+	if stopped {
 		return stop.exitCode()
 	}
 	if failed > 0 || len(skipped) > 0 {
