@@ -72,7 +72,8 @@ struct DecodingTests {
     }
 
     @Test func cleanResult() throws {
-        let r = try JSONDecoder().decode(CleanResult.self, from: Fixtures.data("clean-errors", "clean.json"))
+        let json = #"{"removed":[{"id":"wt-watch-page-drag-minimize","name":"w","path":"/w","bytes":2100000000}],"failed":[{"id":"a","name":"a","error":"it is running"}],"skipped":[],"freed_bytes":2100000000,"free_before":257000000000,"free_after":259100000000}"#
+        let r = try JSONDecoder().decode(CleanResult.self, from: Data(json.utf8))
         #expect(r.removed.map(\.id) == ["wt-watch-page-drag-minimize"])
         #expect(r.failed.first?.error.contains("running") == true)
         #expect(r.freedBytes == 2_100_000_000)

@@ -1,21 +1,14 @@
 {
-  "removed": [
-    {
-      "id": "wt-watch-page-drag-minimize",
-      "name": "watch-page-drag-minimize",
-      "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/watch-page-drag-minimize",
-      "bytes": 2100000000
-    }
-  ],
   "failed": [
     {
       "id": "avd-BiblePlanner_watch_page_drag",
       "name": "BiblePlanner_watch_page_drag",
       "error": "the emulator started running; close it and try again"
+    },
+    {
+      "id": "tc-gradle-9.9.1",
+      "name": "Gradle 9.9.1 caches",
+      "error": "312 files in it belong to the system administrator (left by a build run with sudo), so mobclean can't delete them"
     }
-  ],
-  "skipped": [],
-  "freed_bytes": 2100000000,
-  "free_before": 257000000000,
-  "free_after": 259100000000
+  ]
 }

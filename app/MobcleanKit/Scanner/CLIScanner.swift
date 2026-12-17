@@ -92,6 +92,10 @@ public struct CLIScanner: ScannerClient {
         throw Self.failure(out)
     }
 
+    public func diskSpace() async -> DiskSpace? {
+        DiskSpace.of(URL(fileURLWithPath: locator.environment["HOME"] ?? NSHomeDirectory()))
+    }
+
     /// The flags that say what a scan looks at; a clean passes the same ones.
     func scanFlags(_ options: ScanOptions) -> [String] {
         let home = locator.environment["HOME"] ?? NSHomeDirectory()
@@ -140,11 +144,12 @@ public struct CLIScanner: ScannerClient {
     static func failure(_ out: ProcessOutput) -> ScannerError {
         struct ErrorBody: Decodable { var error: String? }
         if let body = try? JSONDecoder().decode(ErrorBody.self, from: out.stdout), let e = body.error, !e.isEmpty {
-            return .failed(status: out.status, message: e)
+            return .failed(status: out.status, message: e, log: out.stderr)
         }
         let lines = out.stderr.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
         let last = lines.last { !$0.isEmpty && !$0.hasPrefix("{") } ?? ""
         let prefix = "mobclean: "
-        return .failed(status: out.status, message: last.hasPrefix(prefix) ? String(last.dropFirst(prefix.count)) : last)
+        return .failed(status: out.status, message: last.hasPrefix(prefix) ? String(last.dropFirst(prefix.count)) : last,
+                       log: out.stderr)
     }
 }

@@ -12,7 +12,7 @@ enum AppHarness {
         let app = XCUIApplication()
         app.launchEnvironment["MOBCLEAN_FIXTURES"] = fixturesRoot.appendingPathComponent(fixture).path
         app.launchEnvironment["MOBCLEAN_FIXTURE_DELAY_MS"] = String(delayMs)
-        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"] + extraArguments
+        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extraArguments
         app.launch()
         return app
     }
