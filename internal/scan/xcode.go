@@ -196,21 +196,35 @@ func scanDeviceSupport(xcodeDir string) []*Item {
 	return items
 }
 
+// archiveDate is when the archive was made: the date folder Xcode files it
+// under, or the folder's change time when that is not a date.
+func archiveDate(archive string) (time.Time, error) {
+	if t, err := time.Parse("2006-01-02", filepath.Base(filepath.Dir(archive))); err == nil {
+		return t, nil
+	}
+	st, err := os.Stat(archive)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return st.ModTime(), nil
+}
+
 // scanArchives reports archives older than oldArchive. They hold the only copy
 // of a build's dSYMs, so they are always left for review.
 func scanArchives(root string, now time.Time) []*Item {
 	archives, _ := filepath.Glob(filepath.Join(root, "*", "*.xcarchive"))
+	days := strconv.Itoa(int(oldArchive.Hours() / 24))
 	var items []*Item
 	for _, a := range archives {
-		st, err := os.Stat(a)
-		if err != nil || now.Sub(st.ModTime()) < oldArchive {
+		made, err := archiveDate(a)
+		if err != nil || now.Sub(made) < oldArchive {
 			continue
 		}
 		path := a
 		items = append(items, &Item{
 			Category: CatXcode, Name: "Archives/" + filepath.Base(filepath.Dir(a)) + "/" + filepath.Base(a), Path: path,
 			Verdict: Review,
-			Reason:  "archive older than 90 days; it keeps the dSYMs that symbolicate that build's crashes, which the App Store does not give back",
+			Reason:  "archive older than " + days + " days; it keeps the dSYMs that symbolicate that build's crashes, which the App Store does not give back",
 			remove:  func() error { return os.RemoveAll(path) },
 		})
 	}

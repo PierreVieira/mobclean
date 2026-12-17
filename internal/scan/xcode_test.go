@@ -163,8 +163,9 @@ func TestScanArchivesListsOnlyOldOnes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	mk("2026-06-01/App 6-1-26.xcarchive", 200*24*time.Hour)
-	mk("2026-12-01/App 12-1-26.xcarchive", 16*24*time.Hour)
+	// Both copied by Migration Assistant: fresh change times, so the date folder decides.
+	mk("2026-06-01/App 6-1-26.xcarchive", 0)
+	mk("2026-12-01/App 12-1-26.xcarchive", 0)
 	items := scanArchives(root, now)
 	if len(items) != 1 || items[0].Verdict != Review || !strings.Contains(items[0].Name, "6-1-26") {
 		t.Fatalf("got %+v", items)
