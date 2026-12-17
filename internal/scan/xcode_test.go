@@ -39,8 +39,9 @@ func TestDecideIdleSimulator(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			v, code, reason, include := decideIdleSimulator(c.d, now, idle)
+			checkCodeVerdict(t, v, code)
 			if v != c.verdict || code != c.code || include != c.include || !strings.Contains(reason, c.reason) {
-				t.Fatalf("got %s %v %q, want %s %v containing %q", v, include, reason, c.verdict, c.include, c.reason)
+				t.Fatalf("got %s %s %v %q, want %s %s %v containing %q", v, code, include, reason, c.verdict, c.code, c.include, c.reason)
 			}
 		})
 	}

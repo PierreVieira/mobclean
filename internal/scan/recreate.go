@@ -211,7 +211,7 @@ func distrustDevices(items []*Item) {
 	for _, it := range items {
 		if (it.Category == CatAVD || it.Category == CatSimulator) && it.Verdict == Remove {
 			it.Verdict = Review
-			it.ReasonCode = CodeHistoryUnreadable
+			it.Downgrade = DowngradeHistoryUnreadable
 			it.Reason += " (mobclean history unreadable: it may be one you recreated)"
 		}
 	}

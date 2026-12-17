@@ -34,7 +34,7 @@ Commands:
 mobclean scan --json [--repo DIR]... [--scan-dir DIR]... [--all] [other scan flags]
 ```
 
-Prints an array of items, grouped by category in the order of the table below, and within a
+Prints an array of items, grouped by category in the order of the [Categories](#categories) table below, and within a
 category in the order they were found. The table output
 (without `--json`) sorts by verdict and size; the JSON does not, so sort as you need.
 
@@ -62,6 +62,7 @@ category in the order they were found. The table output
 | `bytes` | int64 | What removing this item alone frees (APFS clones and hard links shared with something outside it are not counted). `0` when unknown or empty. iOS simulators and simulator runtimes report the size `simctl` gives, which may count blocks shared with other items. |
 | `reason` | string | Why the verdict, in English, for people. Wording may change; don't parse it. |
 | `reason_code` | string | The same decision as a stable snake_case code; see [reason codes](#reason-codes). Translate and group by it. |
+| `downgrade` | string | *omitempty.* Set when a safety check lowered a REMOVE decision to REVIEW; `reason_code` still names the decision. See [downgrades](#downgrades). |
 | `verdict` | string | `REMOVE`, `REVIEW` or `KEEP`. |
 | `backup_ref` | string | *omitempty.* Not set by a scan. |
 
@@ -76,7 +77,8 @@ Verdicts:
 ### Reason codes
 
 Each item has one `reason_code`, the decision behind its verdict. Codes are never renamed; a new
-kind of decision gets a new code, so show an unknown code with its `reason` text.
+kind of decision gets a new code, so show an unknown code with its `reason` text. Each code always
+comes with the verdict in its row, except when a [downgrade](#downgrades) lowered it to REVIEW.
 
 | Code | Verdict | Category | Meaning |
 | --- | --- | --- | --- |
@@ -94,8 +96,8 @@ kind of decision gets a new code, so show an unknown code with its `reason` text
 | `worktree_gone` | REMOVE | Git worktrees | Its folder is already gone; only git's record is left. |
 | `leftover_empty` | REMOVE | Leftover worktree folders | An empty folder git no longer tracks. |
 | `leftover_files` | REVIEW | Leftover worktree folders | A folder with files that is not a worktree. |
-| `device_running` | KEEP | Android emulators, iOS simulators | The emulator runs, or the simulator is booted. |
-| `no_task` | KEEP | Android emulators, iOS simulators | Not tied to a task (listed with `--all`). |
+| `device_running` | KEEP | Android emulators, iOS simulators | The emulator runs, or the simulator is booted. A booted simulator not tied to a task is listed only with `--all`. |
+| `no_task` | KEEP | Android emulators | Not tied to a task (listed with `--all`). A simulator not tied to a task gets one of the idle codes below instead. |
 | `task_gone` | REMOVE | Android emulators, iOS simulators | Named with `--device-prefix`, and no worktree, branch or PR is left of its task. |
 | `task_open` | KEEP | Android emulators, iOS simulators | Its task's worktree is still there. |
 | `task_pr_open` | KEEP | Android emulators, iOS simulators | Its task's PR is open. |
@@ -105,8 +107,7 @@ kind of decision gets a new code, so show an unknown code with its `reason` text
 | `task_branch` | KEEP | Android emulators, iOS simulators | Its task's branch still exists. |
 | `task_unknown` | REVIEW | Android emulators, iOS simulators | Its task has no worktree and no PR. |
 | `recreated` | KEEP | Android emulators, iOS simulators | You recreated it with `mobclean recreate`; only `clean --id` removes it. |
-| `history_unreadable` | REVIEW | Android emulators, iOS simulators | It would be removed, but the history can't be read, so it may be one you recreated. |
-| `runtime_gone` | REVIEW | iOS simulators | Unavailable: its runtime is not installed. |
+| `simulator_unavailable` | REVIEW | iOS simulators | `simctl` reports it unavailable: usually its runtime is not installed or its disk image is not mounted (the English `reason` quotes simctl's message). Reinstalling the runtime brings it back. |
 | `idle_simulator` | REVIEW | iOS simulators | Not booted for `--sim-idle`. |
 | `idle_no_record` | REVIEW | iOS simulators | Holds data but has no record of its last use. |
 | `used_recently` | KEEP | iOS simulators | Booted within `--sim-idle` (listed with `--all`). |
@@ -131,6 +132,16 @@ kind of decision gets a new code, so show an unknown code with its `reason` text
 | `gradle_processes_unknown` | REVIEW | Old toolchain versions | No known project uses it, but running processes could not be listed. |
 | `agent_recording` | REVIEW | Agent data | Antigravity's browser recordings. |
 | `agent_backup` | REVIEW | Agent data | An old Antigravity backup. |
+
+### Downgrades
+
+A downgrade keeps an item that would be removed for review, because something mobclean needs to be
+sure could not be read. The item keeps its `reason_code` (such as `task_pr_merged`); its verdict is
+REVIEW and `downgrade` says why.
+
+| `downgrade` | Category | Meaning |
+| --- | --- | --- |
+| `history_unreadable` | Android emulators, iOS simulators | The history can't be read, so it may be a device you recreated. |
 
 ### Categories
 

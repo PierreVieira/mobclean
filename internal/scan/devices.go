@@ -123,7 +123,7 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 		case !d.IsAvailable:
 			// Why: an unmounted runtime image also reports this, and it can come back;
 			// deleting a simulator is final, so a person decides.
-			verdict, code, reason = Review, CodeRuntimeGone, "unavailable ("+d.Error+"); reinstalling its runtime would bring it back"
+			verdict, code, reason = Review, CodeSimUnavailable, "unavailable ("+d.Error+"); reinstalling its runtime would bring it back"
 		case task != nil || prefixed:
 			verdict, code, reason = decideDevice(task, d.State == "Booted", prefixed)
 		default:

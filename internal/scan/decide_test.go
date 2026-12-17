@@ -55,6 +55,7 @@ func TestDecideWorktree(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			v, code, reason := decideWorktree(c.f, now, 24*time.Hour)
+			checkCodeVerdict(t, v, code)
 			if v != c.verdict || code != c.code || !strings.Contains(reason, c.reason) {
 				t.Fatalf("got %s %s %q, want %s %s containing %q", v, code, reason, c.verdict, c.code, c.reason)
 			}
@@ -83,7 +84,9 @@ func TestDecideDevice(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if v, code, reason := decideDevice(c.task, c.running, c.prefixed); v != c.verdict || code != c.code {
+			v, code, reason := decideDevice(c.task, c.running, c.prefixed)
+			checkCodeVerdict(t, v, code)
+			if v != c.verdict || code != c.code {
 				t.Fatalf("got %s %s (%s), want %s %s", v, code, reason, c.verdict, c.code)
 			}
 		})

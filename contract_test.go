@@ -92,23 +92,65 @@ func TestJSONContractDocumented(t *testing.T) {
 	}
 }
 
-// TestReasonCodesDocumented fails when a reason code is added without a row
-// in docs/cli-json.md, or is not snake_case, or is listed twice.
+// tableRows reads the rows of the markdown table that follows heading in
+// section: first cell (without backticks) to the second.
+func tableRows(t *testing.T, section, heading string) map[string]string {
+	t.Helper()
+	_, rest, ok := strings.Cut(section, heading+"\n")
+	if !ok {
+		t.Fatalf("no %q in the doc", heading)
+	}
+	rows := map[string]string{}
+	n := 0 // lines of the table so far
+	for _, line := range strings.Split(rest, "\n") {
+		if !strings.HasPrefix(line, "|") {
+			if n > 0 {
+				break
+			}
+			continue
+		}
+		if n++; n <= 2 {
+			continue // header and separator
+		}
+		cells := strings.Split(line, "|")
+		first := strings.TrimSpace(cells[1])
+		rows[strings.Trim(first, "`")] = strings.TrimSpace(cells[2])
+	}
+	return rows
+}
+
+// TestReasonCodesDocumented fails unless the Reason codes table has exactly
+// one row per code, with the code's verdict, and the downgrade and skip
+// codes are documented too.
 func TestReasonCodesDocumented(t *testing.T) {
 	sections := docSections(t)
 	snake := regexp.MustCompile(`^[a-z]+(_[a-z]+)*$`)
-	seen := map[scan.ReasonCode]bool{}
+	rows := tableRows(t, sections["scan --json"], "### Reason codes")
 	for _, c := range scan.ReasonCodes {
-		if seen[c] {
-			t.Errorf("code %q listed twice", c)
-		}
-		seen[c] = true
 		if !snake.MatchString(string(c)) {
 			t.Errorf("code %q is not snake_case", c)
 		}
-		if !documented(sections["scan --json"], string(c)) {
-			t.Errorf("reason code %q is not documented in the scan section of docs/cli-json.md", c)
+		want, _ := scan.VerdictOf(c)
+		got, ok := rows[string(c)]
+		switch {
+		case !ok:
+			t.Errorf("reason code %q has no row in the Reason codes table", c)
+		case got != want.String():
+			t.Errorf("reason code %q: the table says %s, the code comes with %s", c, got, want)
 		}
+		delete(rows, string(c))
+	}
+	for code := range rows {
+		t.Errorf("the Reason codes table has a row for %q, which is no code", code)
+	}
+	downgrades := tableRows(t, sections["scan --json"], "### Downgrades")
+	for _, c := range scan.Downgrades {
+		if _, ok := downgrades[string(c)]; !ok {
+			t.Errorf("downgrade %q has no row in the Downgrades table", c)
+		}
+	}
+	if len(downgrades) != len(scan.Downgrades) {
+		t.Errorf("the Downgrades table has %d rows, there are %d downgrades", len(downgrades), len(scan.Downgrades))
 	}
 	for _, c := range scan.SkipCodes {
 		if !documented(sections["clean --yes --json"], string(c)) {

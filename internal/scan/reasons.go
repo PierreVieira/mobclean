@@ -39,7 +39,7 @@ const (
 	CodeTaskDone          ReasonCode = "task_done"
 	CodeTaskBranch        ReasonCode = "task_branch"
 	CodeTaskUnknown       ReasonCode = "task_unknown"
-	CodeRuntimeGone       ReasonCode = "runtime_gone"
+	CodeSimUnavailable    ReasonCode = "simulator_unavailable"
 	CodeIdleSimulator     ReasonCode = "idle_simulator"
 	CodeIdleNoRecord      ReasonCode = "idle_no_record"
 	CodeUsedRecently      ReasonCode = "used_recently"
@@ -48,7 +48,6 @@ const (
 	CodeNoUsageInfo       ReasonCode = "no_usage_info"
 	CodeLastUseUnreadable ReasonCode = "last_use_unreadable"
 	CodeRecreated         ReasonCode = "recreated"
-	CodeHistoryUnreadable ReasonCode = "history_unreadable"
 )
 
 // Xcode DerivedData and leftovers.
@@ -72,6 +71,15 @@ const (
 	CodeAgentBackup       ReasonCode = "agent_backup"
 )
 
+// Why a verdict was lowered from REMOVE to REVIEW, in Item.Downgrade: the
+// item keeps the ReasonCode of its decision.
+const (
+	DowngradeHistoryUnreadable ReasonCode = "history_unreadable"
+)
+
+// Downgrades lists every downgrade, for the docs test.
+var Downgrades = []ReasonCode{DowngradeHistoryUnreadable}
+
 // Why clean skipped an id it was asked to remove.
 const (
 	CodeNotFound     ReasonCode = "not_found"
@@ -82,18 +90,44 @@ const (
 // SkipCodes lists every code of a skipped id.
 var SkipCodes = []ReasonCode{CodeNotFound, CodeKept, CodeNotRemovable}
 
-// ReasonCodes lists every code, for the contract test and the docs.
-var ReasonCodes = []ReasonCode{
-	CodeLocked, CodeInUse, CodePROpen, CodePRMerged, CodePRClosed, CodeCommitsAfterMerge,
-	CodeUncommittedChanges, CodeUnpushedCommits, CodePushedNoPR, CodeNoCommitsIdle,
-	CodeNoCommitsActive, CodeWorktreeGone,
-	CodeLeftoverEmpty, CodeLeftoverFiles,
-	CodeDeviceRunning, CodeNoTask, CodeTaskGone, CodeTaskOpen, CodeTaskPROpen, CodeTaskPRMerged,
-	CodeTaskPRClosed, CodeTaskDone, CodeTaskBranch, CodeTaskUnknown, CodeRuntimeGone,
-	CodeIdleSimulator, CodeIdleNoRecord, CodeUsedRecently, CodeNeverBooted, CodeIdleCheckOff,
-	CodeNoUsageInfo, CodeLastUseUnreadable, CodeRecreated, CodeHistoryUnreadable,
-	CodeProjectGone, CodeProjectExists, CodeRuntimeUnused, CodeDeviceSupportOld, CodeArchiveOld,
-	CodeOlderAppCopy, CodeAppRunning, CodeStudioOldCaches, CodeStudioOldLogs,
-	CodeStudioOldSettings, CodeImageUnused, CodeGradleUnused, CodeGradleRecentRun,
-	CodeGradleRunning, CodeGradleProcsUnread, CodeAgentRecording, CodeAgentBackup,
+// codeVerdicts is the verdict each code always comes with (before a
+// downgrade): one table for the list, the tests and the docs.
+var codeVerdicts = []struct {
+	Code    ReasonCode
+	Verdict Verdict
+}{
+	{CodeLocked, Keep}, {CodeInUse, Keep}, {CodePROpen, Keep}, {CodePRMerged, Remove}, {CodePRClosed, Review},
+	{CodeCommitsAfterMerge, Review}, {CodeUncommittedChanges, Review}, {CodeUnpushedCommits, Review},
+	{CodePushedNoPR, Review}, {CodeNoCommitsIdle, Remove}, {CodeNoCommitsActive, Keep}, {CodeWorktreeGone, Remove},
+	{CodeLeftoverEmpty, Remove}, {CodeLeftoverFiles, Review},
+	{CodeDeviceRunning, Keep}, {CodeNoTask, Keep}, {CodeTaskGone, Remove}, {CodeTaskOpen, Keep},
+	{CodeTaskPROpen, Keep}, {CodeTaskPRMerged, Remove}, {CodeTaskPRClosed, Remove}, {CodeTaskDone, Remove},
+	{CodeTaskBranch, Keep}, {CodeTaskUnknown, Review}, {CodeSimUnavailable, Review},
+	{CodeIdleSimulator, Review}, {CodeIdleNoRecord, Review}, {CodeUsedRecently, Keep}, {CodeNeverBooted, Keep},
+	{CodeIdleCheckOff, Keep}, {CodeNoUsageInfo, Keep}, {CodeLastUseUnreadable, Keep}, {CodeRecreated, Keep},
+	{CodeProjectGone, Remove}, {CodeProjectExists, Keep}, {CodeRuntimeUnused, Review},
+	{CodeDeviceSupportOld, Review}, {CodeArchiveOld, Review}, {CodeOlderAppCopy, Review}, {CodeAppRunning, Keep},
+	{CodeStudioOldCaches, Remove}, {CodeStudioOldLogs, Remove}, {CodeStudioOldSettings, Review},
+	{CodeImageUnused, Review}, {CodeGradleUnused, Remove}, {CodeGradleRecentRun, Review},
+	{CodeGradleRunning, Keep}, {CodeGradleProcsUnread, Review}, {CodeAgentRecording, Review},
+	{CodeAgentBackup, Review},
+}
+
+// ReasonCodes lists every code of an item, for the docs.
+var ReasonCodes = func() []ReasonCode {
+	codes := make([]ReasonCode, len(codeVerdicts))
+	for i, cv := range codeVerdicts {
+		codes[i] = cv.Code
+	}
+	return codes
+}()
+
+// VerdictOf is the verdict a code comes with; ok is false for an unknown code.
+func VerdictOf(code ReasonCode) (v Verdict, ok bool) {
+	for _, cv := range codeVerdicts {
+		if cv.Code == code {
+			return cv.Verdict, true
+		}
+	}
+	return Keep, false
 }

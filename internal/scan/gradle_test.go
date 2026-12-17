@@ -53,8 +53,9 @@ func TestDecideGradleVersion(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			v, code, reason := decideGradleVersion("9.8.2", "caches", c.discovered, c.running, c.known, c.sinceUse)
+			checkCodeVerdict(t, v, code)
 			if v != c.verdict || code != c.code || !strings.Contains(reason, c.reason) {
-				t.Fatalf("got %s %q, want %s containing %q", v, reason, c.verdict, c.reason)
+				t.Fatalf("got %s %s %q, want %s %s containing %q", v, code, reason, c.verdict, c.code, c.reason)
 			}
 		})
 	}

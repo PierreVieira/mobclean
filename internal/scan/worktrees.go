@@ -67,7 +67,8 @@ func decideWorktree(f WorktreeFacts, now time.Time, minIdle time.Duration) (Verd
 		return Keep, CodeInUse, "in use by " + f.InUseBy
 	}
 
-	done, code, reason := false, ReasonCode(""), ""
+	// code is set by the cases that would remove it, unless it is dirty.
+	code, reason := ReasonCode(""), ""
 	switch {
 	case f.PR != nil && f.PR.State == "OPEN":
 		return Keep, CodePROpen, fmt.Sprintf("PR #%d open", f.PR.Number)
@@ -75,12 +76,12 @@ func decideWorktree(f WorktreeFacts, now time.Time, minIdle time.Duration) (Verd
 		if f.AfterPR > 0 {
 			return Review, CodeCommitsAfterMerge, fmt.Sprintf("PR #%d merged, but %d commit(s) made after it were never pushed", f.PR.Number, f.AfterPR)
 		}
-		done, code, reason = true, CodePRMerged, fmt.Sprintf("PR #%d merged", f.PR.Number)
+		code, reason = CodePRMerged, fmt.Sprintf("PR #%d merged", f.PR.Number)
 	case f.Ahead == 0:
 		if idle := now.Sub(f.LastActive); idle < minIdle {
 			return Keep, CodeNoCommitsActive, fmt.Sprintf("no commits yet, active %s ago", roundDuration(idle))
 		}
-		done, code, reason = true, CodeNoCommitsIdle, "no commits beyond "+f.Base
+		code, reason = CodeNoCommitsIdle, "no commits beyond "+f.Base
 	case f.PR != nil && f.PR.State == "CLOSED":
 		return Review, CodePRClosed, fmt.Sprintf("PR #%d closed without merging", f.PR.Number)
 	case f.Unpushed > 0:
@@ -89,7 +90,7 @@ func decideWorktree(f WorktreeFacts, now time.Time, minIdle time.Duration) (Verd
 		return Review, CodePushedNoPR, "pushed branch without a PR"
 	}
 
-	if done && f.Dirty > 0 {
+	if f.Dirty > 0 {
 		return Review, CodeUncommittedChanges, fmt.Sprintf("%s, but %d uncommitted change(s)", reason, f.Dirty)
 	}
 	return Remove, code, reason
