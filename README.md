@@ -185,7 +185,10 @@ git worktree add ../restored refs/mobclean/<name>-<time>
 
 Emulators and simulators are not backed up: their disks are large and rebuilt from a system image.
 Before one goes, mobclean records its configuration (an emulator's whole `config.ini`, a
-simulator's device type and runtime) and a command that makes an empty one like it:
+simulator's device type and runtime) and a command that makes an empty one like it. For an
+emulator it rebuilds the system image and device profile; memory, storage and other settings come
+back as the profile's defaults, and the old values stay in the record. `clean --json` returns the
+same `device` for each removed device:
 
 ```text
 2026-12-15 10:32  13.7G    BiblePlanner_watch_page_drag  (Android emulators)

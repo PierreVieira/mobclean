@@ -3,6 +3,7 @@ package scan
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -30,10 +31,14 @@ func TestAVDConfigRecreatesWithTheSameImageAndProfile(t *testing.T) {
 }
 
 func TestSimConfigRecreatesWithTheSameTypeAndRuntime(t *testing.T) {
-	d := simConfig(simDevice{Name: "iPhone 17", DeviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17", Runtime: "com.apple.CoreSimulator.SimRuntime.iOS-27-2"})
+	d := simConfig(simDevice{Name: "iPhone 17", IsAvailable: true, DeviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17", Runtime: "com.apple.CoreSimulator.SimRuntime.iOS-27-2"})
 	want := "xcrun simctl create 'iPhone 17' 'com.apple.CoreSimulator.SimDeviceType.iPhone-17' 'com.apple.CoreSimulator.SimRuntime.iOS-27-2'"
 	if d == nil || d.Recreate != want {
 		t.Fatalf("got %+v", d)
+	}
+	gone := simConfig(simDevice{Name: "x", DeviceType: "t", Runtime: "r", IsAvailable: false})
+	if gone == nil || !strings.Contains(gone.Note, "runtime is not installed") {
+		t.Fatalf("a simulator whose runtime is gone must say so: %+v", gone)
 	}
 	if simConfig(simDevice{Name: "old Xcode"}) != nil {
 		t.Fatal("without a device type there is nothing to recreate")
@@ -78,8 +83,9 @@ func TestHistoryRoundTripNewestFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A damaged line is skipped, not fatal.
-	f, _ := os.OpenFile(HistoryPath(), os.O_APPEND|os.O_WRONLY, 0o644)
-	_, _ = f.WriteString("{not json\n")
+	path, _ := HistoryPath()
+	f, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
+	_, _ = f.WriteString("{not json\n" + strings.Repeat("x", 5<<20) + "\n")
 	f.Close()
 	recs, err := ReadHistory()
 	if err != nil || len(recs) != 2 {
@@ -90,5 +96,14 @@ func TestHistoryRoundTripNewestFirst(t *testing.T) {
 	}
 	if recs[1].BackupRef != wt.BackupRef {
 		t.Fatalf("backup ref lost: %+v", recs[1])
+	}
+}
+
+func TestHistoryPathNeedsAHome(t *testing.T) {
+	t.Setenv("MOBCLEAN_HOME", "")
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	if _, err := HistoryPath(); err == nil {
+		t.Fatal("without a home folder the history must not land in a relative path")
 	}
 }

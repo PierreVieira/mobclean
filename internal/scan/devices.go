@@ -1,7 +1,6 @@
 package scan
 
 import (
-	"bufio"
 	"encoding/json"
 	"github.com/PierreVieira/mobclean/internal/gitx"
 	"os"
@@ -61,21 +60,7 @@ func scanAVDs(tasks TaskIndex, procs ProcessIndex, opts Options) []*Item {
 	return items
 }
 
-func iniValue(path, key string) string {
-	f, err := os.Open(path)
-	if err != nil {
-		return ""
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		k, v, ok := strings.Cut(sc.Text(), "=")
-		if ok && strings.TrimSpace(k) == key {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
-}
+func iniValue(path, key string) string { return readIni(path)[key] }
 
 type simDevice struct {
 	UDID        string `json:"udid"`

@@ -3,6 +3,8 @@ package scan
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -22,6 +24,8 @@ type DeviceConfig struct {
 	Runtime    string `json:"runtime,omitempty"`
 	// Recreate is a shell command that makes an empty device like it.
 	Recreate string `json:"recreate"`
+	// Note says what Recreate does not bring back, or what it needs first.
+	Note string `json:"note,omitempty"`
 }
 
 func shellQuote(s string) string {
@@ -44,6 +48,7 @@ func avdConfig(name, configIni string) *DeviceConfig {
 			cmd += " -d " + shellQuote(dev)
 		}
 		d.Recreate = cmd
+		d.Note = "Recreates the system image and device profile; memory, storage and other settings come back as the profile's defaults (the old values are in config)."
 	}
 	return d
 }
@@ -53,10 +58,14 @@ func simConfig(d simDevice) *DeviceConfig {
 	if d.DeviceType == "" || d.Runtime == "" {
 		return nil
 	}
-	return &DeviceConfig{
+	c := &DeviceConfig{
 		Kind: "ios-simulator", DeviceType: d.DeviceType, Runtime: d.Runtime,
 		Recreate: "xcrun simctl create " + shellQuote(d.Name) + " " + shellQuote(d.DeviceType) + " " + shellQuote(d.Runtime),
 	}
+	if !d.IsAvailable {
+		c.Note = "Its runtime is not installed; install it first (Xcode > Settings > Components)."
+	}
+	return c
 }
 
 func readIni(path string) map[string]string {
@@ -88,21 +97,25 @@ type HistoryRecord struct {
 }
 
 // HistoryPath is where clean keeps what it removed: one JSON record per line.
-// MOBCLEAN_HOME moves it (tests, several setups).
-func HistoryPath() string {
+// MOBCLEAN_HOME moves it (tests, several setups). Without a home folder there
+// is no stable place for it, so callers get an error instead of a relative path.
+func HistoryPath() (string, error) {
 	if d := os.Getenv("MOBCLEAN_HOME"); d != "" {
-		return filepath.Join(d, "history.jsonl")
+		return filepath.Join(d, "history.jsonl"), nil
 	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
-		dir = filepath.Join(home(), ".config")
+		return "", fmt.Errorf("no place for the history: %w (set MOBCLEAN_HOME)", err)
 	}
-	return filepath.Join(dir, "mobclean", "history.jsonl")
+	return filepath.Join(dir, "mobclean", "history.jsonl"), nil
 }
 
 // AppendHistory records a removed item.
 func AppendHistory(it *Item, now time.Time) error {
-	path := HistoryPath()
+	path, err := HistoryPath()
+	if err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -120,9 +133,13 @@ func AppendHistory(it *Item, now time.Time) error {
 }
 
 // ReadHistory returns the records, newest first. A missing file is an empty
-// history; a line that doesn't parse is skipped.
+// history; a line that doesn't parse, however long, is skipped.
 func ReadHistory() ([]HistoryRecord, error) {
-	f, err := os.Open(HistoryPath())
+	path, err := HistoryPath()
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.Open(path)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
@@ -131,14 +148,20 @@ func ReadHistory() ([]HistoryRecord, error) {
 	}
 	defer f.Close()
 	var recs []HistoryRecord
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
-	for sc.Scan() {
-		var r HistoryRecord
-		if json.Unmarshal(sc.Bytes(), &r) == nil {
-			recs = append(recs, r)
+	r := bufio.NewReader(f)
+	for {
+		line, err := r.ReadBytes('\n')
+		var rec HistoryRecord
+		if len(line) > 0 && json.Unmarshal(line, &rec) == nil {
+			recs = append(recs, rec)
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return recs, err
 		}
 	}
 	sort.SliceStable(recs, func(i, j int) bool { return recs[i].Time.After(recs[j].Time) })
-	return recs, sc.Err()
+	return recs, nil
 }

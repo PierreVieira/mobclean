@@ -29,7 +29,7 @@ const usage = `mobclean frees the disk AI coding agents fill on a mobile dev Mac
 Usage:
   mobclean [scan] [flags]   report what can go (changes nothing)
   mobclean clean [flags]    remove it, after a confirmation
-  mobclean history [--json]   what clean removed: backups and how to recreate devices
+  mobclean history [--json] what clean removed: backups and how to recreate devices
   mobclean version
 
 It looks at:
@@ -67,7 +67,19 @@ func main() {
 		return
 	}
 	if cmd == "history" {
-		os.Exit(history(hasFlag(args, "json")))
+		hfs := flag.NewFlagSet("mobclean history", flag.ContinueOnError)
+		asJSON := hfs.Bool("json", false, "print the history as JSON")
+		if err := hfs.Parse(args); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
+			os.Exit(2)
+		}
+		if hfs.NArg() > 0 {
+			fmt.Fprintln(os.Stderr, "mobclean: history takes no arguments")
+			os.Exit(2)
+		}
+		os.Exit(history(*asJSON))
 	}
 	if cmd != "scan" && cmd != "clean" {
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", cmd)
@@ -200,6 +212,13 @@ func removeAll(targets []*scan.Item, onRemoved func(*scan.Item), onFailed func(*
 	for _, it := range targets {
 		if err := it.Delete(); err != nil {
 			failed++
+			if _, statErr := os.Lstat(it.Path); os.IsNotExist(statErr) {
+				// Why: it failed after its folder went (an AVD's .ini, say);
+				// without a record, how to recreate it would be lost.
+				if herr := scan.AppendHistory(it, time.Now()); herr != nil {
+					fmt.Fprintf(os.Stderr, "  warning: %s is gone but not recorded in history: %v\n", it.Name, herr)
+				}
+			}
 			onFailed(it, err)
 			continue
 		}
@@ -237,9 +256,14 @@ func history(asJSON bool) int {
 		}
 		if r.Device != nil && r.Device.Recreate != "" {
 			fmt.Printf("    recreate (empty): %s\n", r.Device.Recreate)
+			if r.Device.Note != "" {
+				fmt.Printf("    note: %s\n", r.Device.Note)
+			}
 		}
 	}
-	fmt.Printf("\nHistory file: %s\n", scan.HistoryPath())
+	if path, err := scan.HistoryPath(); err == nil {
+		fmt.Printf("\nHistory file: %s\n", path)
+	}
 	return 0
 }
 
@@ -250,7 +274,7 @@ func cleanJSON(targets []*scan.Item, skipped []scan.Skip) int {
 	res.FreeBefore = scan.FreeBytes()
 	removed, failed := removeAll(targets,
 		func(it *scan.Item) {
-			res.Removed = append(res.Removed, report.Removed{ID: it.ID, Name: it.Name, Path: it.Path, Bytes: it.Bytes, BackupRef: it.BackupRef})
+			res.Removed = append(res.Removed, report.Removed{ID: it.ID, Name: it.Name, Path: it.Path, Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device})
 		},
 		func(it *scan.Item, err error) {
 			res.Failed = append(res.Failed, report.Failed{ID: it.ID, Name: it.Name, Error: err.Error()})
