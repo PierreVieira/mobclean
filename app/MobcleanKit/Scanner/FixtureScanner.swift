@@ -6,9 +6,11 @@ import Foundation
 /// - `scan.json`: what `scan --json` prints. Missing: an empty scan.
 /// - `scan-error.txt`: the scan fails with this message instead.
 /// - `progress.json`: an array of progress events played before the scan ends.
-/// - `clean.json`: what `clean --json` prints. Missing: every asked item is removed.
+/// - `clean.json`: the items a clean fails or skips, by id (or only an `error`).
+///   Every other asked item the scan lists, and does not keep, is removed.
 /// - `history.json`: what `history --json` prints. Missing: an empty history.
 /// - `recreate.json`, or `recreate-error.txt`: the result of recreating a device.
+/// - `disk.json`: the volume's name, free and total bytes. Missing: 257 of 994 GB free.
 ///
 /// Items a clean removed are gone from the next scan and are added to the history,
 /// so a flow plays out like it does with the CLI.
@@ -43,24 +45,34 @@ public actor FixtureScanner: ScannerClient {
 
     public func clean(ids: [String], options: ScanOptions) async throws -> CleanResult {
         try await pause()
-        var result: CleanResult
-        if let data = try readIfPresent("clean.json") {
-            result = try JSONDecoder().decode(CleanResult.self, from: data)
-        } else {
-            let items = try readIfPresent("scan.json").map { try ScanReport.decode($0).items } ?? []
-            let picked = items.filter { ids.contains($0.id) && $0.verdict != .keep && !removedIDs.contains($0.id) }
-            result = CleanResult(
-                removed: picked.map { .init(id: $0.id, name: $0.name, path: $0.path, bytes: $0.bytes) },
-                freedBytes: picked.reduce(0) { $0 + $1.bytes })
-        }
+        // clean.json scripts what fails or is skipped, by id; every other asked item
+        // that the scan lists and does not keep is removed. So the app may ask for one
+        // item at a time, or all at once, and get the same story.
+        let script = try readIfPresent("clean.json").map { try JSONDecoder().decode(CleanResult.self, from: $0) }
+        if let error = script?.error { return CleanResult(error: error) }
         let scanned = try readIfPresent("scan.json").map { try ScanReport.decode($0).items } ?? []
-        for removed in result.removed {
-            removedIDs.insert(removed.id)
-            let category = scanned.first { $0.id == removed.id }?.category ?? ""
-            cleanedRecords.insert(HistoryRecord(time: .now, itemID: removed.id, category: category, name: removed.name,
-                                                path: removed.path, bytes: removed.bytes, backupRef: removed.backupRef,
-                                                device: removed.device), at: 0)
+        let freeBefore = await diskSpace()?.free ?? 0
+        var result = CleanResult()
+        for id in ids {
+            if let failed = script?.failed.first(where: { $0.id == id }) {
+                result.failed.append(failed)
+            } else if let skipped = script?.skipped.first(where: { $0.id == id }) {
+                result.skipped.append(skipped)
+            } else if let item = scanned.first(where: { $0.id == id }), item.verdict != .keep, !removedIDs.contains(id) {
+                let scripted = script?.removed.first { $0.id == id }
+                let removed = scripted ?? .init(id: item.id, name: item.name, path: item.path, bytes: item.bytes)
+                result.removed.append(removed)
+                result.freedBytes += removed.bytes
+                removedIDs.insert(id)
+                cleanedRecords.insert(HistoryRecord(time: .now, itemID: id, category: item.category, name: removed.name,
+                                                    path: removed.path, bytes: removed.bytes, backupRef: removed.backupRef,
+                                                    device: removed.device), at: 0)
+            } else {
+                result.skipped.append(.init(id: id, reason: "not found, or kept"))
+            }
         }
+        result.freeBefore = freeBefore
+        result.freeAfter = await diskSpace()?.free ?? 0
         return result
     }
 
@@ -78,6 +90,13 @@ public actor FixtureScanner: ScannerClient {
             throw ScannerError.fixture("no recreate.json in \(directory.lastPathComponent)")
         }
         return try JSONDecoder().decode(RecreateResult.self, from: data)
+    }
+
+    public func diskSpace() async -> DiskSpace? {
+        let base = (try? readIfPresent("disk.json")).flatMap { $0 }.flatMap { try? JSONDecoder().decode(DiskSpace.self, from: $0) }
+            ?? DiskSpace(name: "Macintosh HD", free: 257_000_000_000, total: 994_000_000_000)
+        let freed = cleanedRecords.reduce(0) { $0 + $1.bytes }
+        return DiskSpace(name: base.name, free: min(base.total, base.free + freed), total: base.total)
     }
 
     private func pause() async throws {

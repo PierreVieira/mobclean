@@ -43,7 +43,7 @@ struct MainWindow: View {
     }
 
     private func sidebarRow(_ section: SidebarSection) -> some View {
-        Label(section.title, systemImage: section.symbol)
+        Label { section.title } icon: { Image(systemName: section.symbol) }
             .badge(model.items(in: section).count)
             .tag(section)
             .accessibilityIdentifier("sidebar.\(section.rawValue)")
@@ -55,14 +55,14 @@ struct MainWindow: View {
             ProgressView("Scanning…")
                 .accessibilityIdentifier("main.scanning")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .failed(let message):
+        case .failed(let message, _):
             ContentUnavailableView("The scan failed", systemImage: "exclamationmark.triangle", description: Text(message))
                 .accessibilityIdentifier("main.scanFailed")
         case .finished:
             if SidebarSection.categories.contains(model.section) {
                 CategoryList(section: model.section)
             } else {
-                ContentUnavailableView(model.section.title, systemImage: model.section.symbol)
+                ContentUnavailableView { Label { model.section.title } icon: { Image(systemName: model.section.symbol) } }
             }
         }
     }
@@ -94,7 +94,7 @@ struct CategoryList: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("row.\(item.id)")
         }
-        .navigationTitle(section.title)
+        .navigationTitle(Text(section.titleResource))
     }
 }
 
@@ -130,7 +130,9 @@ extension Verdict {
 }
 
 extension SidebarSection {
-    var title: LocalizedStringKey {
+    var title: Text { Text(titleResource) }
+
+    var titleResource: LocalizedStringResource {
         switch self {
         case .overview: "Overview"
         case .worktrees: "Git worktrees"

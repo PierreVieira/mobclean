@@ -5,24 +5,38 @@ import Testing
 /// A scanner whose answers the test sets, and that can hold a call until released.
 actor StubScanner: ScannerClient {
     var scanResult: Result<ScanReport, ScannerError> = .success(ScanReport(items: []))
-    var cleanResult: Result<CleanResult, ScannerError> = .success(CleanResult())
+    /// What clean answers per id. Missing: the item is removed.
+    var cleanAnswers: [String: Result<CleanResult, ScannerError>] = [:]
     var progressEvents: [ScanProgress] = []
+    var historyRecords: [HistoryRecord] = []
+    var disk = DiskSpace(name: "Macintosh HD", free: 100_000_000_000, total: 1_000_000_000_000)
     private(set) var cleanedIDs: [[String]] = []
     private(set) var scans = 0
+    private(set) var scanOptions: [ScanOptions] = []
     private var gate: CheckedContinuation<Void, Never>?
-    private var holdNext = false
+    private var holdScan = false
+    private var holdClean = false
+    private var items: [Item] = []
 
-    func set(scan: Result<ScanReport, ScannerError>) { scanResult = scan }
-    func set(clean: Result<CleanResult, ScannerError>) { cleanResult = clean }
+    func set(scan: Result<ScanReport, ScannerError>) {
+        scanResult = scan
+        if case .success(let r) = scan { items = r.items }
+    }
+
+    func set(clean id: String, _ answer: Result<CleanResult, ScannerError>) { cleanAnswers[id] = answer }
     func set(progress: [ScanProgress]) { progressEvents = progress }
-    func hold() { holdNext = true }
+    func set(history: [HistoryRecord]) { historyRecords = history }
+    func holdNextScan() { holdScan = true }
+    func holdNextClean() { holdClean = true }
+    var isHolding: Bool { gate != nil }
     func release() { gate?.resume(); gate = nil }
 
     func scan(options: ScanOptions, progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> ScanReport {
+        scanOptions.append(options)
         scans += 1
         progressEvents.forEach(progress)
-        if holdNext {
-            holdNext = false
+        if holdScan {
+            holdScan = false
             await withCheckedContinuation { gate = $0 }
         }
         return try scanResult.get()
@@ -30,11 +44,31 @@ actor StubScanner: ScannerClient {
 
     func clean(ids: [String], options: ScanOptions) async throws -> CleanResult {
         cleanedIDs.append(ids)
-        return try cleanResult.get()
+        if holdClean {
+            holdClean = false
+            await withCheckedContinuation { gate = $0 }
+        }
+        if let answer = cleanAnswers[ids[0]] { return try answer.get() }
+        let removed = items.filter { ids.contains($0.id) }.map { CleanResult.Removed(id: $0.id, name: $0.name, bytes: $0.bytes) }
+        let freed = removed.reduce(0) { $0 + $1.bytes }
+        historyRecords += removed.map { HistoryRecord(time: .now, itemID: $0.id, category: "", name: $0.name, bytes: $0.bytes) }
+        let before = disk.free
+        disk.free += freed
+        return CleanResult(removed: removed, freedBytes: freed, freeBefore: before, freeAfter: disk.free)
     }
 
-    func history() async throws -> [HistoryRecord] { [] }
+    func history() async throws -> [HistoryRecord] { historyRecords }
     func recreate(id: String) async throws -> RecreateResult { throw ScannerError.fixture("none") }
+    func diskSpace() async -> DiskSpace? { disk }
+}
+
+@MainActor
+func eventually(_ condition: () async -> Bool) async throws {
+    for _ in 0..<400 {
+        if await condition() { return }
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    Issue.record("condition never became true")
 }
 
 @MainActor
@@ -42,25 +76,33 @@ actor StubScanner: ScannerClient {
 struct AppModelTests {
     func standard() throws -> ScanReport { try ScanReport.decode(Fixtures.data("standard", "scan.json")) }
 
-    @Test func scanTicksRemoveItemsOnly() async throws {
+    func scanned(_ report: ScanReport? = nil) async throws -> (AppModel, StubScanner) {
         let stub = StubScanner()
-        await stub.set(scan: .success(try standard()))
+        await stub.set(scan: .success(try report ?? standard()))
         let model = AppModel(scanner: stub)
-        #expect(model.scanState == .idle)
         await model.scan()
+        return (model, stub)
+    }
+
+    @Test func scanTicksRemoveItemsOnly() async throws {
+        let (model, _) = try await scanned()
         guard case .finished(let report) = model.scanState else { Issue.record("not finished"); return }
         #expect(model.report == report)
         let checked = model.checkedItems()
         #expect(!checked.isEmpty)
         #expect(checked.allSatisfy { $0.verdict == .remove })
         #expect(model.checkedItems(in: .worktrees).count == 4)
+        #expect(model.safeItems.count == checked.count)
+        #expect(model.scanJustFinished)
+        #expect(model.lastScanDuration != nil)
+        #expect(model.disk?.free == 100_000_000_000)
+        #expect(model.canClean)
+        model.acknowledgeScan()
+        #expect(!model.scanJustFinished)
     }
 
     @Test func toggleReviewAndNeverKeep() async throws {
-        let stub = StubScanner()
-        await stub.set(scan: .success(try standard()))
-        let model = AppModel(scanner: stub)
-        await model.scan()
+        let (model, _) = try await scanned()
         let review = try #require(model.items(in: .worktrees, filter: .review).first)
         let keep = try #require(model.items(in: .worktrees, filter: .keep).first)
         #expect(!model.isChecked(review))
@@ -78,105 +120,202 @@ struct AppModelTests {
     }
 
     @Test func focusedItemDefaultsToFirst() async throws {
-        let stub = StubScanner()
-        await stub.set(scan: .success(try standard()))
-        let model = AppModel(scanner: stub)
+        let model = AppModel(scanner: StubScanner())
         #expect(model.focusedItem(in: .worktrees) == nil)
-        await model.scan()
-        #expect(model.focusedItem(in: .worktrees)?.name == "remove-compose-multiplatform")
-        model.focused[.worktrees] = "wt-episode-parts"
-        #expect(model.focusedItem(in: .worktrees)?.name == "episode-parts")
-        #expect(model.items(in: .agent).isEmpty)
+        #expect(model.checkedItems().isEmpty)
+        let (scannedModel, _) = try await scanned()
+        #expect(scannedModel.focusedItem(in: .worktrees)?.name == "remove-compose-multiplatform")
+        scannedModel.focused[.worktrees] = "wt-episode-parts"
+        #expect(scannedModel.focusedItem(in: .worktrees)?.name == "episode-parts")
+        #expect(scannedModel.items(in: .agent).isEmpty)
     }
 
-    @Test func scanFailure() async {
+    @Test func scanFailureKeepsTheLastResultsAndBlocksCleaning() async throws {
+        let (model, stub) = try await scanned()
+        await stub.set(scan: .failure(.failed(status: 1, message: "git stopped answering", log: "fetching…")))
+        await model.scan()
+        #expect(model.scanState == .failed(message: "git stopped answering", log: "fetching…"))
+        #expect(model.report != nil)
+        #expect(!model.canClean)
+        model.startClean(model.safeItems)
+        #expect(model.cleanState == .idle)
+        guard case .scanFailed(_, let log, let last) = model.menuBarState else { Issue.record("wrong state"); return }
+        #expect(log == "fetching…")
+        #expect(last == model.report)
+    }
+
+    @Test func scanFailureWithoutAnyResults() async {
         let stub = StubScanner()
         await stub.set(scan: .failure(.cliNotFound))
         let model = AppModel(scanner: stub)
+        #expect(model.menuBarState == .firstScan)
         await model.scan()
-        #expect(model.scanState == .failed("The mobclean command-line tool was not found."))
-        #expect(model.checkedItems().isEmpty)
+        #expect(model.scanState == .failed(message: "The mobclean command-line tool was not found.", log: ""))
+        #expect(model.menuBarState == .scanFailed(message: "The mobclean command-line tool was not found.", log: "", last: nil))
     }
 
-    @Test func progressAndNoSecondScanWhileRunning() async throws {
+    @Test func scanWithoutUpdating() async throws {
+        let (model, stub) = try await scanned()
+        await model.scan(noFetch: true)
+        #expect(await stub.scanOptions.map(\.noFetch) == [false, true])
+    }
+
+    @Test func progressStepsAndNoSecondScanWhileRunning() async throws {
         let stub = StubScanner()
-        await stub.set(progress: [ScanProgress(phase: "worktrees", done: 1, total: 2)])
-        await stub.hold()
+        await stub.set(progress: [
+            ScanProgress(phase: "worktrees"),
+            ScanProgress(phase: "simulators", message: "Listing simulators", done: 14, total: 23, removeBytes: 7, reviewBytes: 3),
+        ])
+        await stub.holdNextScan()
         let model = AppModel(scanner: stub)
         model.startScan()
         #expect(model.isScanning)
-        // Wait for the progress event to reach the main actor.
-        for _ in 0..<100 where model.scanState == .scanning(nil) { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(model.scanState == .scanning(ScanProgress(phase: "worktrees", done: 1, total: 2)))
-        model.startScan() // ignored
+        #expect(model.menuBarState == .scanning)
+        try await eventually { model.scanSectionsReached.count == 2 }
+        let steps = model.scanSteps
+        #expect(steps.map(\.section) == [.worktrees, .android, .ios, .xcode, .gradle])
+        #expect(steps.map(\.status) == [.done, .waiting, .running, .waiting, .waiting])
+        #expect(steps[2].done == 14 && steps[2].total == 23)
+        model.startScan() // ignored while one runs
+        try await eventually { await stub.isHolding }
         await stub.release()
-        for _ in 0..<100 where model.isScanning { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(model.scanState == .finished(ScanReport(items: [], finishedAt: model.report!.finishedAt)))
+        try await eventually { !model.isScanning }
+        #expect(await stub.scanOptions.count == 1)
+        #expect(model.menuBarState == .firstScan || model.menuBarState == .nothingToClean)
     }
 
-    @Test func cleanRemovesThenRescans() async throws {
+    @Test func cancelKeepsTheLastResults() async throws {
+        let (model, stub) = try await scanned()
+        let before = model.report
+        await stub.holdNextScan()
+        model.startScan()
+        try await eventually { await stub.isHolding }
+        model.cancelScan()
+        #expect(model.scanState == .finished(before!))
+        await stub.release()
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(model.scanState == .finished(before!))
+        model.cancelScan() // nothing to cancel
+    }
+
+    @Test func cancelTheFirstScan() async throws {
         let stub = StubScanner()
-        let report = try standard()
-        await stub.set(scan: .success(report))
+        await stub.holdNextScan()
         let model = AppModel(scanner: stub)
-        await model.scan()
+        model.startScan()
+        try await eventually { await stub.isHolding }
+        model.cancelScan()
+        #expect(model.scanState == .idle)
+        await stub.release()
+    }
+
+    @Test func cleanRemovesOneItemAtATimeAndUpdatesTheList() async throws {
+        let (model, stub) = try await scanned()
         let picked = model.checkedItems(in: .worktrees)
         let keep = try #require(model.items(in: .worktrees, filter: .keep).first)
-        let removed = picked.map { CleanResult.Removed(id: $0.id, name: $0.name, bytes: $0.bytes) }
-        await stub.set(clean: .success(CleanResult(removed: removed, freedBytes: 7_320_000_000)))
-        await stub.set(scan: .success(ScanReport(items: report.items.filter { i in !picked.contains { $0.id == i.id } })))
         await model.clean(picked + [keep])
-        #expect(await stub.cleanedIDs == [picked.map(\.id)])
-        guard case .finished(let result) = model.cleanState else { Issue.record("not finished"); return }
-        #expect(result.freedBytes == 7_320_000_000)
+        // Biggest first, one item per call, never the KEEP one.
+        #expect(await stub.cleanedIDs == picked.sorted { $0.bytes > $1.bytes }.map { [$0.id] })
+        guard case .finished(let summary) = model.cleanState else { Issue.record("not finished"); return }
+        #expect(summary.result.freedBytes == 7_320_000_000)
+        #expect(summary.result.freeBefore == 100_000_000_000)
+        #expect(summary.result.freeAfter == 107_320_000_000)
+        #expect(summary.removedCount == 4)
+        #expect(!summary.needsAttention)
+        #expect(summary.steps == [SectionStep(section: .worktrees, status: .done, done: 4, total: 4, bytes: 7_320_000_000, freed: 7_320_000_000)])
         #expect(model.items(in: .worktrees).count == 3)
-        #expect(!model.isCleaning)
+        #expect(model.checkedItems(in: .worktrees).isEmpty)
+        #expect(model.menuBarState == .cleaned(summary))
+        #expect(model.freedWithMobclean == 7_320_000_000)
+        #expect(model.disk?.free == 107_320_000_000)
         model.dismissClean()
         #expect(model.cleanState == .idle)
+        #expect(model.menuBarState == .normal)
     }
 
-    @Test func cleanOfNothingDoesNothing() async throws {
-        let stub = StubScanner()
-        await stub.set(scan: .success(try standard()))
-        let model = AppModel(scanner: stub)
-        await model.scan()
-        await model.clean(model.items(in: .worktrees, filter: .keep))
-        #expect(await stub.cleanedIDs.isEmpty)
-        #expect(model.cleanState == .idle)
+    @Test func cleaningProgressAndStopAfterThisItem() async throws {
+        let (model, stub) = try await scanned()
+        let picked = model.checkedItems(in: .worktrees)
+        await stub.holdNextClean()
+        model.startClean(picked)
+        #expect(!model.canClean)
+        try await eventually { await stub.isHolding }
+        guard case .cleaning(let p) = model.menuBarState else { Issue.record("not cleaning"); return }
+        #expect(p.current?.name == "remove-compose-multiplatform")
+        #expect(p.doneCount == 0)
+        #expect(p.steps.first?.status == .running)
+        model.startScan() // not while cleaning
+        #expect(!model.isScanning)
+        model.stopCleanAfterCurrentItem()
+        model.dismissClean() // not while cleaning
+        await stub.release()
+        try await eventually { !model.isCleaning }
+        guard case .finished(let summary) = model.cleanState else { Issue.record("not finished"); return }
+        #expect(summary.stopped)
+        #expect(summary.removedCount == 1)
+        #expect(summary.notTried.count == 3)
+        #expect(summary.steps.first?.status == .running) // part done
+        // The items not tried stay ticked.
+        #expect(model.checkedItems(in: .worktrees).count == 3)
+        model.stopCleanAfterCurrentItem() // nothing running
     }
 
-    @Test func cleanThatCouldNotRun() async throws {
-        let stub = StubScanner()
-        await stub.set(scan: .success(try standard()))
-        await stub.set(clean: .success(CleanResult(error: "no such id")))
-        let model = AppModel(scanner: stub)
-        await model.scan()
-        await model.clean(model.checkedItems())
-        #expect(model.cleanState == .failed("no such id"))
+    @Test func failedAndSkippedItems() async throws {
+        let (model, stub) = try await scanned()
+        let worktrees = model.checkedItems(in: .worktrees)
+        let emulator = try #require(model.checkedItems(in: .android).first)
+        await stub.set(clean: emulator.id, .success(CleanResult(skipped: [.init(id: emulator.id, reason: "it started running")])))
+        await stub.set(clean: worktrees[0].id, .success(CleanResult(failed: [.init(id: worktrees[0].id, name: "", error: "permission denied")])))
+        await stub.set(clean: worktrees[1].id, .success(CleanResult(error: "no such id")))
+        await model.clean(worktrees + [emulator])
+        guard case .finished(let summary) = model.cleanState else { Issue.record("not finished"); return }
+        #expect(summary.needsAttention)
+        #expect(summary.failedItems.map(\.error).sorted() == ["no such id", "permission denied"])
+        #expect(summary.skippedItems.map(\.reason) == ["it started running"])
+        let steps = Dictionary(uniqueKeysWithValues: summary.steps.map { ($0.section, $0) })
+        #expect(steps[.android]?.status == .kept)
+        #expect(steps[.worktrees]?.status == .partlyFailed)
+        #expect(model.menuBarState == .cleanNeedsAttention(summary))
+        #expect(model.items(in: .android).contains { $0.id == emulator.id })
     }
 
-    @Test func cleanThatThrewScansAgain() async throws {
-        let stub = StubScanner()
-        await stub.set(scan: .success(try standard()))
-        await stub.set(clean: .failure(.failed(status: 2, message: "boom")))
-        let model = AppModel(scanner: stub)
-        await model.scan()
-        let before = model.checkedItems()
-        // The CLI died halfway: one item is gone from the disk.
-        var after = try standard()
-        after.items.removeAll { $0.id == before[0].id }
-        await stub.set(scan: .success(after))
-        await model.clean(before)
-        #expect(model.cleanState == .failed("boom"))
-        #expect(!model.items(in: before[0].section).contains { $0.id == before[0].id })
+    @Test func cleanWithNoAnswerForTheItem() async throws {
+        let (model, stub) = try await scanned()
+        let item = try #require(model.safeItems.first)
+        await stub.set(clean: item.id, .success(CleanResult()))
+        await model.clean([item])
+        guard case .finished(let summary) = model.cleanState else { Issue.record("not finished"); return }
+        #expect(summary.failedItems.first?.error == "mobclean did not say what happened to it.")
+    }
+
+    @Test func cleanStopsWhenTheCLIIsGone() async throws {
+        let (model, stub) = try await scanned()
+        let items = model.checkedItems(in: .worktrees)
+        for item in items { await stub.set(clean: item.id, .failure(.cliNotFound)) }
+        await model.clean(items)
+        guard case .finished(let summary) = model.cleanState else { Issue.record("not finished"); return }
+        #expect(summary.error == "The mobclean command-line tool was not found.")
+        #expect(summary.outcomes.count == 1)
+        #expect(await stub.cleanedIDs.count == 1)
+        // Nothing was removed, so the ticks stay.
+        #expect(model.checkedItems(in: .worktrees) == items)
+    }
+
+    @Test func cleanThatThrewGoesOnWithTheNextItem() async throws {
+        let (model, stub) = try await scanned()
+        let items = model.checkedItems(in: .worktrees)
+        await stub.set(clean: items[0].id, .failure(.failed(status: 2, message: "boom")))
+        await model.clean(items)
+        guard case .finished(let summary) = model.cleanState else { Issue.record("not finished"); return }
+        #expect(summary.failedItems.map(\.error) == ["boom"])
+        #expect(summary.removedCount == 3)
+        // It may have removed part of that item: the lists are read again.
         #expect(await stub.scans == 2)
+        #expect(model.menuBarState == .cleanNeedsAttention(summary))
     }
 
     @Test func unticksSurviveAScan() async throws {
-        let stub = StubScanner()
-        await stub.set(scan: .success(try standard()))
-        let model = AppModel(scanner: stub)
-        await model.scan()
+        let (model, _) = try await scanned()
         let remove = try #require(model.items(in: .worktrees, filter: .remove).first)
         let review = try #require(model.items(in: .worktrees, filter: .review).first)
         model.setChecked(remove, false)
@@ -189,8 +328,58 @@ struct AppModelTests {
         #expect(model.isChecked(remove))
     }
 
+    @Test func cleanOfNothingDoesNothing() async throws {
+        let (model, stub) = try await scanned()
+        await model.clean(model.items(in: .worktrees, filter: .keep))
+        #expect(await stub.cleanedIDs.isEmpty)
+        #expect(model.cleanState == .idle)
+        model.requestCleanConfirmation(of: model.items(in: .worktrees, filter: .keep))
+        #expect(model.pendingConfirmation == nil)
+    }
+
+    @Test func requestConfirmation() async throws {
+        let (model, _) = try await scanned()
+        model.requestCleanConfirmation(of: model.safeItems)
+        #expect(model.pendingConfirmation == model.safeItems)
+        #expect(!model.scanJustFinished)
+    }
+
+    @Test func menuBarStates() async throws {
+        let (model, stub) = try await scanned()
+        #expect(model.menuBarState == .scanComplete)
+        model.acknowledgeScan()
+        #expect(model.menuBarState == .normal)
+        let keepOnly = try ScanReport.decode(Fixtures.data("empty", "scan.json"))
+        await stub.set(scan: .success(keepOnly))
+        await model.scan()
+        #expect(model.menuBarState == .nothingToClean)
+        #expect(model.summary?.keepCount == keepOnly.items.count)
+    }
+
+    @Test func changeSinceTheLastScan() async throws {
+        let (model, stub) = try await scanned()
+        #expect(model.removeChangeSinceLastScan == nil)
+        var smaller = try standard()
+        smaller.items.removeAll { $0.id == "wt-shared-strings" }
+        await stub.set(scan: .success(smaller))
+        await model.scan()
+        #expect(model.removeChangeSinceLastScan == -1_800_000_000)
+    }
+
+    @Test func freedWithMobcleanCountsRemovalsOnly() async throws {
+        let stub = StubScanner()
+        await stub.set(history: [
+            HistoryRecord(time: .now, itemID: "a", category: "", name: "a", bytes: 5),
+            HistoryRecord(time: .now, event: .recreated, itemID: "b", category: "", name: "b", bytes: 7),
+        ])
+        let model = AppModel(scanner: stub)
+        await model.refreshDiskAndHistory()
+        #expect(model.freedWithMobclean == 5)
+    }
+
     @Test func messageOfAPlainError() {
         struct Plain: Error {}
         #expect(!AppModel.message(Plain()).isEmpty)
+        #expect(AppModel.log(Plain()) == "")
     }
 }

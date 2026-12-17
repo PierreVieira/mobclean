@@ -72,7 +72,7 @@ struct CLIScannerTests {
 
     @Test func scanFailureCarriesTheLastErrorLine() async {
         let runner = FakeRunner(status: 1, stdout: "", stderr: "warning: x\nmobclean: git is not installed\n")
-        await #expect(throws: ScannerError.failed(status: 1, message: "git is not installed")) {
+        await #expect(throws: ScannerError.failed(status: 1, message: "git is not installed", log: "warning: x\nmobclean: git is not installed\n")) {
             try await CLIScanner(locator: .fake, runner: runner).scan(options: ScanOptions()) { _ in }
         }
     }
@@ -90,7 +90,7 @@ struct CLIScannerTests {
     }
 
     @Test func cleanNamesEveryIDAndReadsTheResultEvenOnFailure() async throws {
-        let json = String(decoding: try Fixtures.data("clean-errors", "clean.json"), as: UTF8.self)
+        let json = #"{"removed":[],"failed":[{"id":"a","name":"a","error":"it is running"}],"skipped":[]}"#
         let runner = FakeRunner(status: 1, stdout: json)
         let result = try await CLIScanner(locator: .fake, runner: runner).clean(ids: ["a", "b"], options: ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"]))
         #expect(runner.calls.first?.arguments == ["clean", "--id", "a", "--id", "b", "--yes", "--json", "--scan-dir", "/p", "--device-prefix", "App_"])
@@ -99,7 +99,7 @@ struct CLIScannerTests {
 
     @Test func cleanWithoutJSONFails() async {
         let runner = FakeRunner(status: 2, stdout: "", stderr: "mobclean: clean --json needs --yes")
-        await #expect(throws: ScannerError.failed(status: 2, message: "clean --json needs --yes")) {
+        await #expect(throws: ScannerError.failed(status: 2, message: "clean --json needs --yes", log: "mobclean: clean --json needs --yes")) {
             try await CLIScanner(locator: .fake, runner: runner).clean(ids: ["a"], options: ScanOptions())
         }
     }
@@ -118,7 +118,7 @@ struct CLIScannerTests {
 
     @Test func historyFailures() async {
         let failing = CLIScanner(locator: .fake, runner: FakeRunner(status: 1, stdout: "", stderr: "mobclean: no home"))
-        await #expect(throws: ScannerError.failed(status: 1, message: "no home")) { try await failing.history() }
+        await #expect(throws: ScannerError.failed(status: 1, message: "no home", log: "mobclean: no home")) { try await failing.history() }
         let garbled = CLIScanner(locator: .fake, runner: FakeRunner(stdout: "{"))
         await #expect(throws: ScannerError.self) { try await garbled.history() }
     }
@@ -139,7 +139,7 @@ struct CLIScannerTests {
 
     @Test func errorPrefixIsOnlyStrippedAtTheStart() {
         let e = CLIScanner.failure(ProcessOutput(status: 1, stdout: Data(), stderr: "can't read /x/mobclean: denied"))
-        #expect(e == .failed(status: 1, message: "can't read /x/mobclean: denied"))
+        #expect(e == .failed(status: 1, message: "can't read /x/mobclean: denied", log: "can't read /x/mobclean: denied"))
     }
 
     @Test func progressLines() {
@@ -239,15 +239,29 @@ struct FixtureScannerTests {
     }
 
     @Test func cleanFromFile() async throws {
-        let result = try await FixtureScanner(directory: Fixtures.url("clean-errors")).clean(ids: ["x"], options: ScanOptions())
-        #expect(result.failed.count == 1)
+        let scanner = FixtureScanner(directory: Fixtures.url("clean-errors"))
+        let failed = try await scanner.clean(ids: ["avd-BiblePlanner_watch_page_drag"], options: ScanOptions())
+        #expect(failed.failed.count == 1 && failed.removed.isEmpty)
+        let removed = try await scanner.clean(ids: ["wt-watch-page-drag-minimize", "tc-gradle-9.9.3"], options: ScanOptions())
+        #expect(removed.removed.map(\.id) == ["wt-watch-page-drag-minimize"])
+        #expect(removed.skipped.map(\.id) == ["tc-gradle-9.9.3"])
+        #expect(removed.freeAfter - removed.freeBefore == 2_100_000_000)
+    }
+
+    @Test func cleanScriptedSkipAndError() async throws {
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try #"{"skipped":[{"id":"a","reason":"it started running"}]}"#.write(to: dir.appendingPathComponent("clean.json"), atomically: true, encoding: .utf8)
+        #expect(try await FixtureScanner(directory: dir).clean(ids: ["a"], options: ScanOptions()).skipped.first?.reason == "it started running")
+        try #"{"error":"no such id"}"#.write(to: dir.appendingPathComponent("clean.json"), atomically: true, encoding: .utf8)
+        #expect(try await FixtureScanner(directory: dir).clean(ids: ["a"], options: ScanOptions()).error == "no such id")
     }
 
     @Test func emptyFolderScansEmpty() async throws {
         let scanner = FixtureScanner(directory: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString))
         #expect(try await scanner.scan(options: ScanOptions()) { _ in }.items.isEmpty)
         #expect(try await scanner.history().isEmpty)
-        #expect(try await scanner.clean(ids: ["a"], options: ScanOptions()).removed.isEmpty)
+        #expect(try await scanner.clean(ids: ["a"], options: ScanOptions()).skipped.map(\.id) == ["a"])
         await #expect(throws: ScannerError.self) { try await scanner.recreate(id: "a") }
     }
 
