@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/PierreVieira/mobclean/internal/gitx"
 )
 
 func TestDecideIdleSimulator(t *testing.T) {
@@ -132,6 +134,9 @@ func writeApp(t *testing.T, path, id, version string) {
 }
 
 func TestReadIDEAppKeepsOnlyRealCopies(t *testing.T) {
+	if !gitx.HasCommand("plutil") {
+		t.Skip("plutil is macOS only")
+	}
 	dir := t.TempDir()
 	writeApp(t, filepath.Join(dir, "Xcode.app"), "com.apple.dt.Xcode", "27.3")
 	writeApp(t, filepath.Join(dir, "Xcodes.app"), "com.robotsandpencils.XcodesApp", "2.0.0")
