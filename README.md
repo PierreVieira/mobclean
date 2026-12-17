@@ -117,7 +117,10 @@ The full JSON contract (every field, every exit code) is in [`docs/cli-json.md`]
 `scan --json` prints an array of items; each has an `id` that stays the same while the item stays
 where it is. Each item also has a `reason_code`, a stable snake_case code for its `reason`
 (`pr_merged`, `unpushed_commits`, `device_running`, ...), for programs to translate and group by.
-`clean --id <id>` (repeatable) removes exactly those items: a REVIEW item named by id is
+Its `details` carry the facts behind the verdict: the PR (number, url, state, merge time), branch
+and commit counts of a worktree, when a device was last used, the version of a toolchain item, and
+`linked`, the ids of the other items of the same task (a worktree with its emulator, simulator and
+DerivedData). `clean --id <id>` (repeatable) removes exactly those items: a REVIEW item named by id is
 removed without `--include-review`, since naming it is the decision, and a KEEP item never is (except
 a device `recreate` made, which only `--id` removes). Pass
 the same scan options as the scan that listed the ids (`--scan-dir`, `--all`, ...), or the items it

@@ -104,6 +104,7 @@ func All(repos []string, opts Options) []*Item {
 		distrustDevices(items)
 	}
 	SetRecreateCommands(items)
+	linkTasks(items)
 	sortByCategory(items)
 	return items
 }

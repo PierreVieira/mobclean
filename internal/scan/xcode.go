@@ -130,8 +130,9 @@ func scanRuntimes(simulators []simDevice) []*Item {
 			Category: CatXcode,
 			Name:     platformName(r.PlatformID) + " " + r.Version + " runtime (" + r.Build + ")",
 			Path:     r.Path, Bytes: r.SizeBytes, Verdict: Review, ReasonCode: CodeRuntimeUnused,
-			Reason: "simulator runtime no simulator uses (Xcode downloads it again when needed)",
-			remove: func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "runtime", "delete", id); return err },
+			Details: Details{Version: r.Version},
+			Reason:  "simulator runtime no simulator uses (Xcode downloads it again when needed)",
+			remove:  func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "runtime", "delete", id); return err },
 		})
 	}
 	return items
@@ -188,8 +189,9 @@ func scanDeviceSupport(xcodeDir string) []*Item {
 			path := filepath.Join(p, n)
 			items = append(items, &Item{
 				Category: CatXcode, Name: filepath.Base(p) + "/" + n, Path: path, Verdict: Review, ReasonCode: CodeDeviceSupportOld,
-				Reason: "symbols of an older system version of this device model (another device of it may still run that version; Xcode copies them again when it connects)",
-				remove: func() error { return os.RemoveAll(path) },
+				Details: Details{Version: supportVersion.FindString(n)},
+				Reason:  "symbols of an older system version of this device model (another device of it may still run that version; Xcode copies them again when it connects)",
+				remove:  func() error { return os.RemoveAll(path) },
 			})
 		}
 	}
@@ -327,7 +329,8 @@ func scanOldApps(procs ProcessIndex) []*Item {
 		}
 		items = append(items, &Item{
 			Category: CatToolchain, Name: filepath.Base(path) + " " + a.version, Path: path, Verdict: verdict, ReasonCode: code, Reason: reason,
-			remove: func() error { return os.RemoveAll(path) },
+			Details: Details{Version: a.version},
+			remove:  func() error { return os.RemoveAll(path) },
 		})
 	}
 	return items

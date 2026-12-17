@@ -96,6 +96,19 @@ func decideWorktree(f WorktreeFacts, now time.Time, minIdle time.Duration) (Verd
 	return Remove, code, reason
 }
 
+// worktreeDetails are the facts decideWorktree used.
+func worktreeDetails(f WorktreeFacts) Details {
+	d := Details{
+		PR: prDetails(f.PR), Branch: f.Branch,
+		CommitsAhead: intPtr(f.Ahead), Unpushed: intPtr(f.Unpushed), Uncommitted: intPtr(f.Dirty),
+		LastActive: timePtr(f.LastActive),
+	}
+	if f.PR != nil && f.PR.State == "MERGED" {
+		d.CommitsAfterMerge = intPtr(f.AfterPR)
+	}
+	return d
+}
+
 func roundDuration(d time.Duration) string {
 	switch {
 	case d < time.Hour:
@@ -165,7 +178,8 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 			items = append(items, &Item{
 				Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
 				Verdict: Remove, ReasonCode: CodeWorktreeGone, Reason: "folder already gone; stale git record",
-				remove: func() error { _, err := gitx.Git(repo, "worktree", "prune"); return err },
+				Details: Details{Branch: wt.Branch},
+				remove:  func() error { _, err := gitx.Git(repo, "worktree", "prune"); return err },
 			})
 			continue
 		}
@@ -200,6 +214,7 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		it := &Item{
 			Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
 			Verdict: verdict, ReasonCode: code, Reason: reason,
+			Details: worktreeDetails(f), taskKey: wt.Path,
 		}
 		it.remove = func() error {
 			ref, err := removeWorktree(repo, wt, dirty)

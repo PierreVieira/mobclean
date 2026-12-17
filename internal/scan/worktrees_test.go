@@ -91,6 +91,11 @@ func TestSquashMergedDirtyWorktreeIsBackedUpBeforeRemoval(t *testing.T) {
 	if it.Verdict != Review || !strings.Contains(it.Reason, "uncommitted") {
 		t.Fatalf("verdict %s (%s), want REVIEW for uncommitted work", it.Verdict, it.Reason)
 	}
+	d := it.Details
+	if d.PR == nil || d.PR.Number != 5 || d.Branch != "feature/squashed" || *d.CommitsAhead != 1 ||
+		*d.Uncommitted != 1 || *d.CommitsAfterMerge != 0 || d.LastActive == nil {
+		t.Fatalf("details %+v", d)
+	}
 	if err := it.remove(); err != nil {
 		t.Fatal(err)
 	}

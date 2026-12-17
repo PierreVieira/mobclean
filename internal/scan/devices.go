@@ -48,6 +48,7 @@ func scanAVDs(tasks TaskIndex, procs ProcessIndex, opts Options) []*Item {
 		}
 		items = append(items, &Item{
 			Category: CatAVD, Name: name, Path: avdPath, Verdict: verdict, ReasonCode: code, Reason: reason,
+			Details: deviceDetails(task, newestFileTime(avdPath)), taskKey: taskKeyOf(task),
 			Device: avdConfig(name, filepath.Join(avdPath, "config.ini")),
 			remove: func() error {
 				if err := os.RemoveAll(avdPath); err != nil {
@@ -58,6 +59,34 @@ func scanAVDs(tasks TaskIndex, procs ProcessIndex, opts Options) []*Item {
 		})
 	}
 	return items
+}
+
+// deviceDetails are the facts of an emulator or simulator: its task's PR,
+// and when it was last used.
+func deviceDetails(task *Task, lastUsed time.Time) Details {
+	d := Details{LastUsed: timePtr(lastUsed)}
+	if task != nil {
+		d.PR = prDetails(task.PR)
+	}
+	return d
+}
+
+func simLastUsed(d simDevice) time.Time {
+	t, _ := time.Parse(time.RFC3339, d.LastUsedAt)
+	return t
+}
+
+// plistTime reads a date of a plist file; nil when it has none.
+func plistTime(plist, key string) *time.Time {
+	out, err := gitx.Run("", nil, "plutil", "-extract", key, "raw", "-o", "-", plist)
+	if err != nil {
+		return nil
+	}
+	t, err := time.Parse(time.RFC3339, strings.TrimSpace(out))
+	if err != nil {
+		return nil
+	}
+	return &t
 }
 
 func iniValue(path, key string) string { return readIni(path)[key] }
@@ -137,6 +166,7 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 		udid := d.UDID
 		items = append(items, &Item{
 			Category: CatSimulator, Name: d.Name, Path: dir, Bytes: d.DataPathSize, Verdict: verdict, ReasonCode: code, Reason: reason,
+			Details: deviceDetails(task, simLastUsed(d)), taskKey: taskKeyOf(task),
 			Device: simConfig(d),
 			remove: func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "delete", udid); return err },
 		})
@@ -171,7 +201,8 @@ func scanDerivedData(opts Options) []*Item {
 		}
 		items = append(items, &Item{
 			Category: CatDerivedData, Name: e.Name(), Path: dir, Verdict: verdict, ReasonCode: code, Reason: reason,
-			remove: func() error { return os.RemoveAll(dir) },
+			Details: Details{Project: ws, LastUsed: plistTime(plist, "LastAccessedDate")},
+			remove:  func() error { return os.RemoveAll(dir) },
 		})
 	}
 	return items

@@ -2,15 +2,19 @@ package scan
 
 import (
 	"encoding/json"
+	"time"
+
 	"github.com/PierreVieira/mobclean/internal/gitx"
 )
 
 // PR is a pull request as gh reports it.
 type PR struct {
-	Number      int    `json:"number"`
-	State       string `json:"state"` // OPEN, MERGED or CLOSED
-	HeadRefName string `json:"headRefName"`
-	HeadRefOid  string `json:"headRefOid"`
+	Number      int       `json:"number"`
+	State       string    `json:"state"` // OPEN, MERGED or CLOSED
+	HeadRefName string    `json:"headRefName"`
+	HeadRefOid  string    `json:"headRefOid"`
+	URL         string    `json:"url"`
+	MergedAt    time.Time `json:"mergedAt"`
 }
 
 // PRIndex finds the newest PR of a branch, or of a task slug.
@@ -29,7 +33,7 @@ func loadPRs(repo string, limit int) PRIndex {
 		return idx
 	}
 	out, err := gitx.Run(repo, nil, "gh", "pr", "list", "--state", "all", "--limit", itoa(limit),
-		"--json", "number,state,headRefName,headRefOid")
+		"--json", "number,state,headRefName,headRefOid,url,mergedAt")
 	if err != nil {
 		return idx
 	}
