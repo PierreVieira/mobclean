@@ -1,7 +1,8 @@
-package main
+package scan
 
 import (
 	"fmt"
+	"github.com/PierreVieira/mobclean/internal/gitx"
 	"strings"
 )
 
@@ -18,13 +19,13 @@ type procCwd struct {
 
 func loadProcesses() ProcessIndex {
 	var idx ProcessIndex
-	if out, err := run("", nil, "lsof", "-a", "-d", "cwd", "-F", "pcn"); err == nil || out != "" {
+	if out, err := gitx.Run("", nil, "lsof", "-a", "-d", "cwd", "-F", "pcn"); err == nil || out != "" {
 		idx.cwds = parseLsofCwds(out)
 	}
-	if out, err := run("", nil, "ps", "-axo", "command="); err == nil {
+	if out, err := gitx.Run("", nil, "ps", "-axo", "command="); err == nil {
 		idx.commands = strings.Split(out, "\n")
 	}
-	if out, err := run("", nil, "ps", "-axo", "pid=,comm="); err == nil {
+	if out, err := gitx.Run("", nil, "ps", "-axo", "pid=,comm="); err == nil {
 		idx.exes = parsePsExes(out)
 	}
 	return idx

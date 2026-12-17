@@ -1,4 +1,4 @@
-package main
+package gitx
 
 import (
 	"bytes"
@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// run executes a command in dir and returns its trimmed stdout.
-func run(dir string, env []string, name string, args ...string) (string, error) {
+// Run executes a command in dir and returns its trimmed stdout.
+func Run(dir string, env []string, name string, args ...string) (string, error) {
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
 	if len(env) > 0 {
@@ -24,11 +24,11 @@ func run(dir string, env []string, name string, args ...string) (string, error) 
 	return strings.TrimSpace(stdout.String()), nil
 }
 
-func git(dir string, args ...string) (string, error) {
-	return run(dir, nil, "git", args...)
+func Git(dir string, args ...string) (string, error) {
+	return Run(dir, nil, "git", args...)
 }
 
-func hasCommand(name string) bool {
+func HasCommand(name string) bool {
 	_, err := exec.LookPath(name)
 	return err == nil
 }

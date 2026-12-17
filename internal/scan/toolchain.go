@@ -1,6 +1,7 @@
-package main
+package scan
 
 import (
+	"github.com/PierreVieira/mobclean/internal/gitx"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,7 +14,7 @@ import (
 // scanToolchain reports what Android Studio, the Android SDK and Gradle keep for
 // versions nothing uses anymore. Only provably unused versions are listed; the
 // live caches of the versions in use are never touched.
-func scanToolchain(repos []string, opts Options, now time.Time) []*Item {
+func scanToolchain(repos []string, now time.Time) []*Item {
 	var items []*Item
 	items = append(items, scanStudioVersions()...)
 	items = append(items, scanSystemImages()...)
@@ -175,7 +176,7 @@ func gradleVersionsInUse(repos []string) map[string]bool {
 	used := map[string]bool{}
 	for _, repo := range repos {
 		dirs := []string{repo}
-		if out, err := git(repo, "worktree", "list", "--porcelain"); err == nil {
+		if out, err := gitx.Git(repo, "worktree", "list", "--porcelain"); err == nil {
 			for _, wt := range parseWorktrees(out) {
 				dirs = append(dirs, wt.Path)
 			}

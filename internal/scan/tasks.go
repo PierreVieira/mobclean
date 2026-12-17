@@ -1,7 +1,8 @@
-package main
+package scan
 
 import (
 	"fmt"
+	"github.com/PierreVieira/mobclean/internal/gitx"
 	"strings"
 )
 
@@ -53,7 +54,7 @@ func (t TaskIndex) addPRs(prs PRIndex) {
 
 // addBranches registers local branches, which also cover tasks done in place.
 func (t TaskIndex) addBranches(repo string) {
-	out, err := git(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)")
+	out, err := gitx.Git(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)")
 	if err != nil {
 		return
 	}

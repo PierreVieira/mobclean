@@ -1,4 +1,4 @@
-package main
+package scan
 
 // Verdict is what mobclean decided for one item.
 type Verdict int
@@ -36,7 +36,8 @@ const (
 	CatAgentData   Category = "Agent data"
 )
 
-var categoryOrder = []Category{CatWorktree, CatLeftover, CatAVD, CatSimulator, CatDerivedData, CatToolchain, CatAgentData}
+// CategoryOrder is the order of the report.
+var CategoryOrder = []Category{CatWorktree, CatLeftover, CatAVD, CatSimulator, CatDerivedData, CatToolchain, CatAgentData}
 
 // Item is one thing mobclean can remove.
 type Item struct {
@@ -50,3 +51,9 @@ type Item struct {
 	// remove deletes the item. Nil for items that are only reported.
 	remove func() error
 }
+
+// CanRemove tells whether mobclean knows how to delete the item.
+func (it *Item) CanRemove() bool { return it.remove != nil }
+
+// Delete removes the item from the disk.
+func (it *Item) Delete() error { return it.remove() }

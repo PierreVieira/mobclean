@@ -1,8 +1,9 @@
-package main
+package scan
 
 import (
 	"bufio"
 	"encoding/json"
+	"github.com/PierreVieira/mobclean/internal/gitx"
 	"os"
 	"path/filepath"
 	"strings"
@@ -98,10 +99,10 @@ func parseSimctl(out string) []simDevice {
 
 // scanSimulators reports simulators whose runtime is gone and simulators made for a task.
 func scanSimulators(tasks TaskIndex, opts Options) []*Item {
-	if !hasCommand("xcrun") {
+	if !gitx.HasCommand("xcrun") {
 		return nil
 	}
-	out, err := run("", nil, "xcrun", "simctl", "list", "devices", "--json")
+	out, err := gitx.Run("", nil, "xcrun", "simctl", "list", "devices", "--json")
 	if err != nil {
 		return nil
 	}
@@ -131,7 +132,7 @@ func scanSimulators(tasks TaskIndex, opts Options) []*Item {
 		udid := d.UDID
 		items = append(items, &Item{
 			Category: CatSimulator, Name: d.Name, Path: dir, Verdict: verdict, Reason: reason,
-			remove: func() error { _, err := run("", nil, "xcrun", "simctl", "delete", udid); return err },
+			remove: func() error { _, err := gitx.Run("", nil, "xcrun", "simctl", "delete", udid); return err },
 		})
 	}
 	return items
@@ -152,7 +153,7 @@ func scanDerivedData(opts Options) []*Item {
 		if _, err := os.Stat(plist); err != nil {
 			continue
 		}
-		ws, err := run("", nil, "plutil", "-extract", "WorkspacePath", "raw", "-o", "-", plist)
+		ws, err := gitx.Run("", nil, "plutil", "-extract", "WorkspacePath", "raw", "-o", "-", plist)
 		if err != nil || ws == "" {
 			continue
 		}

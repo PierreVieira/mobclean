@@ -1,0 +1,85 @@
+// Package report prints scan results as a table or as JSON.
+package report
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+
+	"github.com/PierreVieira/mobclean/internal/scan"
+)
+
+// HumanBytes formats a size the way du -h does: 1.5G, 300.0M.
+func HumanBytes(b int64) string {
+	const unit = 1024
+	if b < unit {
+		return fmt.Sprintf("%dB", b)
+	}
+	div, exp := int64(unit), 0
+	for n := b / unit; n >= unit; n /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f%c", float64(b)/float64(div), "KMGTPE"[exp])
+}
+
+// Totals sums the REMOVE and REVIEW sizes.
+func Totals(items []*scan.Item) (remove, review int64) {
+	for _, it := range items {
+		switch it.Verdict {
+		case scan.Remove:
+			remove += it.Bytes
+		case scan.Review:
+			review += it.Bytes
+		}
+	}
+	return
+}
+
+// Table prints the items by category, the largest REMOVE first.
+func Table(w io.Writer, items []*scan.Item, repos []string) {
+	byCat := map[scan.Category][]*scan.Item{}
+	for _, it := range items {
+		byCat[it.Category] = append(byCat[it.Category], it)
+	}
+	fmt.Fprintf(w, "Repositories: %s\n", strings.Join(repos, ", "))
+	for _, cat := range scan.CategoryOrder {
+		list := byCat[cat]
+		if len(list) == 0 {
+			continue
+		}
+		sort.SliceStable(list, func(i, j int) bool {
+			if list[i].Verdict != list[j].Verdict {
+				return list[i].Verdict > list[j].Verdict
+			}
+			return list[i].Bytes > list[j].Bytes
+		})
+		fmt.Fprintf(w, "\n%s\n", cat)
+		for _, it := range list {
+			fmt.Fprintf(w, "  %-6s %7s  %-40s %s\n", it.Verdict, HumanBytes(it.Bytes), it.Name, it.Reason)
+		}
+	}
+	if len(items) == 0 {
+		fmt.Fprintln(w, "\nNothing to clean.")
+		return
+	}
+	remove, review := Totals(items)
+	fmt.Fprintf(w, "\nREMOVE frees %s. REVIEW holds %s more (--include-review).\n", HumanBytes(remove), HumanBytes(review))
+}
+
+// JSON prints the items as a JSON array, the verdict as text.
+func JSON(w io.Writer, items []*scan.Item) error {
+	type row struct {
+		*scan.Item
+		Verdict string `json:"verdict"`
+	}
+	rows := make([]row, 0, len(items))
+	for _, it := range items {
+		rows = append(rows, row{Item: it, Verdict: it.Verdict.String()})
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(rows)
+}

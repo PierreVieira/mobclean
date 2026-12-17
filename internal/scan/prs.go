@@ -1,7 +1,8 @@
-package main
+package scan
 
 import (
 	"encoding/json"
+	"github.com/PierreVieira/mobclean/internal/gitx"
 )
 
 // PR is a pull request as gh reports it.
@@ -24,10 +25,10 @@ type PRIndex struct {
 // misses squash merges.
 func loadPRs(repo string, limit int) PRIndex {
 	idx := PRIndex{byBranch: map[string]PR{}, bySlug: map[string]PR{}}
-	if !hasCommand("gh") {
+	if !gitx.HasCommand("gh") {
 		return idx
 	}
-	out, err := run(repo, nil, "gh", "pr", "list", "--state", "all", "--limit", itoa(limit),
+	out, err := gitx.Run(repo, nil, "gh", "pr", "list", "--state", "all", "--limit", itoa(limit),
 		"--json", "number,state,headRefName,headRefOid")
 	if err != nil {
 		return idx

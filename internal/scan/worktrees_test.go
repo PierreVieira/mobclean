@@ -1,6 +1,7 @@
-package main
+package scan
 
 import (
+	"github.com/PierreVieira/mobclean/internal/gitx"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,7 +10,7 @@ import (
 
 func mustGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	out, err := git(dir, args...)
+	out, err := gitx.Git(dir, args...)
 	if err != nil {
 		t.Fatal(err)
 	}

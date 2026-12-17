@@ -1,0 +1,131 @@
+// Package scan finds what AI coding agents left on the disk and decides, item
+// by item, whether it can go.
+package scan
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/PierreVieira/mobclean/internal/gitx"
+)
+
+// Options are what the command line can change.
+type Options struct {
+	Repos          []string
+	ScanDirs       []string
+	WorktreeDirs   []string
+	DevicePrefixes []string
+	MinIdle        time.Duration
+	PRLimit        int
+	All            bool
+	KeepBranches   bool
+	NoFetch        bool
+}
+
+// ResolveRepos turns --repo and --scan-dir into repository roots; with
+// neither, it is the repository of the current folder.
+func ResolveRepos(opts Options) []string {
+	var repos []string
+	seen := map[string]bool{}
+	add := func(dir string) {
+		top, err := gitx.Git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		if err != nil {
+			return
+		}
+		root := filepath.Dir(top)
+		if !seen[root] {
+			seen[root] = true
+			repos = append(repos, root)
+		}
+	}
+	for _, r := range opts.Repos {
+		add(r)
+	}
+	for _, d := range opts.ScanDirs {
+		entries, _ := os.ReadDir(d)
+		for _, e := range entries {
+			p := filepath.Join(d, e.Name())
+			if st, err := os.Stat(filepath.Join(p, ".git")); err == nil && st.IsDir() {
+				add(p)
+			}
+		}
+	}
+	if len(opts.Repos) == 0 && len(opts.ScanDirs) == 0 {
+		add(".")
+	}
+	return repos
+}
+
+// All scans the repositories and the machine-wide folders.
+func All(repos []string, opts Options) []*Item {
+	procs := loadProcesses()
+	tasks := TaskIndex{}
+	var items []*Item
+	worktreeDirs := append([]string{".claude/worktrees", ".worktrees"}, opts.WorktreeDirs...)
+	for _, repo := range repos {
+		if !opts.NoFetch {
+			_, _ = gitx.Git(repo, "fetch", "--quiet", "--prune", "origin")
+		}
+		prs := loadPRs(repo, opts.PRLimit)
+		if !prs.ok {
+			fmt.Fprintf(os.Stderr, "note: no pull requests read for %s (gh missing or signed out, or no GitHub remote): squash-merged worktrees show as REVIEW\n", repo)
+		}
+		tasks.addPRs(prs)
+		tasks.addBranches(repo)
+		wtItems, facts := scanWorktrees(repo, prs, procs, opts)
+		for _, f := range facts {
+			tasks.addWorktree(f, verdictFor(wtItems, f.Path))
+		}
+		items = append(items, wtItems...)
+		items = append(items, scanLeftovers(repo, worktreeDirs)...)
+	}
+	items = append(items, scanAVDs(tasks, procs, opts)...)
+	items = append(items, scanSimulators(tasks, opts)...)
+	items = append(items, scanDerivedData(opts)...)
+	items = append(items, scanToolchain(repos, time.Now())...)
+	items = append(items, scanAgentData()...)
+	return items
+}
+
+func verdictFor(items []*Item, path string) Verdict {
+	for _, it := range items {
+		if it.Path == path {
+			return it.Verdict
+		}
+	}
+	return Keep
+}
+
+// Filter keeps the items whose name or path contains match.
+func Filter(items []*Item, match string) []*Item {
+	var out []*Item
+	for _, it := range items {
+		if strings.Contains(it.Name, match) || strings.Contains(it.Path, match) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// Measure fills in sizes with du, a few folders at a time.
+func Measure(items []*Item) {
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 8)
+	for _, it := range items {
+		wg.Add(1)
+		go func(it *Item) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			out, _ := gitx.Run("", nil, "du", "-sk", it.Path)
+			if f := strings.Fields(out); len(f) > 0 {
+				it.Bytes = int64(atoiOr0(f[0])) * 1024
+			}
+		}(it)
+	}
+	wg.Wait()
+}
