@@ -1,11 +1,12 @@
 #!/bin/bash
 # Draws the README's opening image, docs/images/readme-hero-{light,dark}.webp: the real app's window and the real
-# command's report, both on the app's example data (app/Fixtures/standard), laid out by hero.html.
+# command's table, both on the app's example data (app/Fixtures/standard), laid out by hero.html.
 #
 #   scripts/readme-hero/generate.sh
 #
 # Needs Xcode, xcodegen, Go and Google Chrome. The app comes to the front for a few seconds, twice: keep the mouse and
-# the keyboard still. The terminal you run it from may need the Screen Recording permission.
+# the keyboard still. The sidebar is translucent, so it takes a little of what is behind the window. The terminal you
+# run it from may need the Screen Recording permission.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -29,10 +30,13 @@ swiftc -o "$work/window" scripts/readme-hero/window.swift
 go run ./scripts/readme-hero/report app/Fixtures/standard/scan.json |
   sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' > "$work/report.txt"
 
+# This build of the app, and no other mobclean: the command has the same name.
+running() { pgrep -f "^$app/Contents/MacOS/mobclean" || true; }
+
 capture() { # theme, then the arguments that set the app's appearance
   local theme=$1 before window=
   shift
-  before=$(pgrep -x mobclean || true)
+  before=$(running)
   # Preferences of its own: a second launch on the same ones doesn't scan again at once.
   # open, and not the binary itself, so the window comes to the front, with its colors.
   open -n "$app" --env MOBCLEAN_FIXTURES="$PWD/app/Fixtures/standard" --env MOBCLEAN_SKIP_ONBOARDING=1 \
@@ -40,7 +44,7 @@ capture() { # theme, then the arguments that set the app's appearance
     --args -ApplePersistenceIgnoreState YES -AppleLanguages "(en)" -AppleLocale en_US "$@"
   for _ in $(seq 40); do
     # The app opened here, never one that was already running.
-    pid=$(pgrep -x mobclean | grep -vxF "${before:-none}" | head -1 || true)
+    pid=$(running | grep -vxF "${before:-none}" | head -1 || true)
     if [ -n "$pid" ]; then window=$("$work/window" "$pid"); fi
     if [ -n "$window" ]; then break; fi
     sleep 0.25
