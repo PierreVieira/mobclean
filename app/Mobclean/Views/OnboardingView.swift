@@ -1,7 +1,6 @@
 import AppKit
 import MobcleanKit
 import SwiftUI
-import UserNotifications
 
 /// The first launch: five steps, every one but the first optional to change later.
 struct OnboardingView: View {
@@ -388,8 +387,9 @@ private struct PermissionsStep: View {
 
 struct PermissionsList: View {
     @Environment(OnboardingModel.self) private var onboarding
+    @Environment(\.notifications) private var authorizer
     @Environment(\.openURL) private var openURL
-    @State private var notifications: UNAuthorizationStatus?
+    @State private var notifications: NotificationStatus?
 
     var body: some View {
         @Bindable var prefs = onboarding.preferences
@@ -397,14 +397,11 @@ struct PermissionsList: View {
         VStack(spacing: 0) {
             row(title: Text("Notifications"), detail: Text("To warn you when free space runs low.")) {
                 switch notifications {
-                case .authorized, .provisional, .ephemeral: Badge(text: "ALLOWED", ok: true)
-                case .denied: Button("Open Settings") { openURL(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!) }
+                case .authorized: Badge(text: "ALLOWED", ok: true)
+                case .denied: Button("Open Settings") { openURL(SystemNotifications.settingsURL) }
                 default:
                     Button("Allow…") {
-                        Task {
-                            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-                            notifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-                        }
+                        Task { notifications = await authorizer.request() }
                     }
                     .buttonStyle(.glassProminent)
                 }
@@ -445,7 +442,7 @@ struct PermissionsList: View {
             }
         }
         .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
-        .task { notifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus }
+        .task { notifications = await authorizer.status() }
     }
 
     private var isOther: Bool {

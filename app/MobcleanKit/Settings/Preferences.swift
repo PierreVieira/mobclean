@@ -44,6 +44,8 @@ public final class Preferences {
     private let defaults: UserDefaults
 
     public var onboarded: Bool { didSet { defaults.set(onboarded, forKey: Key.onboarded) } }
+    /// The main window asked once to turn notifications on; it never asks again.
+    public var askedForNotifications: Bool { didSet { defaults.set(askedForNotifications, forKey: Key.askedForNotifications) } }
     public var language: AppLanguage {
         didSet {
             defaults.set(language.rawValue, forKey: Key.language)
@@ -99,6 +101,7 @@ public final class Preferences {
 
     enum Key {
         static let onboarded = "onboarded"
+        static let askedForNotifications = "askedForNotifications"
         static let language = "language"
         static let projectFolders = "projectFolders"
         static let tieDevices = "tieDevicesToTasks"
@@ -127,6 +130,7 @@ public final class Preferences {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         onboarded = defaults.bool(forKey: Key.onboarded)
+        askedForNotifications = defaults.bool(forKey: Key.askedForNotifications)
         language = AppLanguage(rawValue: defaults.string(forKey: Key.language) ?? "") ?? .system
         projectFolders = defaults.stringArray(forKey: Key.projectFolders) ?? []
         tieDevicesToTasks = defaults.object(forKey: Key.tieDevices) as? Bool ?? true

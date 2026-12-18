@@ -40,11 +40,30 @@ def units(localization):
             yield unit, None, True
 
 
+# Arguments: catalogs, or "--synced COMMITTED SYNCED" pairs. SYNCED is a copy of
+# COMMITTED synced with the code (scripts/strings.sh): a string it has and COMMITTED
+# lacks is in the code but not in the catalog, and one it marks stale is no longer used.
+args, catalogs = sys.argv[1:], []
+while args:
+    if args[0] == "--synced":
+        catalogs.append((args[1], args[2]))
+        args = args[3:]
+    else:
+        catalogs.append((args[0], None))
+        args = args[1:]
+
 problems = []
-for path in sys.argv[1:]:
+for path, synced_path in catalogs:
     catalog = json.load(open(path))
+    stale = set()
+    if synced_path:
+        synced = json.load(open(synced_path))["strings"]
+        stale = {k for k, e in synced.items() if e.get("extractionState") == "stale"}
+        for key in synced:
+            if key not in catalog["strings"] and key not in stale:
+                problems.append("%s: %r is in the code, not in the catalog (scripts/strings.sh sync)" % (path, key))
     for key, entry in catalog["strings"].items():
-        if entry.get("extractionState") == "stale" or entry.get("shouldTranslate") is False:
+        if key in stale or entry.get("extractionState") == "stale" or entry.get("shouldTranslate") is False:
             continue
         for lang in CHECKED:
             found = list(units(entry.get("localizations", {}).get(lang, {})))
