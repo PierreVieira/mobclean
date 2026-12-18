@@ -6,6 +6,7 @@ import UserNotifications
 
 @main
 struct MobcleanApp: App {
+    @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var app = AppEnvironment()
 
     var body: some Scene {
@@ -56,6 +57,12 @@ struct MobcleanApp: App {
                 .environment(app)
         }
     }
+}
+
+/// Closing the last window leaves the menu bar icon and the background scans running.
+/// SwiftUI's own answer depends on how many `Window` scenes the app declares: with one, it quits.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
 enum WindowID {

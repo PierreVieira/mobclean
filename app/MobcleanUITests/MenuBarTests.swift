@@ -143,4 +143,18 @@ final class MenuBarTests: XCTestCase {
         el(app, "menubar.open").waitToAppear().click()
         clean.waitUntil(isHittable: true)
     }
+
+    /// The menu bar icon and the background scans outlive the window.
+    @MainActor
+    func testClosingTheMainWindowKeepsTheAppRunning() {
+        let app = AppHarness.launch(fixture: "standard")
+        defer { app.terminate() }
+        let clean = el(app, "overview.clean").waitToAppear(timeout: 30)
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(clean.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.wait(for: .notRunning, timeout: 3), "closing the main window quit mobclean")
+        toggleMenu(app)
+        el(app, "menubar.open").waitToAppear().click()
+        clean.waitToAppear()
+    }
 }
