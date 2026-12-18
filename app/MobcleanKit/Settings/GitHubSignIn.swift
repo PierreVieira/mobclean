@@ -87,10 +87,10 @@ public enum GitHubSignInError: Error, Hashable, Sendable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .notConfigured: "Signing in with GitHub isn’t available in this build."
-        case .denied: "The sign-in was cancelled on GitHub."
-        case .expired: "The code expired. Start again to get a new one."
-        case .keychain(let s): "The token couldn’t be saved in the Keychain (\(s))."
+        case .notConfigured: kitString("Signing in with GitHub isn’t available in this build.")
+        case .denied: kitString("The sign-in was cancelled on GitHub.")
+        case .expired: kitString("The code expired. Start again to get a new one.")
+        case .keychain(let s): kitString("The token couldn’t be saved in the Keychain (\(Int(s))).")
         case .unexpected(let m): m
         }
     }

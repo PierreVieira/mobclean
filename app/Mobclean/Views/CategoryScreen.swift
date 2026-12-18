@@ -95,7 +95,7 @@ private struct ItemRow: View {
                     VerdictPill(verdict: item.verdict)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name).fontWeight(.semibold).lineLimit(1)
-                        Text(item.reason).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(ReasonText.short(item)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
                     Bytes(item.bytes).fontWeight(.semibold)
@@ -186,7 +186,7 @@ struct ItemDetailPane: View {
 
     private var kicker: Text {
         switch item.verdict {
-        case .keep: Text("KEEP · \(item.reason)")
+        case .keep: Text("KEEP · \(ReasonText.short(item))")
         case .remove: Text("REMOVE · frees \(ByteFormat.string(item.bytes))")
         case .review: Text("REVIEW · frees \(ByteFormat.string(item.bytes))")
         }
@@ -194,19 +194,25 @@ struct ItemDetailPane: View {
 
     private func factRows(_ f: ItemDetails) -> [(LocalizedStringKey, String)] {
         var rows: [(LocalizedStringKey, String)] = []
+        let locale = AppLocale.current
         if let pr = f.pr {
             var text = "#\(pr.number)"
-            if let state = pr.state { text += " · " + state.lowercased() }
-            if let merged = pr.mergedAt { text += " " + merged.formatted(.dateTime.month(.abbreviated).day()) }
+            switch pr.state {
+            case "OPEN": text += " · " + appString("open")
+            case "MERGED": text += " · " + appString("merged")
+            case "CLOSED": text += " · " + appString("closed")
+            default: break
+            }
+            if let merged = pr.mergedAt { text += " " + merged.formatted(.dateTime.month(.abbreviated).day().locale(locale)) }
             rows.append(("Pull request", text))
         }
         if let b = f.branch { rows.append(("Branch", b)) }
-        if let n = f.commitsAhead { rows.append(("Commits", String(localized: "\(n) beyond the default branch"))) }
-        if let n = f.commitsAfterMerge, n > 0 { rows.append(("After the merge", String(localized: "\(n) commits, not pushed"))) }
-        else if let n = f.unpushed, n > 0, f.pr?.state != "MERGED" { rows.append(("Unpushed", String(localized: "\(n) commits"))) }
-        if let n = f.uncommitted { rows.append(("Uncommitted", n == 0 ? String(localized: "None") : String(localized: "\(n) files"))) }
-        if let d = f.lastActive { rows.append(("Last active", d.formatted(.relative(presentation: .named)))) }
-        if let d = f.lastUsed { rows.append(("Last used", d.formatted(.relative(presentation: .named)))) }
+        if let n = f.commitsAhead { rows.append(("Commits", appString("\(n) beyond the default branch"))) }
+        if let n = f.commitsAfterMerge, n > 0 { rows.append(("After the merge", appString("\(n) commits, not pushed"))) }
+        else if let n = f.unpushed, n > 0, f.pr?.state != "MERGED" { rows.append(("Unpushed", appString("\(n) commits"))) }
+        if let n = f.uncommitted { rows.append(("Uncommitted", n == 0 ? appString("None") : appString("\(n) files"))) }
+        if let d = f.lastActive { rows.append(("Last active", d.formatted(.relative(presentation: .named).locale(locale)))) }
+        if let d = f.lastUsed { rows.append(("Last used", d.formatted(.relative(presentation: .named).locale(locale)))) }
         if let v = f.version { rows.append(("Version", v)) }
         if let p = f.project { rows.append(("Project", p)) }
         rows.append(("Size", ByteFormat.string(item.bytes)))
@@ -217,9 +223,9 @@ struct ItemDetailPane: View {
 extension Verdict {
     var filterName: String {
         switch self {
-        case .remove: String(localized: "Remove")
-        case .review: String(localized: "Review")
-        case .keep: String(localized: "Keep")
+        case .remove: appString("Remove")
+        case .review: appString("Review")
+        case .keep: appString("Keep")
         }
     }
 }
@@ -227,49 +233,113 @@ extension Verdict {
 /// What the app says about a decision, by its stable reason code; the CLI's
 /// English text when the code is new to this app.
 enum ReasonText {
+    /// The one-line reason in the list, in the user's language, by code and details;
+    /// the CLI's English text for a code this app doesn't know.
+    static func short(_ item: Item) -> String {
+        let f = item.facts
+        let pr = f.pr.map { "#\($0.number)" } ?? ""
+        switch item.reasonCode {
+        case "pr_merged" where f.pr != nil: return appString("PR \(pr) merged")
+        case "pr_open" where f.pr != nil: return appString("PR \(pr) open")
+        case "pr_closed" where f.pr != nil: return appString("PR \(pr) closed without merging")
+        case "commits_after_merge" where f.pr != nil:
+            return appString("PR \(pr) merged, but \(f.commitsAfterMerge ?? 0) commits were made after it")
+        case "commits_after_merge": return appString("\(f.commitsAfterMerge ?? 0) commits made after the merge")
+        case "unpushed_commits": return appString("\(f.unpushed ?? 0) unpushed commits, no PR")
+        case "uncommitted_changes": return appString("Uncommitted changes")
+        case "pushed_no_pr": return appString("Pushed, but no PR")
+        case "no_commits_idle": return appString("No commits beyond the default branch, idle")
+        case "no_commits_active": return appString("No commits yet, worked on lately")
+        case "worktree_gone": return appString("Its folder is already gone")
+        case "in_use": return appString("In use by a process")
+        case "locked": return appString("Locked")
+        case "task_pr_merged" where f.pr != nil: return appString("Its task’s PR \(pr) merged")
+        case "task_pr_open" where f.pr != nil: return appString("Its task’s PR \(pr) is open")
+        case "task_open": return appString("Its task’s worktree is still there")
+        case "device_running": return appString("Running now")
+        case "no_task": return appString("Not tied to a task")
+        case "recreated": return appString("You recreated it")
+        case "idle_simulator": return appString("Not used for a long time")
+        case "used_recently": return appString("Used lately")
+        case "project_gone": return appString("Its project is gone")
+        case "project_exists": return appString("Its project still exists")
+        case "archive_old": return appString("Older than 90 days")
+        case "gradle_unused":
+            return f.version.map { appString("No project on this Mac uses \($0)") } ?? appString("No project on this Mac uses it")
+        case "gradle_running": return appString("A Gradle process of it is running")
+        case "image_unused": return appString("No emulator uses it")
+        case "older_app_copy": return appString("An older copy of an app you have")
+        case "studio_old_settings": return appString("Settings of a version you upgraded from")
+        case "tasks_off": return appString("Tying devices to tasks is off")
+        case "task_gone": return appString("Nothing is left of its task")
+        case "task_pr_closed" where f.pr != nil: return appString("Its task’s PR \(pr) was closed")
+        case "task_done": return appString("Its task’s worktree goes in this clean")
+        case "task_branch": return appString("Its task’s branch still exists")
+        case "task_unknown": return appString("Its task has no worktree and no PR")
+        case "restored": return appString("You restored it")
+        case "leftover_empty": return appString("An empty folder git no longer tracks")
+        case "leftover_files": return appString("A folder with files that isn’t a worktree")
+        case "git_unreadable": return appString("git couldn’t count its changes")
+        case "simulator_unavailable": return appString("Unavailable: its runtime isn’t installed")
+        case "idle_no_record": return appString("Holds data, with no record of its last use")
+        case "never_booted": return appString("Never booted")
+        case "idle_check_off", "no_usage_info", "last_use_unreadable": return appString("Its last use isn’t known")
+        case "runtime_unused": return appString("No simulator uses this runtime")
+        case "devicesupport_old": return appString("An older system of this device model")
+        case "app_running": return appString("It is running")
+        case "studio_old_caches": return appString("Caches of a version you upgraded from")
+        case "studio_old_logs": return appString("Logs of a version you upgraded from")
+        case "gradle_recent_run": return appString("No known project uses it, but it ran lately")
+        case "gradle_processes_unknown": return appString("No known project uses it; processes couldn’t be read")
+        case "agent_recording": return appString("Browser recordings of an agent")
+        case "agent_backup": return appString("An old backup of an agent")
+        default: return item.reason.prefix(1).uppercased() + item.reason.dropFirst()
+        }
+    }
+
     static func why(_ item: Item) -> String {
         let f = item.facts
         switch item.reasonCode {
         case "pr_merged":
-            return String(localized: "Its pull request merged, so every commit is already in the default branch. The branch is deleted with it.")
+            return appString("Its pull request merged, so every commit is already in the default branch. The branch is deleted with it.")
         case "no_commits_idle":
-            return String(localized: "It has no commits beyond the default branch and nobody worked in it lately.")
+            return appString("It has no commits beyond the default branch and nobody worked in it lately.")
         case "worktree_gone":
-            return String(localized: "Its folder is already gone; only git’s record of it is left.")
+            return appString("Its folder is already gone; only git’s record of it is left.")
         case "commits_after_merge":
-            return String(localized: "Its pull request merged, but commits were made after it and never pushed.")
+            return appString("Its pull request merged, but commits were made after it and never pushed.")
         case "unpushed_commits":
-            return String(localized: "It has commits on no remote, and no pull request.")
+            return appString("It has commits on no remote, and no pull request.")
         case "uncommitted_changes":
-            return String(localized: "It would go, but it has uncommitted changes.")
+            return appString("It would go, but it has uncommitted changes.")
         case "pr_open":
-            return String(localized: "Its pull request is still open.")
+            return appString("Its pull request is still open.")
         case "task_pr_merged", "task_done", "task_pr_closed", "task_gone":
-            return String(localized: "It was made for a task that is done: its worktree goes too. A new task makes its own device.")
+            return appString("It was made for a task that is done: its worktree goes too. A new task makes its own device.")
         case "no_task":
-            return String(localized: "Not tied to a task: an emulator you made yourself.")
+            return appString("Not tied to a task: an emulator you made yourself.")
         case "device_running":
-            return String(localized: "It is running now.")
+            return appString("It is running now.")
         case "idle_simulator":
-            return String(localized: "Not tied to a task, and nobody booted it for a long time.")
+            return appString("Not tied to a task, and nobody booted it for a long time.")
         case "project_gone":
-            if let p = f.project { return String(localized: "Its project, \(p), no longer exists. Xcode rebuilds DerivedData when needed.") }
-            return String(localized: "Its project no longer exists. Xcode rebuilds DerivedData when needed.")
+            if let p = f.project { return appString("Its project, \(p), no longer exists. Xcode rebuilds DerivedData when needed.") }
+            return appString("Its project no longer exists. Xcode rebuilds DerivedData when needed.")
         case "archive_old":
-            return String(localized: "An archive over 90 days old. It holds that build’s dSYMs.")
+            return appString("An archive over 90 days old. It holds that build’s dSYMs.")
         case "gradle_unused":
-            return String(localized: "No Gradle project on this Mac uses this version. If one ever does, Gradle downloads it again.")
+            return appString("No Gradle project on this Mac uses this version. If one ever does, Gradle downloads it again.")
         case "image_unused":
-            return String(localized: "No emulator uses this system image.")
+            return appString("No emulator uses this system image.")
         case "older_app_copy":
-            return String(localized: "An older copy of an app you have a newer one of.")
+            return appString("An older copy of an app you have a newer one of.")
         case "studio_old_settings":
-            return String(localized: "Settings and plugins of an Android Studio version you upgraded from; they were copied into the newer one.")
+            return appString("Settings and plugins of an Android Studio version you upgraded from; they were copied into the newer one.")
         default:
             let verdictWhy: String = switch item.verdict {
-            case .remove: String(localized: "Safe to remove: everything in it is merged, pushed or rebuilt on demand.")
-            case .review: String(localized: "It may hold something you want, so it is only removed if you tick it.")
-            case .keep: String(localized: "In use or still needed, so mobclean never removes it.")
+            case .remove: appString("Safe to remove: everything in it is merged, pushed or rebuilt on demand.")
+            case .review: appString("It may hold something you want, so it is only removed if you tick it.")
+            case .keep: appString("In use or still needed, so mobclean never removes it.")
             }
             return item.reason.prefix(1).uppercased() + item.reason.dropFirst() + ". " + verdictWhy
         }
@@ -280,17 +350,17 @@ enum ReasonText {
         guard item.verdict == .review else { return nil }
         switch item.reasonCode {
         case "archive_old":
-            return String(localized: "it holds the only dSYMs of that build. Without them, its crashes can’t be symbolicated.")
+            return appString("it holds the only dSYMs of that build. Without them, its crashes can’t be symbolicated.")
         case "idle_simulator", "idle_no_record", "simulator_unavailable":
-            return String(localized: "its installed apps and their data go with it.")
+            return appString("its installed apps and their data go with it.")
         case "studio_old_settings":
-            return String(localized: "this is the old copy of settings that were carried into the newer version.")
+            return appString("this is the old copy of settings that were carried into the newer version.")
         default: break
         }
         guard let w = item.unsavedWork else { return nil }
         if w.unpushed > 0 {
-            return String(localized: "its \(w.unpushed) commits were never pushed. The branch stays, and uncommitted work is saved to refs/mobclean first.")
+            return appString("its \(w.unpushed) commits were never pushed. The branch stays, and uncommitted work is saved to refs/mobclean first.")
         }
-        return String(localized: "its uncommitted changes are saved under refs/mobclean first.")
+        return appString("its uncommitted changes are saved under refs/mobclean first.")
     }
 }

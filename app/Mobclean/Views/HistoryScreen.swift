@@ -109,19 +109,19 @@ private struct GroupRow: View {
 
     private var title: String {
         let names = group.counts.map { c in "\(c.count) \(Self.noun(c.section, c.count))" }
-        return names.formatted(.list(type: .and))
+        return names.formatted(.list(type: .and).locale(AppLocale.current))
     }
 
     /// The kind of item, by the sidebar section it is listed in.
     static func noun(_ section: SidebarSection, _ count: Int) -> String {
         let one = count == 1
         switch section {
-        case .worktrees: return one ? String(localized: "worktree") : String(localized: "worktrees")
-        case .android: return one ? String(localized: "Android item") : String(localized: "Android items")
-        case .ios: return one ? String(localized: "simulator") : String(localized: "simulators")
-        case .xcode: return one ? String(localized: "Xcode item") : String(localized: "Xcode items")
-        case .gradle: return one ? String(localized: "toolchain version") : String(localized: "toolchain versions")
-        default: return one ? String(localized: "item") : String(localized: "items")
+        case .worktrees: return one ? appString("worktree") : appString("worktrees")
+        case .android: return one ? appString("Android item") : appString("Android items")
+        case .ios: return one ? appString("simulator") : appString("simulators")
+        case .xcode: return one ? appString("Xcode item") : appString("Xcode items")
+        case .gradle: return one ? appString("toolchain version") : appString("toolchain versions")
+        default: return one ? appString("item") : appString("items")
         }
     }
 }
@@ -202,7 +202,7 @@ private struct ConfirmRestore: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Restore \(record.name)?").font(.headline)
-            Text("It comes back as a new worktree, on its branch, with the work you hadn’t committed, as it was \(record.time.formatted(date: .abbreviated, time: .omitted)).")
+            Text("It comes back as a new worktree, on its branch, with the work you hadn’t committed, as it was \(record.time.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: AppLocale.current))).")
                 .foregroundStyle(.secondary)
         }
         .containerID("restore.confirm")
@@ -216,7 +216,7 @@ private struct ConfirmRestore: View {
         Grid(alignment: .leading, verticalSpacing: 8) {
             GridRow {
                 Text("Branch").foregroundStyle(.secondary)
-                Text(record.branch ?? String(localized: "Its own"))
+                Text(record.branch ?? appString("Its own"))
             }
             GridRow {
                 Text("Saved work").foregroundStyle(.secondary)
@@ -385,7 +385,7 @@ private struct Recreated: View {
             Image(systemName: "checkmark").font(.title2.bold()).foregroundStyle(.green)
                 .frame(width: 52, height: 52).background(.green.opacity(0.15), in: .circle)
             Text("\(result.name) is ready").font(.title3.bold())
-            Text("A fresh, empty \(result.isAndroid ? String(localized: "emulator") : String(localized: "simulator")) with the same settings. mobclean keeps it until you remove it.")
+            Text("A fresh, empty \(result.isAndroid ? appString("emulator") : appString("simulator")) with the same settings. mobclean keeps it until you remove it.")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
             if let w = result.warning { Text(w).font(.caption).foregroundStyle(.orange) }
         }
@@ -452,7 +452,7 @@ struct WhatsNewSheet: View {
                 Text("What’s new in mobclean \(notes.version)").font(.title2.bold())
                 Group {
                     if let date = notes.date {
-                        Text("You have \(notes.current) · released \(date.formatted(date: .long, time: .omitted))")
+                        Text("You have \(notes.current) · released \(date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: AppLocale.current)))")
                     } else {
                         Text("You have \(notes.current)")
                     }

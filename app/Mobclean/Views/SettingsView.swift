@@ -65,7 +65,7 @@ private struct GeneralPane: View {
                     Text(verbatim: "Español").tag(AppLanguage.spanish)
                 } label: {
                     Text("Language")
-                    Text("Applies the next time mobclean opens.")
+                    Text("Changes right away. The menus in the menu bar follow the next time mobclean opens.")
                 }
                 .accessibilityIdentifier("settings.language")
             }
@@ -106,7 +106,7 @@ private struct UpdatesSection: View {
         }
         Group {
             if let last = app.updates.lastCheck {
-                Text("Last checked \(last.formatted(.relative(presentation: .named))). Installed with Homebrew? `brew upgrade` works too.")
+                Text("Last checked \(last.formatted(.relative(presentation: .named).locale(AppLocale.current))). Installed with Homebrew? `brew upgrade` works too.")
             } else {
                 Text("Installed with Homebrew? `brew upgrade` works too.")
             }
@@ -146,8 +146,8 @@ private struct ProjectsPane: View {
                     }
                 } label: {
                     Text("Tie emulators and simulators to tasks")
-                    Text(prefs.devicePrefixes.isEmpty ? String(localized: "No prefixes: names are matched to tasks")
-                         : String(localized: "Prefixes: \(prefs.devicePrefixes.joined(separator: ", "))"))
+                    Text(prefs.devicePrefixes.isEmpty ? appString("No prefixes: names are matched to tasks")
+                         : appString("Prefixes: \(prefs.devicePrefixes.joined(separator: ", "))"))
                 }
                 Toggle(isOn: $prefs.deleteMergedBranches) {
                     Text("Delete the branch of a merged worktree")
@@ -336,7 +336,7 @@ private struct AdvancedPane: View {
                     .font(.caption2.weight(.bold))
                 } label: {
                     Text("Scanner")
-                    Text(cliVersion.map { String(localized: "Version \($0).") } ?? String(localized: "Not found."))
+                    Text(cliVersion.map { appString("Version \($0).") } ?? appString("Not found."))
                 }
                 .accessibilityIdentifier("settings.scanner")
                 LabeledContent {

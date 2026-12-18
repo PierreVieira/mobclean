@@ -266,3 +266,15 @@ extension View {
         accessibilityElement(children: .contain).accessibilityIdentifier(id)
     }
 }
+
+/// A string of the app, in the language picked in Settings, which can change while
+/// the app runs.
+func appString(_ value: String.LocalizationValue) -> String {
+    localizedString(value, in: .main)
+}
+
+/// A plain string resource (a key, no interpolation, the main table) in the language
+/// picked in Settings: what SidebarSection's titles are.
+func appString(resource: LocalizedStringResource) -> String {
+    localizedString(String.LocalizationValue(resource.key), in: .main)
+}

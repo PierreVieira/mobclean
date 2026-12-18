@@ -162,10 +162,10 @@ public enum ScannerError: Error, Hashable, Sendable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .cliNotFound: "The mobclean command-line tool was not found."
+        case .cliNotFound: kitString("The mobclean command-line tool was not found.")
         case .failed(let status, let message, _):
-            message.isEmpty ? "mobclean exited with status \(status)." : message
-        case .unreadableOutput(let detail): "mobclean printed something the app can't read: \(detail)"
+            message.isEmpty ? kitString("mobclean exited with status \(Int(status)).") : message
+        case .unreadableOutput(let detail): kitString("mobclean printed something the app can’t read: \(detail)")
         case .fixture(let detail): "Fixture: \(detail)"
         }
     }

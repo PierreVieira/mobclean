@@ -24,6 +24,25 @@ struct RenderViews {
         try #require(rep.representation(using: .png, properties: [:])).write(to: dir.appendingPathComponent("\(name).png"))
     }
 
+    @Test func portuguese() async throws {
+        try await AppLocale.$override.withValue("pt-BR") { try await portugueseScreens() }
+    }
+
+    func portugueseScreens() async throws {
+        let model = PreviewData.model()
+        await model.scan()
+        model.acknowledgeScan()
+        let pt = Locale(identifier: "pt-BR")
+        let main = CGSize(width: 1280, height: 820)
+        try await render(MainWindow().environment(model).environment(\.locale, pt), "pt-overview", size: main)
+        model.section = .worktrees
+        model.focused[.worktrees] = "wt-mac-app-sandbox"
+        try await render(MainWindow().environment(model).environment(\.locale, pt), "pt-worktrees", size: main)
+        try await render(MenuBarPanel().environment(model).environment(\.locale, pt), "pt-menubar", size: CGSize(width: 404, height: 700))
+        model.section = .history
+        try await render(MainWindow().environment(model).environment(\.locale, pt), "pt-history", size: main)
+    }
+
     @Test func screens() async throws {
         let model = PreviewData.model()
         await model.scan()

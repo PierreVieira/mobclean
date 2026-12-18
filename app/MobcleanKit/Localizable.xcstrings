@@ -1,0 +1,214 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ is another mobclean, and Terminal would still run it first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ es otro mobclean, y el Terminal seguiría ejecutándolo primero."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ é outro mobclean, e o Terminal ainda o rodaria primeiro."
+          }
+        }
+      }
+    },
+    "Command Line Tools only": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo Command Line Tools"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só as Command Line Tools"
+          }
+        }
+      }
+    },
+    "No folder on your PATH can take the command. Create ~/.local/bin and add it to your PATH.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna carpeta de tu PATH admite el comando. Crea ~/.local/bin y añádela a tu PATH."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma pasta do seu PATH aceita o comando. Crie ~/.local/bin e adicione-a ao seu PATH."
+          }
+        }
+      }
+    },
+    "Signing in with GitHub isn’t available in this build.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar sesión con GitHub no está disponible en esta compilación."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrar com o GitHub não está disponível neste build."
+          }
+        }
+      }
+    },
+    "The code expired. Start again to get a new one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código caducó. Empieza de nuevo para recibir otro."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O código expirou. Comece de novo para receber outro."
+          }
+        }
+      }
+    },
+    "The mobclean command-line tool was not found.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró la herramienta de línea de comandos mobclean."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ferramenta de linha de comando mobclean não foi encontrada."
+          }
+        }
+      }
+    },
+    "The sign-in was cancelled on GitHub.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El inicio de sesión se canceló en GitHub."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O login foi cancelado no GitHub."
+          }
+        }
+      }
+    },
+    "The token couldn’t be saved in the Keychain (%lld).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar el token en el Llavero (%lld)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar o token nas Chaves (%lld)."
+          }
+        }
+      }
+    },
+    "mobclean did not say what happened to it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean no dijo qué pasó con él."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "o mobclean não disse o que aconteceu com ele."
+          }
+        }
+      }
+    },
+    "mobclean exited with status %lld.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean terminó con el estado %lld."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean saiu com o status %lld."
+          }
+        }
+      }
+    },
+    "mobclean printed something the app can’t read: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean imprimió algo que la app no puede leer: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean imprimiu algo que o app não consegue ler: %@"
+          }
+        }
+      }
+    },
+    "mobclean stopped while removing it: part of it may be gone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean se detuvo mientras lo quitaba: parte de él puede haberse ido."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "o mobclean parou enquanto o removia: parte dele pode ter saído."
+          }
+        }
+      }
+    },
+    "tying devices to tasks is off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vincular dispositivos a tareas está desactivado"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ligar dispositivos a tarefas está desligado"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

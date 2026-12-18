@@ -12,6 +12,7 @@ struct MobcleanApp: App {
         @Bindable var prefs = app.preferences
         Window("mobclean", id: WindowID.main) {
             RootView()
+                .appLanguage(app.preferences.language)
                 .environment(app.model)
                 .environment(app.onboarding)
                 .environment(app.preferences)
@@ -21,6 +22,7 @@ struct MobcleanApp: App {
 
         MenuBarExtra(isInserted: $prefs.showInMenuBar) {
             MenuBarPanel()
+                .appLanguage(app.preferences.language)
                 .environment(app.model)
         } label: {
             MenuBarIconView(style: app.preferences.menuBarIcon, busy: app.model.isScanning || app.model.isCleaning,
@@ -30,6 +32,7 @@ struct MobcleanApp: App {
 
         Settings {
             SettingsView()
+                .appLanguage(app.preferences.language)
                 .environment(app.model)
                 .environment(app.onboarding)
                 .environment(app.preferences)
@@ -83,6 +86,10 @@ final class AppEnvironment {
         let preferences = Preferences(defaults: defaults)
         // e2e flows that aren't about onboarding start past it.
         if environment["MOBCLEAN_SKIP_ONBOARDING"] == "1" { preferences.onboarded = true }
+        // e2e: start in a language.
+        if let lang = environment["MOBCLEAN_LANGUAGE"].flatMap(AppLanguage.init(rawValue:)) { preferences.language = lang }
+        AppLocale.apply(preferences.language)
+        preferences.onLanguageChange = { AppLocale.apply($0) }
         let fixtures = ScannerFactory.usesFixtures(environment: environment)
         // Tests and fixtures never touch the real Keychain.
         let tokens: any TokenStore = fixtures || environment["MOBCLEAN_DEFAULTS_SUITE"] != nil ? MemoryTokenStore() : KeychainTokenStore()
@@ -145,8 +152,8 @@ final class AppEnvironment {
                Double(disk.free) / Double(disk.total) < preferences.lowSpaceThreshold,
                lastWarned.map({ Date().timeIntervalSince($0) > 24 * 3600 }) ?? true {
                 lastWarned = Date()
-                await notify(id: "low-space", title: String(localized: "Your Mac is running out of space"),
-                             body: String(localized: "\(ByteFormat.whole(disk.free)) free. Open mobclean to see what can go."))
+                await notify(id: "low-space", title: appString("Your Mac is running out of space"),
+                             body: appString("\(ByteFormat.whole(disk.free)) free. Open mobclean to see what can go."))
             }
         }
     }
@@ -178,8 +185,8 @@ final class AppEnvironment {
     private func notifyFoundSpaceIfAsked(_ report: ScanReport) async {
         let summary = ReportSummary(report)
         guard preferences.notifyFoundSpace, summary.removeBytes >= 5_000_000_000 else { return }
-        await notify(id: "found-space", title: String(localized: "\(ByteFormat.string(summary.removeBytes)) is safe to remove"),
-                     body: String(localized: "\(summary.removeCount) items. Open mobclean to clean them."))
+        await notify(id: "found-space", title: appString("\(ByteFormat.string(summary.removeBytes)) is safe to remove"),
+                     body: appString("\(summary.removeCount) items. Open mobclean to clean them."))
     }
 
     /// Posts a notification, if the user allowed them (provisionally too).
@@ -303,5 +310,13 @@ final class UpdaterDelegate: NSObject, SPUUpdaterDelegate, @MainActor SPUStandar
             handler()
         }
         return true
+    }
+}
+
+extension View {
+    /// The app's language on a scene: SwiftUI's Text follows the locale, and the views
+    /// are built again so the strings made in code (appString, sizes) follow too.
+    func appLanguage(_ language: AppLanguage) -> some View {
+        environment(\.locale, AppLocale.locale(for: language)).id(language)
     }
 }

@@ -329,7 +329,7 @@ public final class AppModel {
             if case .cleaning(let latest) = cleanState { p = latest }
             var halfway: String?
             if let current = p.currentID {
-                p.outcomes[current] = .failed(String(localized: "mobclean stopped while removing it: part of it may be gone."))
+                p.outcomes[current] = .failed(kitString("mobclean stopped while removing it: part of it may be gone."))
                 halfway = current
             }
             let removed = p.outcomes.compactMap { _, o -> CleanResult.Removed? in if case .removed(let r) = o { r } else { nil } }
@@ -372,7 +372,7 @@ public final class AppModel {
                   item.reasonCode?.hasPrefix("task_") == true else { return item }
             var kept = item
             kept.verdict = .keep
-            kept.reason = String(localized: "tying devices to tasks is off")
+            kept.reason = kitString("tying devices to tasks is off")
             kept.reasonCode = "tasks_off"
             return kept
         }
@@ -383,7 +383,7 @@ public final class AppModel {
         if let removed = r.removed.first(where: { $0.id == item.id }) { return .removed(removed) }
         if let failed = r.failed.first(where: { $0.id == item.id }) { return .failed(failed.error) }
         if let skipped = r.skipped.first(where: { $0.id == item.id }) { return .skipped(skipped.reason) }
-        return .failed(r.error ?? String(localized: "mobclean did not say what happened to it."))
+        return .failed(r.error ?? kitString("mobclean did not say what happened to it."))
     }
 
     /// Items waiting for the user to confirm them in the clean sheet.
