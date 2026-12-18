@@ -5459,18 +5459,18 @@
         }
       }
     },
-    "Problems you chose to ignore are left out of the scan’s results. Worktrees are still decided from what was fetched before.": {
+    "Ignoring only hides a problem: what the scan decides doesn’t change.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los problemas que elegiste ignorar quedan fuera de los resultados del análisis. Los worktrees se siguen decidiendo por lo que se obtuvo antes."
+            "value": "Ignorar solo oculta el problema: lo que decide el análisis no cambia."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os problemas que você escolheu ignorar ficam fora dos resultados da análise. Os worktrees continuam sendo decididos pelo que foi buscado antes."
+            "value": "Ignorar só esconde o problema: o que a análise decide não muda."
           }
         }
       }

@@ -27,8 +27,10 @@ struct IgnoreProblemsTests {
         // The sidebar's badges: worktrees had only this problem.
         #expect(model.problems(in: .worktrees).isEmpty)
         #expect(model.problems(in: .ios).map(\.code) == ["simctl_failed"])
-        // What the scan decided stays.
+        // What the scan decided stays, and the report keeps every problem (the log).
         #expect(model.report?.items.map(\.verdict) == verdicts)
+        #expect(model.report?.problems.count == 3)
+        #expect(model.isIgnored(gh))
 
         // The next launch, the next scan: still left out.
         let (again, _) = try await scanned(defaults)
@@ -52,6 +54,19 @@ struct IgnoreProblemsTests {
         let b = ScanProblem(code: "fetch_failed", message: "git fetch of /b failed", categories: ["Git worktrees"], path: "/b")
         let reworded = ScanProblem(code: "fetch_failed", message: "other words", categories: ["Git worktrees"], path: "/a")
         #expect(AppModel.notIgnored([a, b], ignored: [reworded]) == [b])
+    }
+
+    /// A category that wasn't checked keeps saying so, and a problem with no code
+    /// can't be told from the next: neither can be ignored.
+    @Test func notEveryProblemCanBeIgnored() async throws {
+        let (model, prefs) = try await scanned(freshDefaults())
+        let simctl = try #require(model.openProblems.first { $0.code == "simctl_failed" })
+        #expect(!simctl.canBeIgnored)
+        model.ignore(simctl)
+        #expect(prefs.ignoredProblems.isEmpty)
+        #expect(model.problems(in: .ios).map(\.code).contains("simctl_failed"))
+        #expect(!ScanProblem(code: "", message: "something").canBeIgnored)
+        #expect(ScanProblem(code: "spotlight_off", message: "m").canBeIgnored)
     }
 
     @Test func unreadableListIsEmpty() {

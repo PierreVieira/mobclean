@@ -371,7 +371,7 @@ private struct AdvancedPane: View {
                 ForEach(prefs.ignoredProblems, id: \.ignoreKey) { problem in
                     LabeledContent {
                         Button("Stop Ignoring") { model.stopIgnoring(problem) }
-                            .accessibilityIdentifier("settings.stopIgnoring.\(problem.code)")
+                            .accessibilityIdentifier("settings.stopIgnoring.\(problem.ignoreKey)")
                     } label: {
                         problem.title
                         if let path = problem.path {
@@ -382,9 +382,9 @@ private struct AdvancedPane: View {
             } header: {
                 Text("Ignored Problems")
             } footer: {
-                Text("Problems you chose to ignore are left out of the scan’s results. Worktrees are still decided from what was fetched before.")
+                Text("Ignoring only hides a problem: what the scan decides doesn’t change.")
             }
-            .accessibilityElement(children: .contain).accessibilityIdentifier("settings.ignoredProblems")
+            .containerID("settings.ignoredProblems")
             HStack {
                 Button("Show Onboarding Again") {
                     app.showOnboardingAgain()
@@ -420,7 +420,9 @@ private struct AdvancedPane: View {
     private func exportLog() {
         var text = lastFailureLog.isEmpty ? (model.report?.log ?? "") : lastFailureLog
         if let problems = model.report?.problems, !problems.isEmpty {
-            text += "\n\nProblems:\n" + problems.map { "\($0.code): \($0.message)" }.joined(separator: "\n")
+            // Every problem, ignored ones too: the log is for finding out what went wrong.
+            text += "\n\nProblems:\n" + problems.map { "\($0.code): \($0.message)" + (model.isIgnored($0) ? " (ignored)" : "") }
+                .joined(separator: "\n")
         }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "mobclean-scan.log"

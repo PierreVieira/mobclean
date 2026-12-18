@@ -2,6 +2,8 @@ package scan
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -47,6 +49,17 @@ func TestFetchSkipsARepositoryWithoutOrigin(t *testing.T) {
 	}
 	if probs := fetchAll([]string{repo}, time.Minute, nil); len(probs) != 0 {
 		t.Fatalf("problems %+v, want none", probs)
+	}
+}
+
+// When git can't even list the remotes, the fetch's failure is still reported.
+func TestFetchOfABrokenRepositoryIsStillAProblem(t *testing.T) {
+	repo := newRepo(t)
+	if err := os.WriteFile(filepath.Join(repo, ".git", "config"), []byte("[broken"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if p := fetch(repo, time.Minute); p == nil || p.Code != ProblemFetchFailed {
+		t.Fatalf("problem %+v, want fetch_failed", p)
 	}
 }
 

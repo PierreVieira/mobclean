@@ -42,6 +42,11 @@ public struct ScanProblem: Codable, Hashable, Sendable {
     /// back with every scan, its message not always word for word.
     public var ignoreKey: String { code + "|" + (path ?? "") }
 
+    /// Only a known kind of problem that leaves more to review can be ignored: one
+    /// that leaves a category unchecked must keep saying so, and one with no code
+    /// can't be told from the next.
+    public var canBeIgnored: Bool { impact == .moreToReview && !code.isEmpty }
+
     /// The sidebar sections it affects.
     public var sections: [SidebarSection] {
         var out: [SidebarSection] = []
