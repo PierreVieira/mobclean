@@ -53,4 +53,4 @@ Pela LGPD (art. 18), você pode perguntar se tratamos dados seus, acessá-los, c
 
 Quando esta política muda, atualizamos a data no topo. Todas as versões anteriores ficam no histórico público do site, no GitHub.
 
-Dúvidas: [abra uma issue no GitHub](https://github.com/PierreVieira/mobclean/issues). As issues são públicas, então não coloque dados pessoais nelas.
+Dúvidas sobre esta política ou pedidos sobre os seus dados: [quare.software@gmail.com](mailto:quare.software@gmail.com). Para erros e ideias, [abra uma issue no GitHub](https://github.com/PierreVieira/mobclean/issues), que é pública: não coloque dados pessoais nela.
