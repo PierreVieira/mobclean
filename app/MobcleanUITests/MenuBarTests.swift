@@ -143,4 +143,36 @@ final class MenuBarTests: XCTestCase {
         el(app, "menubar.open").waitToAppear().click()
         clean.waitUntil(isHittable: true)
     }
+
+    /// The menu bar icon and the background scans outlive the window.
+    @MainActor
+    func testClosingTheMainWindowKeepsTheAppRunning() {
+        let app = AppHarness.launch(fixture: "standard")
+        defer { app.terminate() }
+        let clean = el(app, "overview.clean").waitToAppear(timeout: 30)
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(clean.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.wait(for: .notRunning, timeout: 3), "closing the main window quit mobclean")
+        XCTAssertTrue(app.statusItems.firstMatch.exists, "the menu bar icon went away with the window")
+        toggleMenu(app)
+        el(app, "menubar.open").waitToAppear().click()
+        clean.waitToAppear()
+    }
+
+    /// Without the menu bar icon, the Dock is the way back to a closed window.
+    @MainActor
+    func testMainWindowReopensFromTheDockWithoutTheMenuBarIcon() async throws {
+        let app = AppHarness.launch(fixture: "standard", extraArguments: ["-showInMenuBar", "<false/>"])
+        defer { app.terminate() }
+        let main = app.windows["main"].waitToAppear()
+        XCTAssertFalse(app.statusItems.firstMatch.exists)
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(main.waitForNonExistence(timeout: 10))
+        // Opening a running app sends it what a click on its Dock icon does. Another
+        // running copy of mobclean would get it instead.
+        let bundle = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("mobclean.app")
+        let opened = try await NSWorkspace.shared.openApplication(at: bundle, configuration: .init())
+        try XCTSkipIf(opened.bundleURL?.standardizedFileURL != bundle.standardizedFileURL, "another copy of mobclean is running")
+        main.waitToAppear()
+    }
 }
