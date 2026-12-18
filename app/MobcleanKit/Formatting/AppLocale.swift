@@ -43,6 +43,8 @@ public enum AppLocale {
     public static func locale(language: String) -> Locale {
         var components = Locale.Components(locale: .current)
         components.languageComponents = Locale.Language.Components(identifier: language)
+        // "pt-BR" carries a region of its own; without this the user's region would be lost.
+        components.region = Locale.current.region
         return Locale(components: components)
     }
 
