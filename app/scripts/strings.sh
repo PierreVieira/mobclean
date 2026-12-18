@@ -33,4 +33,6 @@ cp "$here/Mobclean/Localizable.xcstrings" "$tmp/app.xcstrings"
 cp "$here/MobcleanKit/Localizable.xcstrings" "$tmp/kit.xcstrings"
 sync "$tmp/app.xcstrings" "$tmp/app.list"
 sync "$tmp/kit.xcstrings" "$tmp/kit.list"
-python3 -I "$here/scripts/check_translations.py" "$tmp/app.xcstrings" "$tmp/kit.xcstrings"
+# The catalogs as committed too: a sync can drop a new entry that has no translation yet.
+python3 -I "$here/scripts/check_translations.py" "$tmp/app.xcstrings" "$tmp/kit.xcstrings" \
+  "$here/Mobclean/Localizable.xcstrings" "$here/MobcleanKit/Localizable.xcstrings"

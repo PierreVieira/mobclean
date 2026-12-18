@@ -1293,6 +1293,22 @@
         }
       }
     },
+    "Allow": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir"
+          }
+        }
+      }
+    },
     "ALLOWED": {
       "localizations": {
         "es": {
@@ -4087,6 +4103,22 @@
         }
       }
     },
+    "mobclean tells you when free space runs low and when there’s space to free. You can change this later in Settings > Notifications.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean te avisa cuando queda poco espacio libre y cuando hay espacio para liberar. Puedes cambiarlo después en Ajustes > Notificaciones."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean avisa quando o espaço livre está acabando e quando há espaço para liberar. Você pode mudar isso depois em Ajustes > Notificações."
+          }
+        }
+      }
+    },
     "MORE TO REVIEW": {
       "localizations": {
         "es": {
@@ -4211,6 +4243,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "NÃO ENCONTRADO"
+          }
+        }
+      }
+    },
+    "Not Now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora Não"
           }
         }
       }
@@ -4855,6 +4903,22 @@
         }
       }
     },
+    "Notifications are off for mobclean": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las notificaciones de mobclean están desactivadas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As notificações do mobclean estão desativadas"
+          }
+        }
+      }
+    },
     "Notifications are off in System Settings.": {
       "localizations": {
         "es": {
@@ -5225,6 +5289,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir o mobclean"
+          }
+        }
+      }
+    },
+    "Open System Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Ajustes del Sistema"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Ajustes do Sistema"
           }
         }
       }
@@ -7282,6 +7362,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tentar de Novo"
+          }
+        }
+      }
+    },
+    "Turn on notifications?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Activar las notificaciones?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar as notificações?"
           }
         }
       }

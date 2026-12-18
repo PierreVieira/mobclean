@@ -57,6 +57,7 @@ struct RootView: View {
             if prefs.onboarded && !app.showsOnboardingAgain {
                 MainWindow(updaterInstall: app.updates.available ? { app.updates.check() } : nil)
                     .frame(minWidth: 900, minHeight: 600)
+                    .modifier(NotificationQuestion(prompt: app.notificationPrompt))
             } else {
                 OnboardingView {
                     app.showsOnboardingAgain = false
@@ -75,6 +76,8 @@ final class AppEnvironment {
     let tokens: any TokenStore
     let model: AppModel
     let onboarding: OnboardingModel
+    /// The main window's one-time "turn notifications on?".
+    let notificationPrompt: NotificationPrompt
     /// Sparkle, in release builds outside tests and fixtures.
     let updater: SPUStandardUpdaterController?
     /// The updater's state, observed: Settings, the update banner and the app menu use it.
@@ -128,6 +131,9 @@ final class AppEnvironment {
         }
         delegate.onNotes = { [weak model] notes in model?.whatsNew = notes }
         onboarding = OnboardingModel(preferences: preferences, scanner: scanner, deviceFlow: flow, tokens: tokens)
+        // Tests and fixtures never show macOS's notification prompt.
+        notificationPrompt = NotificationPrompt(preferences: preferences,
+                                                authorizer: quiet ? FixtureNotifications(environment: environment) : SystemNotifications())
         delegate.isBusy = { [weak model] in model.map { $0.isScanning || $0.isCleaning } ?? false }
         applyAppearance()
         trackChoices()
@@ -343,5 +349,47 @@ extension View {
     /// are built again so the strings made in code (appString, sizes) follow too.
     func appLanguage(_ language: AppLanguage) -> some View {
         environment(\.locale, AppLocale.locale(for: language)).id(language)
+    }
+}
+
+/// macOS's notification settings for mobclean. Provisional counts as on.
+struct SystemNotifications: NotificationAuthorizing {
+    func status() async -> NotificationStatus {
+        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        case .authorized, .provisional, .ephemeral: .authorized
+        case .denied: .denied
+        default: .notDetermined
+        }
+    }
+
+    func request() async -> NotificationStatus {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        return await status()
+    }
+}
+
+/// The question itself, the first time the main window opens after onboarding.
+struct NotificationQuestion: ViewModifier {
+    let prompt: NotificationPrompt
+    @Environment(\.openURL) private var openURL
+
+    func body(content: Content) -> some View {
+        content
+            .task { await prompt.check() }
+            .alert(prompt.shown == .denied ? "Notifications are off for mobclean" : "Turn on notifications?",
+                   isPresented: Binding(get: { prompt.shown != nil }, set: { if !$0 { prompt.notNow() } })) {
+                Button(prompt.shown == .denied ? "Open System Settings" : "Allow") {
+                    switch prompt.allow() {
+                    case .askMacOS: Task { _ = await prompt.request() }
+                    case .openSystemSettings:
+                        openURL(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
+                    case .none: break
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                Button("Not Now", role: .cancel) { prompt.notNow() }
+            } message: {
+                Text("mobclean tells you when free space runs low and when there’s space to free. You can change this later in Settings > Notifications.")
+            }
     }
 }
