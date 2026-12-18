@@ -37,8 +37,10 @@ jobs:
           sed -e 's/"VERSION"/"1.0.0"/' -e "s/\"SHA256\"/\"$(printf '0%.0s' {1..64})\"/" \
             ../packaging/homebrew/mobclean.rb.tmpl > "$cask"
           brew style "$cask"
-          brew info --cask mobclean/check/mobclean 2>&1 | tee cask-info.txt
-          ! grep -iE "deprecated|disabled" cask-info.txt
+          # A deprecated stanza only warns, so the warning is what fails the step.
+          info="$(brew info --cask mobclean/check/mobclean 2>&1)" || { echo "$info"; exit 1; }
+          echo "$info"
+          if grep -iE "deprecated|disabled" <<<"$info"; then exit 1; fi
           brew untap mobclean/check
       - name: Generate the project
         run: |
