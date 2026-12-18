@@ -74,12 +74,12 @@ func kitString(_ value: String.LocalizationValue) -> String {
 
 /// `value` looked up in `bundle`'s localization for the app's current language, not
 /// the one macOS picked at launch: String(localized:locale:) only formats with its
-/// locale. English is the source language, with no table of its own: a table that
-/// doesn't exist gives back the English text.
+/// locale. English has a table only for its plurals ("1 item", "2 items"); a bundle
+/// with none, and any key not in it, gives back the English text.
 public func localizedString(_ value: String.LocalizationValue, in bundle: Bundle) -> String {
     let language = AppLocale.language
     let locale = AppLocale.current
-    if language != "en", let lproj = AppLocale.lproj(bundle, language) {
+    if let lproj = AppLocale.lproj(bundle, language) {
         return String(localized: value, bundle: lproj, locale: locale)
     }
     return String(localized: value, table: "SourceLanguageOnly", bundle: bundle, locale: locale)
