@@ -28,7 +28,7 @@ final class SmokeTests: XCTestCase {
         let app = AppHarness.launch(fixture: "standard")
         defer { app.terminate() }
         app.descendants(matching: .any)["sidebar.worktrees"].waitToAppear()
-        let item = app.menuBars.menuItems["Check for Updates…"]
+        let item = app.menuBars.menuBarItems["mobclean"].menuItems["Check for Updates…"]
         XCTAssertTrue(item.exists)
         XCTAssertFalse(item.isEnabled)
     }

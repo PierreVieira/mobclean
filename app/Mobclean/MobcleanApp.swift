@@ -19,13 +19,7 @@ struct MobcleanApp: App {
                 .environment(app)
         }
         .defaultSize(width: 1280, height: 820)
-        .commands {
-            // Sparkle's menu item; off when there's no updater (debug builds, tests).
-            CommandGroup(after: .appInfo) {
-                Button(appString("Check for Updates…")) { app.updater?.checkForUpdates(nil) }
-                    .disabled(app.updater == nil || !app.updates.canCheck)
-            }
-        }
+        .commands { UpdateCommands(updates: app.updates) }
 
         MenuBarExtra(isInserted: $prefs.showInMenuBar) {
             MenuBarPanel()
@@ -61,7 +55,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if prefs.onboarded && !app.showsOnboardingAgain {
-                MainWindow(updaterInstall: app.updater.map { u in { u.checkForUpdates(nil) } })
+                MainWindow(updaterInstall: app.updates.available ? { app.updates.check() } : nil)
                     .frame(minWidth: 900, minHeight: 600)
             } else {
                 OnboardingView {
@@ -83,7 +77,7 @@ final class AppEnvironment {
     let onboarding: OnboardingModel
     /// Sparkle, in release builds outside tests and fixtures.
     let updater: SPUStandardUpdaterController?
-    /// What Settings shows of the updater, observed.
+    /// The updater's state, observed: Settings, the update banner and the app menu use it.
     let updates: UpdaterState
     private let updaterDelegate: UpdaterDelegate
     private var started = false
@@ -254,7 +248,22 @@ struct MenuBarIconView: View {
     }
 }
 
-/// Sparkle's state for Settings, observed: whether a check can start, and the last one.
+/// Sparkle's "Check for Updates…" after About in the app menu. Its own `Commands`, so a
+/// check starting or ending redraws this item and not every scene. Like the rest of
+/// AppKit's app menu, its title follows the language the app launched in.
+struct UpdateCommands: Commands {
+    let updates: UpdaterState
+
+    var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button(String(localized: "Check for Updates…")) { updates.check() }
+                .disabled(!updates.canCheck)
+        }
+    }
+}
+
+/// Sparkle's state, observed: whether a check can start, and the last one. Every place
+/// that checks for updates (app menu, Settings, update banner) goes through `check()`.
 @MainActor
 @Observable
 final class UpdaterState {
@@ -262,6 +271,15 @@ final class UpdaterState {
     private(set) var lastCheck: Date?
     private var observations: [NSKeyValueObservation] = []
     let updater: SPUUpdater?
+
+    /// Whether this build updates itself (release builds outside tests and fixtures).
+    var available: Bool { updater != nil }
+
+    /// A check the user asked for: Sparkle shows what it finds.
+    func check() {
+        guard canCheck else { return }
+        updater?.checkForUpdates()
+    }
 
     init(updater: SPUUpdater?) {
         self.updater = updater

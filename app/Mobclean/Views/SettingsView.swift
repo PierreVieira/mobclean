@@ -86,8 +86,8 @@ private struct UpdatesSection: View {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         LabeledContent {
-            Button("Check Now") { app.updater?.checkForUpdates(nil) }
-                .disabled(app.updater == nil || !app.updates.canCheck)
+            Button("Check Now") { app.updates.check() }
+                .disabled(!app.updates.canCheck)
         } label: {
             Text(verbatim: "mobclean \(version)") + Text(" (build \(build))").foregroundStyle(.secondary)
         }
