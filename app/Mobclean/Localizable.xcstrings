@@ -273,6 +273,12 @@
                   "state": "translated",
                   "value": "%@ liberados desde que você instalou o mobclean · %lld backups de trabalho não commitado"
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ liberados desde que você instalou o mobclean · %lld backups de trabalho não commitado"
+                }
               }
             }
           }
@@ -327,6 +333,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ tem %lld commits sem push."
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "%@ tem %lld commits sem push."
@@ -645,6 +657,12 @@
                   "state": "translated",
                   "value": "%lld BACKUPS"
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld BACKUPS"
+                }
               }
             }
           }
@@ -719,6 +737,12 @@
                   "state": "translated",
                   "value": "%lld commits"
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld commits"
+                }
               }
             }
           }
@@ -773,6 +797,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld commits feitos depois do merge"
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld commits feitos depois do merge"
@@ -835,6 +865,12 @@
                   "state": "translated",
                   "value": "%lld commits, sem push"
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld commits, sem push"
+                }
               }
             }
           }
@@ -893,6 +929,12 @@
                   "state": "translated",
                   "value": "%lld arquivos"
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld arquivos"
+                }
               }
             }
           }
@@ -947,6 +989,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens"
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld itens"
@@ -1027,6 +1075,12 @@
                   "state": "translated",
                   "value": "%lld itens em %@. Nada aqui guarda trabalho não salvo."
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens em %@. Nada aqui guarda trabalho não salvo."
+                }
               }
             }
           }
@@ -1081,6 +1135,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens precisam de você · %@"
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld itens precisam de você · %@"
@@ -1143,6 +1203,12 @@
                   "state": "translated",
                   "value": "%lld itens ainda esperam sua revisão · %@"
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens ainda esperam sua revisão · %@"
+                }
               }
             }
           }
@@ -1197,6 +1263,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens · %@ seguros, %@ para revisar"
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld itens · %@ seguros, %@ para revisar"
@@ -1259,6 +1331,12 @@
                   "state": "translated",
                   "value": "%lld itens, %@. O mobclean nunca remove estes: cada um está em uso, ainda é necessário ou é seu. Agrupados pelo motivo."
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens, %@. O mobclean nunca remove estes: cada um está em uso, ainda é necessário ou é seu. Agrupados pelo motivo."
+                }
               }
             }
           }
@@ -1295,6 +1373,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens. Abra o mobclean para limpá-los."
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld itens. Abra o mobclean para limpá-los."
@@ -1375,6 +1459,12 @@
                   "state": "translated",
                   "value": "%lld itens: %@."
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens: %@."
+                }
               }
             }
           }
@@ -1414,13 +1504,63 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld de %lld listos · %@ de %@"
+            "value": "%1$lld de %2$lld %1$#@done@ · %3$@ de %4$@"
+          },
+          "substitutions": {
+            "done": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "listo"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "listos"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld de %lld feitos · %@ de %@"
+            "value": "%1$lld de %2$lld %1$#@done@ · %3$@ de %4$@"
+          },
+          "substitutions": {
+            "done": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "feito"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "feitos"
+                    }
+                  },
+                  "zero": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "feitos"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1436,13 +1576,63 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld de %lld quitados"
+            "value": "%1$lld de %2$lld %1$#@done@"
+          },
+          "substitutions": {
+            "done": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "quitado"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "quitados"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld de %lld removidos"
+            "value": "%1$lld de %2$lld %1$#@done@"
+          },
+          "substitutions": {
+            "done": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "removido"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "removidos"
+                    }
+                  },
+                  "zero": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "removidos"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1477,6 +1667,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld repositórios"
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld repositórios"
@@ -1563,6 +1759,12 @@
                       "state": "translated",
                       "value": "%arg seguros para remover"
                     }
+                  },
+                  "zero": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg seguros para remover"
+                    }
                   }
                 }
               }
@@ -1601,6 +1803,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld commits sem push, sem PR"
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld commits sem push, sem PR"
@@ -1663,6 +1871,12 @@
                   "state": "translated",
                   "value": "%lld ficaram como estavam. Nada foi apagado pela metade."
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ficaram como estavam. Nada foi apagado pela metade."
+                }
               }
             }
           }
@@ -1717,6 +1931,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld worktrees salvos em refs/mobclean antes de sair."
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld worktrees salvos em refs/mobclean antes de sair."
@@ -2261,6 +2481,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Todos os %lld itens removidos."
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "Todos os %lld itens removidos."
@@ -2918,6 +3144,12 @@
                   "state": "translated",
                   "value": "Limpar %lld itens · %@…"
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Limpar %lld itens · %@…"
+                }
               }
             }
           }
@@ -3503,6 +3735,12 @@
                   "state": "translated",
                   "value": "Tarefas concluídas e toolchains antigas já se foram. %lld itens em uso foram mantidos."
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Tarefas concluídas e toolchains antigas já se foram. %lld itens em uso foram mantidos."
+                }
               }
             }
           }
@@ -3657,6 +3895,12 @@
                   "state": "translated",
                   "value": "%lld repositórios git encontrados"
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld repositórios git encontrados"
+                }
               }
             }
           }
@@ -3746,13 +3990,63 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Espacio libre %@ → %@ · %lld de %lld quitados"
+            "value": "Espacio libre %1$@ → %2$@ · %3$lld de %4$lld %3$#@done@"
+          },
+          "substitutions": {
+            "done": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "quitado"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "quitados"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Espaço livre %@ → %@ · %lld de %lld removidos"
+            "value": "Espaço livre %1$@ → %2$@ · %3$lld de %4$lld %3$#@done@"
+          },
+          "substitutions": {
+            "done": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "removido"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "removidos"
+                    }
+                  },
+                  "zero": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "removidos"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -5991,6 +6285,12 @@
                   "state": "translated",
                   "value": "Em %@, com %lld arquivos que você não tinha commitado, exatamente como estavam."
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Em %@, com %lld arquivos que você não tinha commitado, exatamente como estavam."
+                }
               }
             }
           }
@@ -6365,6 +6665,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "PR %@ mesclado, mas %lld commits foram feitos depois"
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "PR %@ mesclado, mas %lld commits foram feitos depois"
@@ -6761,6 +7067,12 @@
                   "state": "translated",
                   "value": "Remover %lld itens"
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Remover %lld itens"
+                }
               }
             }
           }
@@ -6815,6 +7127,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Remover %lld itens?"
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "Remover %lld itens?"
@@ -6955,6 +7273,12 @@
                       "state": "translated",
                       "value": "%arg itens"
                     }
+                  },
+                  "zero": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg itens"
+                    }
                   }
                 }
               }
@@ -7015,6 +7339,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Removendo %lld itens…"
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "Removendo %lld itens…"
@@ -7990,6 +8320,12 @@
                   "state": "translated",
                   "value": "Os tamanhos contam clones APFS uma vez. Os branches de %lld worktrees são apagados junto."
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Os tamanhos contam clones APFS uma vez. Os branches de %lld worktrees são apagados junto."
+                }
               }
             }
           }
@@ -8194,6 +8530,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Parado. %lld itens não foram tentados; eles continuam selecionados."
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "Parado. %lld itens não foram tentados; eles continuam selecionados."
@@ -8428,6 +8770,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "A análise terminou, com %lld problemas"
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "A análise terminou, com %lld problemas"
@@ -9512,6 +9860,12 @@
                   "state": "translated",
                   "value": "e mais %lld itens, todos mesclados ou refazíveis ·"
                 }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "e mais %lld itens, todos mesclados ou refazíveis ·"
+                }
               }
             }
           }
@@ -9743,6 +10097,12 @@
                 }
               },
               "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "os %lld commits dele nunca receberam push. O branch fica, e o trabalho não commitado é salvo antes em refs/mobclean."
+                }
+              },
+              "zero": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "os %lld commits dele nunca receberam push. O branch fica, e o trabalho não commitado é salvo antes em refs/mobclean."

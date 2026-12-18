@@ -129,12 +129,6 @@ schemes:
         - MobcleanKitTests
         - MobcleanUITests
         - MobcleanViewTests
-      # MobcleanViewTests run inside the app: on fixtures, with its own defaults, so it
-      # never scans this Mac or reads its settings.
-      environmentVariables:
-        MOBCLEAN_FIXTURES: $(SRCROOT)/MobcleanKitTests/Fixtures/standard
-        MOBCLEAN_DEFAULTS_SUITE: mobclean-view-tests
-        MOBCLEAN_SKIP_ONBOARDING: "1"
     run:
       config: Debug
   MobcleanKit:
