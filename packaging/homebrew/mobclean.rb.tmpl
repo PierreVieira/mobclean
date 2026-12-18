@@ -22,6 +22,12 @@ cask "mobclean" do
   depends_on macos: ">= :tahoe"
   conflicts_with cask: "mobclean-cli"
 
+  # An app downloaded from GitHub links the command itself, and brew refuses to link over it.
+  preflight do
+    link = HOMEBREW_PREFIX/"bin/mobclean"
+    link.unlink if link.symlink? && link.readlink.to_s.end_with?("/mobclean.app/Contents/Helpers/mobclean")
+  end
+
   app "mobclean.app"
   binary "#{appdir}/mobclean.app/Contents/Helpers/mobclean"
 

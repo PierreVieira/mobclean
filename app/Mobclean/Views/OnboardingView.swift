@@ -437,7 +437,7 @@ struct PermissionsList: View {
                 Toggle("", isOn: Binding(get: { onboarding.terminalIsOn },
                                          set: { on in Task { await onboarding.setTerminalCommand(on) } }))
                     .toggleStyle(.switch).labelsHidden()
-                    .disabled(onboarding.terminal == .unavailable || isOther || onboarding.terminalLinkedByOther)
+                    .disabled(onboarding.terminal == nil || onboarding.terminal == .unavailable || isOther || onboarding.terminalLinkedByOther)
                     .accessibilityIdentifier("permissions.terminal")
             }
         }

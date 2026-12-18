@@ -492,10 +492,42 @@ struct TerminalCommandTests {
         let m = OnboardingModel(preferences: prefs, scanner: stub, deviceFlow: nil, tokens: MemoryTokenStore())
         await m.load()
         #expect(m.terminalIsOn && prefs.terminalCommand && prefs.terminalLink == "/opt/homebrew/bin/mobclean")
-        // Turned off by hand: a later load leaves it off.
+        // Turned off by hand: a later load leaves it off, and so does a relaunch before
+        // onboarding is finished.
         await m.setTerminalCommand(false)
         await m.load()
         #expect(!m.terminalIsOn && !prefs.terminalCommand)
+        let relaunched = OnboardingModel(preferences: prefs, scanner: stub, deviceFlow: nil, tokens: MemoryTokenStore())
+        await relaunched.load()
+        #expect(!relaunched.terminalIsOn && !prefs.terminalCommand && !prefs.onboarded)
+    }
+
+    @MainActor
+    @Test func decisionIsKept() {
+        let defaults = freshDefaults()
+        #expect(!Preferences(defaults: defaults).terminalCommandDecided)
+        Preferences(defaults: defaults).terminalCommandDecided = true
+        #expect(Preferences(defaults: defaults).terminalCommandDecided)
+    }
+
+    @Test func linkByDefaultOnlyWhenNoOtherIsFound() throws {
+        let (bin, cli) = try dirs()
+        let (goBin, _) = try dirs()
+        let link = bin + "/mobclean"
+        let installer = TerminalCommandInstaller(cli: cli, folders: [bin], alsoSearched: [bin, goBin])
+        // One from go install, in a folder the app doesn't link in.
+        try "x".write(toFile: goBin + "/mobclean", atomically: true, encoding: .utf8)
+        #expect(installer.linkByDefault() == nil && installer.status() == .off)
+        try FileManager.default.removeItem(atPath: goBin + "/mobclean")
+        // A link to another copy of the app is the user's to fix.
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: "/Users/me/Downloads/mobclean.app/Contents/Helpers/mobclean")
+        #expect(installer.linkByDefault() == nil && installer.status() == .stale(link))
+        try FileManager.default.removeItem(atPath: link)
+        #expect(installer.linkByDefault() == link && installer.status() == .linked(link))
+        #expect(installer.linkByDefault() == nil)
+        // No folder to link in: nothing happens, and nothing fails.
+        #expect(TerminalCommandInstaller(cli: cli, folders: ["/nonexistent"]).linkByDefault() == nil)
+        #expect(TerminalCommandInstaller(cli: nil, folders: [bin]).linkByDefault() == nil)
     }
 
     @MainActor

@@ -37,10 +37,14 @@ public struct TerminalCommandInstaller: Sendable {
     public var cli: String?
     /// Where to look and link, in the order Terminal finds them.
     public var folders: [String]
+    /// Other folders where the user may already have a mobclean, such as `go install`'s.
+    /// Only `linkByDefault` looks there.
+    public var alsoSearched: [String]
 
-    public init(cli: String?, folders: [String]) {
+    public init(cli: String?, folders: [String], alsoSearched: [String] = []) {
         self.cli = cli
         self.folders = folders
+        self.alsoSearched = alsoSearched
     }
 
     /// Homebrew's folders, then /usr/local/bin, then ~/.local/bin.
@@ -62,6 +66,20 @@ public struct TerminalCommandInstaller: Sendable {
             if fm.fileExists(atPath: link) { return .other(link) }
         }
         return .off
+    }
+
+    /// Links the command without being asked, and returns the link it made. It makes none
+    /// when any other mobclean, or a link left by one, is found, or no folder can take it:
+    /// those are for the user to settle with the switch.
+    public func linkByDefault() -> String? {
+        guard let cli, status() == .off else { return nil }
+        let own = URL(fileURLWithPath: cli).resolvingSymlinksInPath().path
+        let hasAnother = alsoSearched.contains { dir in
+            let path = dir + "/mobclean"
+            return FileManager.default.fileExists(atPath: path) && URL(fileURLWithPath: path).resolvingSymlinksInPath().path != own
+        }
+        guard !hasAnother, case .linked(let link) = try? set(true, ownedLink: nil) else { return nil }
+        return link
     }
 
     /// Turns the command on: a link in the first writable folder, or in place of a

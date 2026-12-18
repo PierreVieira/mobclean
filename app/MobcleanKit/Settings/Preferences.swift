@@ -92,6 +92,9 @@ public final class Preferences {
     public var menuBarIcon: MenuBarIcon { didSet { defaults.set(menuBarIcon.rawValue, forKey: Key.menuBarIcon) } }
     /// Delete a removed worktree's branch (the CLI's default); off passes --keep-branches.
     public var deleteMergedBranches: Bool { didSet { defaults.set(deleteMergedBranches, forKey: Key.deleteBranches) } }
+    /// The command was linked by default once, or the user used its switch: from then on
+    /// only the switch changes it.
+    public var terminalCommandDecided: Bool { didSet { defaults.set(terminalCommandDecided, forKey: Key.terminalCommandDecided) } }
     /// Days a worktree with no commits is left alone.
     public var newWorktreeGraceDays: Int { didSet { defaults.set(newWorktreeGraceDays, forKey: Key.minIdleDays) } }
     /// Days a simulator not tied to a task may sit unused; 0 never suggests one.
@@ -115,6 +118,7 @@ public final class Preferences {
         static let gitHub = "gitHub"
         static let terminalCommand = "terminalCommand"
         static let terminalLink = "terminalLink"
+        static let terminalCommandDecided = "terminalCommandDecided"
         static let showInMenuBar = "showInMenuBar"
         static let openAtLogin = "openAtLogin"
         static let scanFrequency = "scanFrequency"
@@ -145,6 +149,7 @@ public final class Preferences {
         gitHub = Self.gitHubMode(in: defaults)
         terminalCommand = defaults.object(forKey: Key.terminalCommand) as? Bool ?? false
         terminalLink = defaults.string(forKey: Key.terminalLink)
+        terminalCommandDecided = defaults.bool(forKey: Key.terminalCommandDecided)
         showInMenuBar = defaults.object(forKey: Key.showInMenuBar) as? Bool ?? true
         openAtLogin = defaults.object(forKey: Key.openAtLogin) as? Bool ?? false
         if let raw = defaults.string(forKey: Key.scanFrequency), let f = ScanFrequency(rawValue: raw) {

@@ -159,6 +159,12 @@ public actor FixtureScanner: ScannerClient {
         terminalLinked ? .linked("/opt/homebrew/bin/mobclean") : .off
     }
 
+    public func linkTerminalCommandByDefault() async -> String? {
+        guard !terminalLinked else { return nil }
+        terminalLinked = true
+        return "/opt/homebrew/bin/mobclean"
+    }
+
     public func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus {
         terminalLinked = on
         return await terminalCommand()

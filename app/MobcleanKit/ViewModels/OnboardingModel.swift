@@ -63,10 +63,13 @@ public final class OnboardingModel {
     /// Reads what the steps show: the folders' repositories, gh, the tools. The probes
     /// run side by side.
     public func load() async {
+        // Why: onboarding and Settings share this model, and only one load may be the first.
+        let firstLoad = !loadedOnce
+        loadedOnce = true
         async let gh = scanner.gitHubStatus()
         async let tools = scanner.tools()
-        async let terminal = scanner.terminalCommand()
-        if preferences.projectFolders.isEmpty && !preferences.onboarded && !loadedOnce {
+        await loadTerminal()
+        if preferences.projectFolders.isEmpty && !preferences.onboarded && firstLoad {
             // Start from the usual project folders that exist. Only the first time: once
             // the user removed them, none means none.
             for dir in ScanOptions.usualProjectFolders.map({ "~/" + $0 }) {
@@ -77,8 +80,6 @@ public final class OnboardingModel {
                 }
             }
         }
-        let firstLoad = !loadedOnce
-        loadedOnce = true
         for dir in preferences.projectFolders where folders[dir] == nil {
             folders[dir] = await scanner.inspect(folder: dir)
         }
@@ -88,19 +89,24 @@ public final class OnboardingModel {
             preferences.gitHub = signIn == .signedIn ? .browser : .none
         }
         self.tools = await tools
-        self.terminal = await terminal
-        // Why: the command is on by default, but only where no other mobclean is in the way.
-        if firstLoad, !preferences.onboarded, preferences.terminalLink == nil, canLinkWithoutReplacing {
-            await setTerminalCommand(true)
-        }
     }
 
-    private var canLinkWithoutReplacing: Bool {
-        switch terminal {
-        case .off, .stale: true
-        default: false
+    /// Reads the command's status, and during onboarding links it by default, once.
+    private func loadTerminal() async {
+        let changes = terminalChanges
+        if !preferences.onboarded, !preferences.terminalCommandDecided,
+           let link = await scanner.linkTerminalCommandByDefault() {
+            preferences.terminalLink = link
+            preferences.terminalCommand = true
+            preferences.terminalCommandDecided = true
         }
+        let status = await scanner.terminalCommand()
+        // Why: the switch may have been used during the read, and what it set is newer.
+        if changes == terminalChanges { terminal = status }
     }
+
+    /// How many times the switch was used.
+    private var terminalChanges = 0
 
     private var loadedOnce = false
 
@@ -116,6 +122,8 @@ public final class OnboardingModel {
     /// Links or unlinks `mobclean` in Terminal, and keeps the choice. Only the link the
     /// app made is ever removed.
     public func setTerminalCommand(_ on: Bool) async {
+        terminalChanges += 1
+        preferences.terminalCommandDecided = true
         do {
             terminal = try await scanner.setTerminalCommand(on, ownedLink: preferences.terminalLink)
             terminalError = nil

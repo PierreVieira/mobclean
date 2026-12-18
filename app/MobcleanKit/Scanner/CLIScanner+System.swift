@@ -52,8 +52,12 @@ extension CLIScanner {
 
     var terminalInstaller: TerminalCommandInstaller {
         TerminalCommandInstaller(cli: locator.bundled.flatMap { locator.isExecutable($0) ? $0 : nil },
-                                 folders: TerminalCommandInstaller.defaultFolders(home: home))
+                                 folders: TerminalCommandInstaller.defaultFolders(home: home),
+                                 alsoSearched: (locator.environment["PATH"] ?? "").split(separator: ":").map(String.init)
+                                     .filter { $0.hasPrefix("/") } + [home + "/go/bin"])
     }
+
+    public func linkTerminalCommandByDefault() async -> String? { terminalInstaller.linkByDefault() }
 
     public func terminalCommand() async -> TerminalCommandStatus { terminalInstaller.status() }
 
