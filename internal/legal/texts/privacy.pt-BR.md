@@ -41,13 +41,19 @@ O GitHub trata esses pedidos conforme a política dele, e cada servidor git conf
 
 A base para contar visitas, medir a velocidade das páginas e manter o site seguro é o legítimo interesse (LGPD, art. 7º, IX). O Google e a Cloudflare podem tratar esses dados fora do Brasil, principalmente nos Estados Unidos, com as garantias do artigo 33 da LGPD. Não vendemos dados.
 
+## Se você nos escrever {#email}
+
+Recebemos o seu endereço e a sua mensagem pelo Gmail, um serviço do Google, e os usamos só para responder e acompanhar o que você pediu. Guardamos enquanto precisarmos deles para isso. Se você pedir, apagamos.
+
+A base é o legítimo interesse (LGPD, art. 7º, IX) e, nos pedidos sobre os seus dados, a nossa obrigação legal de responder (art. 7º, II). O Google pode guardar esses dados fora do Brasil, com as garantias do artigo 33 da LGPD.
+
 ## Como apagar {#erase}
 
 Apagar o app e a pasta `~/Library/Application Support/mobclean` apaga o histórico. Nos ajustes do app você deixa de usar o acesso ao GitHub, e pode revogá-lo no GitHub quando quiser. O trabalho salvo em `refs/mobclean` está nos seus repositórios, e é você quem decide apagá-lo. Para apagar as escolhas do site, limpe os dados dele no navegador.
 
 ## Seus direitos {#rights}
 
-Pela LGPD (art. 18), você pode perguntar se tratamos dados seus, acessá-los, corrigi-los, pedir que sejam apagados, se opor ao uso e reclamar à Autoridade Nacional de Proteção de Dados (ANPD). Como não guardamos nada que diga quem você é, pode ser que não consigamos achar dados seus.
+Pela LGPD (art. 18), você pode perguntar se tratamos dados seus, acessá-los, corrigi-los, pedir que sejam apagados, se opor ao uso e reclamar à Autoridade Nacional de Proteção de Dados (ANPD). A não ser que você tenha nos escrito, não guardamos nada que diga quem você é, então pode ser que não consigamos achar dados seus.
 
 ## Mudanças e contato {#contact}
 

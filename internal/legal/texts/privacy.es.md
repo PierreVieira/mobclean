@@ -41,13 +41,19 @@ GitHub trata esas solicitudes según su propia política, y cada servidor de git
 
 La base para contar visitas, medir la velocidad de las páginas y mantener seguro el sitio es el interés legítimo (LGPD, art. 7, IX). Google y Cloudflare pueden tratar estos datos fuera de Brasil, sobre todo en Estados Unidos, con las garantías del artículo 33 de la LGPD. No vendemos datos.
 
+## Si nos escribes {#email}
+
+Recibimos tu dirección y tu mensaje por Gmail, un servicio de Google, y los usamos solo para responderte y dar seguimiento a lo que pediste. Los guardamos mientras los necesitemos para eso. Si lo pides, los borramos.
+
+La base es el interés legítimo (LGPD, art. 7, IX) y, en las solicitudes sobre tus datos, nuestra obligación legal de responder (art. 7, II). Google puede guardar estos datos fuera de Brasil, con las garantías del artículo 33 de la LGPD.
+
 ## Cómo borrarlo {#erase}
 
 Borrar la app y la carpeta `~/Library/Application Support/mobclean` borra el historial. En los ajustes de la app puedes dejar de usar el acceso a GitHub, y puedes revocarlo en GitHub cuando quieras. El trabajo guardado en `refs/mobclean` está en tus repositorios y tú decides si borrarlo. Para borrar las elecciones del sitio, borra sus datos en el navegador.
 
 ## Tus derechos {#rights}
 
-Según la LGPD (art. 18), puedes preguntar si tratamos datos tuyos, verlos, corregirlos, pedir que se borren, oponerte a su uso y reclamar ante la Autoridad Nacional de Protección de Datos de Brasil (ANPD). Como no guardamos nada que diga quién eres, es posible que no podamos encontrar datos tuyos.
+Según la LGPD (art. 18), puedes preguntar si tratamos datos tuyos, verlos, corregirlos, pedir que se borren, oponerte a su uso y reclamar ante la Autoridad Nacional de Protección de Datos de Brasil (ANPD). Salvo que nos hayas escrito, no guardamos nada que diga quién eres, así que es posible que no podamos encontrar datos tuyos.
 
 ## Cambios y contacto {#contact}
 
