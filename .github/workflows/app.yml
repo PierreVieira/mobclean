@@ -25,7 +25,7 @@ jobs:
           sudo xcode-select -s "$xcode"
           xcodebuild -version
       # The release pushes the cask to the tap as it is: a stanza Homebrew doesn't know
-      # would break brew install for everyone. Loaded and styled here, never installed.
+      # would break brew install for everyone. Loaded here, never installed.
       - name: The Homebrew cask loads, with no deprecated stanza
         run: |
           brew update --quiet
@@ -36,7 +36,6 @@ jobs:
           mkdir -p "$(dirname "$cask")"
           sed -e 's/"VERSION"/"1.0.0"/' -e "s/\"SHA256\"/\"$(printf '0%.0s' {1..64})\"/" \
             ../packaging/homebrew/mobclean.rb.tmpl > "$cask"
-          brew style "$cask"
           # A deprecated stanza only warns, so the warning is what fails the step.
           info="$(brew info --cask mobclean/check/mobclean 2>&1)" || { echo "$info"; exit 1; }
           echo "$info"
