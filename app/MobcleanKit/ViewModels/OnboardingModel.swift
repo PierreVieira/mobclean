@@ -77,6 +77,7 @@ public final class OnboardingModel {
                 }
             }
         }
+        let firstLoad = !loadedOnce
         loadedOnce = true
         for dir in preferences.projectFolders where folders[dir] == nil {
             folders[dir] = await scanner.inspect(folder: dir)
@@ -88,6 +89,17 @@ public final class OnboardingModel {
         }
         self.tools = await tools
         self.terminal = await terminal
+        // Why: the command is on by default, but only where no other mobclean is in the way.
+        if firstLoad, !preferences.onboarded, preferences.terminalLink == nil, canLinkWithoutReplacing {
+            await setTerminalCommand(true)
+        }
+    }
+
+    private var canLinkWithoutReplacing: Bool {
+        switch terminal {
+        case .off, .stale: true
+        default: false
+        }
     }
 
     private var loadedOnce = false
