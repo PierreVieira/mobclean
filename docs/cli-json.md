@@ -28,6 +28,7 @@ Commands:
 | `mobclean history --json` | array of history records | [history](#history---json) |
 | `mobclean recreate ID\|NAME --json` | one recreate result | [recreate](#recreate-idname---json) |
 | `mobclean restore ID\|NAME --json` | one restore result | [restore](#restore-idname---json) |
+| `mobclean privacy --json`, `mobclean terms --json` | a legal text | [privacy, terms](#privacyterms---json) |
 | | a removed device's record, in clean and history | [device](#device) |
 | | what a scan could not read, in scan and clean | [problems](#problems) |
 | `scan --progress`, `clean --progress` | events on stderr while it works | [progress](#progress) |
@@ -488,6 +489,59 @@ Exit codes:
 | 0 | Recreated and recorded. | The fields above. |
 | 1 | The history can't be read; no removed device has that id or name; the name belongs to more than one kind of device (an emulator and a simulator of one task: `error` lists their ids, so ask the user to pick one and pass its id); not recreated (image or runtime missing, name taken); or recreated but not recorded. | Only `error`; or, when recreated but not recorded, the fields above and `error`. |
 | 2 | Usage error (not exactly one ID or name, unknown flag). | Only `error`. |
+
+## privacy|terms --json
+
+```bash
+mobclean privacy --json [--lang en|pt-BR|es] [--offline]
+mobclean terms --json [--lang en|pt-BR|es] [--offline]
+```
+
+Prints the privacy policy or the terms of use, already read from Markdown. It asks
+`https://mobclean.app` for the current text, for 3 seconds at most, so call it only when a person
+opens the text; `--offline` never uses the network. How the copies work is in [legal.md](legal.md).
+
+```json
+{
+  "text": "terms",
+  "language": "en",
+  "source": "site",
+  "title": "Terms of use",
+  "updated": "2026-12-18",
+  "blocks": [
+    {"type": "section", "anchor": "license", "title": [{"text": "The license"}]},
+    {"type": "paragraph", "content": [
+      {"text": "See the "}, {"text": "Privacy policy", "link": "/privacy"}, {"text": "."}
+    ]}
+  ]
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `text` | string | `privacy` or `terms`: the one asked for. |
+| `language` | string | `en`, `pt-BR` or `es`. Without `--lang`: the terminal's locale (`LC_ALL`, `LC_MESSAGES`, `LANG`), or macOS's languages when none is set; English when there is no text in it. |
+| `source` | string | Where this copy came from. `site`: mobclean.app answered now, with this text or that it didn't change. `saved`: the last text it answered with. `release`: the copy inside mobclean. |
+| `title` | string | The text's title, in its language. |
+| `updated` | string | The day it last changed, `YYYY-MM-DD`. |
+| `blocks` | array | The text, top to bottom. |
+| `blocks[].type` | string | `section` (a heading), `paragraph`, `list` or `callout` (a highlighted note). |
+| `blocks[].anchor` | string | *omitempty.* A section's name in links. |
+| `blocks[].title` | array of spans | *omitempty.* A section's or a callout's title. |
+| `blocks[].content` | array of spans | *omitempty.* A paragraph, or the one a callout holds. |
+| `blocks[].items` | array of arrays of spans | *omitempty.* A list's items, or those of the list a callout holds. |
+| `error` | string | *omitempty.* Why there is no text. |
+
+A span is a run of text in one style:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `text` | string | The characters. |
+| `bold`, `code` | bool | *omitempty.* How to draw them. |
+| `link` | string | *omitempty.* `https://...`, `mailto:...`, or a legal text: `/privacy` or `/terms`, with or without a section's `#anchor`. |
+
+Exit codes: 0 with the fields above, whatever the `source`; 1 when no copy can be read; 2 on a usage
+error (unknown flag or language). For 1 and 2 the object has only `error`.
 
 ## progress
 

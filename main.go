@@ -12,11 +12,13 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/PierreVieira/mobclean/internal/legal"
 	"github.com/PierreVieira/mobclean/internal/progress"
 	"github.com/PierreVieira/mobclean/internal/report"
 	"github.com/PierreVieira/mobclean/internal/scan"
@@ -37,6 +39,8 @@ Usage:
   mobclean history [--json] what clean removed: backups and how to recreate devices
   mobclean recreate ID      make a removed emulator or simulator again, empty
   mobclean restore ID       bring a removed worktree back, with its uncommitted work
+  mobclean privacy          the privacy policy, in your language (--lang en, pt-BR or es)
+  mobclean terms            the terms of use
   mobclean version
 
 It looks at:
@@ -93,6 +97,9 @@ func main() {
 	}
 	if cmd == "restore" {
 		os.Exit(restore(args))
+	}
+	if text := legal.Text(cmd); slices.Contains(legal.Texts, text) {
+		os.Exit(legalText(text, args, os.Stdout, os.Stderr))
 	}
 	if cmd != "scan" && cmd != "clean" {
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", cmd)

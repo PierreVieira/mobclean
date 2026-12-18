@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/PierreVieira/mobclean/internal/legal"
 	"github.com/PierreVieira/mobclean/internal/scan"
 )
 
@@ -111,6 +112,17 @@ type RestoreResult struct {
 // RecreateResult is what recreate --json prints: the new device, or why not.
 type RecreateResult struct {
 	*scan.Recreated
+	Error string `json:"error,omitempty"`
+}
+
+// LegalResult is what privacy --json and terms --json print: the text, or why not.
+type LegalResult struct {
+	// Text is privacy or terms.
+	Text     legal.Text `json:"text,omitempty"`
+	Language string     `json:"language,omitempty"`
+	// Source is where this copy came from: site, saved or release.
+	Source string `json:"source,omitempty"`
+	*legal.Document
 	Error string `json:"error,omitempty"`
 }
 

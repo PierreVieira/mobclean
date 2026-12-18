@@ -66,6 +66,14 @@ The `app` workflow in `.github/workflows/app.yml` runs all of this on a macOS ru
 To run the app on fixtures from Xcode, add `-fixtures $(SRCROOT)/Fixtures/standard` to the scheme's
 launch arguments.
 
+## Privacy policy and terms
+
+The window (`LegalView`, opened from Settings and the Help menu) draws the blocks
+`mobclean privacy --json` and `mobclean terms --json` print; the CLI inside the app carries, downloads
+and reads the texts (`docs/legal.md`). `LegalModel` asks for them only when the window opens or
+changes text, and macOS never restores that window at launch: the privacy policy promises that the
+app contacts mobclean.app only when a text is opened.
+
 ## Distribution
 
 Developer ID, notarized, not sandboxed, updated with Sparkle: see `docs/distribution.md` and

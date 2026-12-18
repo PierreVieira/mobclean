@@ -24,6 +24,7 @@ struct SettingsView: View {
 private struct GeneralPane: View {
     @Environment(Preferences.self) private var prefs
     @Environment(AppEnvironment.self) private var app
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var prefs = prefs
@@ -70,6 +71,15 @@ private struct GeneralPane: View {
             }
             Section("Updates") {
                 UpdatesSection()
+            }
+            Section {
+                let open = OpenLegalText(model: app.legal, openWindow: openWindow)
+                HStack(spacing: 16) {
+                    ForEach(LegalText.allCases) { text in
+                        Button(text.title) { open(text) }.buttonStyle(.link)
+                            .accessibilityIdentifier("settings.legal.\(text.rawValue)")
+                    }
+                }
             }
         }
         .formStyle(.grouped)

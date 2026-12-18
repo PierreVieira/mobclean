@@ -169,6 +169,17 @@ both go, so a total can be more than the sum of its rows. A clone that was modif
 counts the bytes it changed, so a total can also come out a little low. Simulator sizes come from
 `simctl`.
 
+### Privacy and terms
+
+```bash
+mobclean privacy              # the privacy policy, in your language
+mobclean terms --lang pt-BR   # the terms of use; also en and es
+```
+
+Both are in the app too, in Settings and in the Help menu. mobclean sends no usage data. It comes with
+a copy of the texts and asks mobclean.app for the current one only when you open a text, never at
+launch, during a scan or during a clean; `--offline` skips that too. See [`docs/legal.md`](docs/legal.md).
+
 ### Verdicts
 
 | Verdict | Meaning | `clean` |

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PierreVieira/mobclean/internal/legal"
 	"github.com/PierreVieira/mobclean/internal/progress"
 	"github.com/PierreVieira/mobclean/internal/report"
 	"github.com/PierreVieira/mobclean/internal/scan"
@@ -89,6 +90,7 @@ func TestJSONContractDocumented(t *testing.T) {
 		"history --json":          reflect.TypeFor[[]scan.HistoryRecord](),
 		"recreate ID|NAME --json": reflect.TypeFor[report.RecreateResult](),
 		"restore ID|NAME --json":  reflect.TypeFor[report.RestoreResult](),
+		"privacy|terms --json":    reflect.TypeFor[report.LegalResult](),
 		"progress":                reflect.TypeFor[progress.Event](),
 	} {
 		checkFields(t, sections, typ, section, own, "")
@@ -180,6 +182,17 @@ func TestProgressEventsDocumented(t *testing.T) {
 	}
 	for p := range rows {
 		t.Errorf("the phases table has a row for %q, which is no phase", p)
+	}
+}
+
+// TestLegalValuesDocumented fails when a kind of block or a source of a legal
+// text is not in its section of docs/cli-json.md.
+func TestLegalValuesDocumented(t *testing.T) {
+	section := docSections(t)["privacy|terms --json"]
+	for _, v := range append(legal.Sources, legal.BlockTypes...) {
+		if !documented(section, v) {
+			t.Errorf("%q is not documented", v)
+		}
 	}
 }
 

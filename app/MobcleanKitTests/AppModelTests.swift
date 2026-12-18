@@ -10,6 +10,19 @@ actor StubScanner: ScannerClient {
     var progressEvents: [ScanProgress] = []
     var historyRecords: [HistoryRecord] = []
     var disk = DiskSpace(name: "Macintosh HD", free: 100_000_000_000, total: 1_000_000_000_000)
+    /// What legal answers for the copy on this Mac and for the site; missing: it fails.
+    var legalCopy: LegalDocument?
+    var legalSite: LegalDocument?
+    private(set) var legalCalls: [String] = []
+    func set(legalCopy: LegalDocument?, legalSite: LegalDocument?) { (self.legalCopy, self.legalSite) = (legalCopy, legalSite) }
+
+    func legal(_ text: LegalText, language: String, offline: Bool) async throws -> LegalDocument {
+        legalCalls.append("\(text.rawValue) \(language) \(offline ? "offline" : "site")")
+        guard var found = offline ? legalCopy : legalSite else { throw ScannerError.cliNotFound }
+        found.text = text
+        found.language = language
+        return found
+    }
     private(set) var cleanedIDs: [[String]] = []
     private(set) var cleanOptions: [ScanOptions] = []
     private(set) var scans = 0
