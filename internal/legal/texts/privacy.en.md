@@ -35,8 +35,9 @@ GitHub handles those requests under its own privacy statement, and each git host
 ## This website {#site}
 
 - **Visits:** we use Google Analytics (Firebase) to count visits and clicks, such as a download or a copied command. It runs with consent denied: it saves no cookies and doesn't recognize you when you come back. Google receives the page, the browser, the kind of device and the approximate country. We don't use it for advertising.
+- **Speed:** Cloudflare, which hosts the site, measures visits and how fast the pages load, with a script of its own and no cookies. It receives the page, the one you came from, the browser, the loading times and the approximate country.
 - **Your choices:** the language and the theme you pick are saved in your browser only.
-- **Connection data:** Cloudflare, which hosts the site, processes data such as the IP address to deliver the pages and protect them from attacks.
+- **Connection data:** Cloudflare also processes data such as the IP address to deliver the pages and protect them from attacks.
 
 We rely on legitimate interest (LGPD, art. 7, IX) to count visits and keep the site safe. Google and Cloudflare may process this data outside Brazil, mostly in the United States, under the safeguards of article 33 of the LGPD. We don't sell data.
 
