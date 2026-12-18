@@ -41,7 +41,7 @@ final class MainWindowTests: XCTestCase {
         el(app, "check.wt-mac-app-sandbox").click()
         el(app, "category.clean").click()
         el(app, "sheet.confirm").waitToAppear()
-        XCTAssertTrue(app.staticTexts["Remove 1 items?"].exists)
+        XCTAssertTrue(app.staticTexts["Remove 1 item?"].exists)
         XCTAssertTrue(text(app, beginsWith: "mac-app-sandbox has 3 unpushed commits.").exists)
         el(app, "sheet.remove").click()
         el(app, "sheet.done").waitToAppear(timeout: 30)

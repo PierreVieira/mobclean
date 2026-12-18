@@ -82,7 +82,8 @@ final class AppEnvironment {
     private let updaterDelegate: UpdaterDelegate
     private var started = false
 
-    init(environment: [String: String] = ProcessInfo.processInfo.environment) {
+    init(environment launch: [String: String] = ProcessInfo.processInfo.environment) {
+        let environment = Self.hostedTests(launch)
         let defaults = Preferences.defaultsForLaunch(environment: environment)
         let preferences = Preferences(defaults: defaults)
         // e2e flows that aren't about onboarding start past it.
@@ -134,6 +135,18 @@ final class AppEnvironment {
         model.onScanFinished = { [weak self] report in Task { await self?.notifyFoundSpaceIfAsked(report) } }
         // For the app's life, not a window's: closing the window must not stop it.
         Task { await run() }
+    }
+
+    /// Unit tests hosted in the app (MobcleanViewTests) start it like a launch from
+    /// Finder. There it runs on fixtures that don't exist and preferences of its own, so
+    /// it never scans this Mac, reads its settings or asks macOS for anything.
+    static func hostedTests(_ environment: [String: String]) -> [String: String] {
+        guard environment["XCTestConfigurationFilePath"] != nil, environment["MOBCLEAN_FIXTURES"] == nil else { return environment }
+        var e = environment
+        e["MOBCLEAN_FIXTURES"] = FileManager.default.temporaryDirectory.appendingPathComponent("mobclean-hosted-tests-no-fixtures").path
+        e["MOBCLEAN_DEFAULTS_SUITE"] = "mobclean-hosted-tests"
+        e["MOBCLEAN_SKIP_ONBOARDING"] = "1"
+        return e
     }
 
     /// Runs for the app's life: the launch scan and background scans at the pace the
