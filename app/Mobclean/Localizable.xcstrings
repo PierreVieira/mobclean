@@ -5401,6 +5401,22 @@
         }
       }
     },
+    "mobclean.app didn’t answer. This is the copy on your Mac.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean.app no respondió. Esta es la copia que está en tu Mac."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean.app não respondeu. Esta é a cópia que está no seu Mac."
+          }
+        }
+      }
+    },
     "MORE TO REVIEW": {
       "localizations": {
         "es": {
@@ -6885,6 +6901,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ignorar só esconde o problema: o que a análise decide não muda."
+          }
+        }
+      }
+    },
+    "Privacy Policy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Política de privacidad"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Política de privacidade"
           }
         }
       }
@@ -8772,6 +8804,38 @@
         }
       }
     },
+    "Terms of Use": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Términos de uso"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termos de uso"
+          }
+        }
+      }
+    },
+    "Text": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto"
+          }
+        }
+      }
+    },
     "The ": {
       "localizations": {
         "es": {
@@ -9060,6 +9124,22 @@
         }
       }
     },
+    "This text couldn’t be opened": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo abrir este texto"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir este texto"
+          }
+        }
+      }
+    },
     "Tie emulators and simulators to tasks": {
       "localizations": {
         "es": {
@@ -9264,6 +9344,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alterações não salvas ganham backup antes."
+          }
+        }
+      }
+    },
+    "Updated on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizado el %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizado em %@"
           }
         }
       }

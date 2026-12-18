@@ -1,0 +1,12 @@
+{
+  "text": "privacy",
+  "language": "en",
+  "source": "site",
+  "title": "Privacy policy (fixture)",
+  "updated": "2026-12-18",
+  "blocks": [
+    {"type": "callout", "title": [{"text": "In short"}], "items": [[{"text": "The app works on "}, {"text": "your Mac", "bold": true}, {"text": "."}]]},
+    {"type": "section", "anchor": "who", "title": [{"text": "Who we are"}]},
+    {"type": "paragraph", "content": [{"text": "The "}, {"text": "mobclean", "code": true}, {"text": " command. See "}, {"text": "the license", "link": "/terms#license"}, {"text": "."}]}
+  ]
+}

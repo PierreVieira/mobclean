@@ -57,10 +57,12 @@ Before the first one, the app has to start Sparkle's updater and run the CLI it 
 1. Write the release notes: the `# What's new in <version>` section of each file in
    `packaging/metadata/`. The workflow fails if one is missing. The appcast shows them in the
    user's language, English otherwise.
-2. Actions → **release** → Run workflow, with the version and **publish off**. It tests, builds,
+2. Refresh the copy of the privacy policy and the terms, if the site's changed
+   ([legal.md](legal.md#refreshing-the-copy)).
+3. Actions → **release** → Run workflow, with the version and **publish off**. It tests, builds,
    signs, notarizes, staples and checks everything, then keeps the zip, appcast, CLI tarballs,
    casks and screenshots as workflow artifacts. Install the zip on a Mac and try it.
-3. Run it again from `main` with **publish on** (it refuses any other branch). It tags
+4. Run it again from `main` with **publish on** (it refuses any other branch). It tags
    `v<version>`, has GoReleaser publish the release with the CLI and push the `mobclean-cli`
    cask, puts the app's zip and appcast on the release, and pushes the `mobclean` cask. For the
    minute between the release and the app's zip, Sparkle finds no appcast and offers nothing.

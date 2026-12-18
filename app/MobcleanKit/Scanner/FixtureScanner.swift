@@ -12,6 +12,8 @@ import Foundation
 /// - `recreate.json`, or `recreate-error.txt`: the result of recreating a device.
 /// - `restore.json`, or `restore-error.txt`: the result of restoring a worktree. With
 ///   `--branch` (a new branch) the error file is skipped, as the CLI's advice says.
+/// - `privacy.json` and `terms.json`: what `privacy --json` and `terms --json` print, in
+///   every language. Missing: they can't be read.
 /// - `disk.json`: the volume's name, free and total bytes. Missing: 257 of 994 GB free.
 /// - `system.json`: `{"github": GitHubStatus, "tools": ToolsStatus, "folders": {path: repositories}}`.
 ///   Missing: gh signed in as "octocat", Xcode 27.3, the Android SDK and Spotlight found,
@@ -119,6 +121,15 @@ public actor FixtureScanner: ScannerClient {
                                              category: r.isAndroid ? "Android emulators" : "iOS simulators",
                                              name: r.name, path: r.path), at: 0)
         return r
+    }
+
+    public func legal(_ text: LegalText, language: String, offline: Bool) async throws -> LegalDocument {
+        guard let data = try readIfPresent("\(text.rawValue).json") else {
+            throw ScannerError.fixture("no \(text.rawValue).json in \(directory.lastPathComponent)")
+        }
+        var document = try JSONDecoder().decode(LegalDocument.self, from: data)
+        document.language = language
+        return document
     }
 
     public func diskSpace() async -> DiskSpace? {

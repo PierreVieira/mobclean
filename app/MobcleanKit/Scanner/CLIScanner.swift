@@ -159,6 +159,16 @@ public struct CLIScanner: ScannerClient {
         return text.split(separator: " ").last.map(String.init)
     }
 
+    public func legal(_ text: LegalText, language: String, offline: Bool) async throws -> LegalDocument {
+        let out = try await run([text.rawValue, "--json", "--lang", language] + (offline ? ["--offline"] : []))
+        guard out.status == 0 else { throw Self.failure(out) }
+        do {
+            return try JSONDecoder().decode(LegalDocument.self, from: out.stdout)
+        } catch {
+            throw ScannerError.unreadableOutput(String(describing: error))
+        }
+    }
+
     public func diskSpace() async -> DiskSpace? {
         DiskSpace.of(URL(fileURLWithPath: locator.environment["HOME"] ?? NSHomeDirectory()))
     }

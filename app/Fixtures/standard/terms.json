@@ -1,0 +1,11 @@
+{
+  "text": "terms",
+  "language": "en",
+  "source": "release",
+  "title": "Terms of use (fixture)",
+  "updated": "2026-12-18",
+  "blocks": [
+    {"type": "section", "anchor": "license", "title": [{"text": "The license"}]},
+    {"type": "paragraph", "content": [{"text": "Under the "}, {"text": "MIT license", "link": "https://github.com/PierreVieira/mobclean/blob/main/LICENSE"}, {"text": "."}]}
+  ]
+}

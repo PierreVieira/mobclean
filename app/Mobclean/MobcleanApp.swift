@@ -20,7 +20,21 @@ struct MobcleanApp: App {
                 .environment(app)
         }
         .defaultSize(width: 1280, height: 820)
-        .commands { UpdateCommands(updates: app.updates) }
+        .commands {
+            UpdateCommands(updates: app.updates)
+            LegalCommands(model: app.legal)
+        }
+
+        // Never opened by macOS at launch: opening it asks mobclean.app for the text.
+        Window("Privacy Policy", id: WindowID.legal) {
+            LegalView()
+                .appLanguage(app.preferences.language)
+                .environment(app.legal)
+        }
+        .defaultSize(width: 720, height: 760)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
 
         MenuBarExtra(isInserted: $prefs.showInMenuBar) {
             MenuBarPanel()
@@ -46,6 +60,7 @@ struct MobcleanApp: App {
 
 enum WindowID {
     static let main = "main"
+    static let legal = "legal"
 }
 
 /// The main window's content: onboarding until it's done, then the main window.
@@ -78,6 +93,8 @@ final class AppEnvironment {
     let tokens: any TokenStore
     let model: AppModel
     let onboarding: OnboardingModel
+    /// The privacy policy and the terms, read only when the user opens them.
+    let legal: LegalModel
     /// Notifications as macOS has them; a fixture in tests, so they never ask macOS.
     let notifications: any NotificationAuthorizing
     /// The main window's one-time "turn notifications on?".
@@ -120,6 +137,7 @@ final class AppEnvironment {
         self.preferences = preferences
         self.tokens = tokens
         model = AppModel(scanner: scanner, preferences: preferences)
+        legal = LegalModel(scanner: scanner)
         let quiet = fixtures || environment["MOBCLEAN_DEFAULTS_SUITE"] != nil
         let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let delegate = UpdaterDelegate(current: current)

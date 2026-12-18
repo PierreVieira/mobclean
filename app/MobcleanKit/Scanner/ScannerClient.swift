@@ -197,6 +197,10 @@ public protocol ScannerClient: Sendable {
     func tools() async -> ToolsStatus
     /// The CLI's version, as `mobclean version` prints it.
     func cliVersion() async -> String?
+    /// The privacy policy or the terms, in one of `AppLocale.supported`. Asks mobclean.app
+    /// for the current text, so call it only when the user opens one; `offline` reads the
+    /// copy on this Mac.
+    func legal(_ text: LegalText, language: String, offline: Bool) async throws -> LegalDocument
     /// Whether `mobclean` in Terminal is this app's CLI.
     func terminalCommand() async -> TerminalCommandStatus
     /// What tells this very link from one made later at the same path (Homebrew's cask
