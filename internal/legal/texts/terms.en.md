@@ -56,4 +56,4 @@ These terms follow the laws of Brazil. If you are a consumer, any dispute is set
 
 When these terms change, we update the date at the top. Every earlier version stays in the site's public history on GitHub.
 
-Questions: [open an issue on GitHub](https://github.com/PierreVieira/mobclean/issues).
+Questions: [quare.software@gmail.com](mailto:quare.software@gmail.com). For bugs and ideas, [open an issue on GitHub](https://github.com/PierreVieira/mobclean/issues).

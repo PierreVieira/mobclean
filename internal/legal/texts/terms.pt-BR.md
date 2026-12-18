@@ -56,4 +56,4 @@ Estes termos seguem as leis do Brasil. Se você é consumidor, qualquer disputa 
 
 Quando estes termos mudam, atualizamos a data no topo. Todas as versões anteriores ficam no histórico público do site, no GitHub.
 
-Dúvidas: [abra uma issue no GitHub](https://github.com/PierreVieira/mobclean/issues).
+Dúvidas: [quare.software@gmail.com](mailto:quare.software@gmail.com). Para erros e ideias, [abra uma issue no GitHub](https://github.com/PierreVieira/mobclean/issues).
