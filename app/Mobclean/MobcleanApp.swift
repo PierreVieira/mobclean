@@ -12,7 +12,7 @@ struct MobcleanApp: App {
         @Bindable var prefs = app.preferences
         Window("mobclean", id: WindowID.main) {
             RootView()
-                .environment(\.locale, AppLocale.locale(for: app.preferences.language))
+                .appLanguage(app.preferences.language)
                 .environment(app.model)
                 .environment(app.onboarding)
                 .environment(app.preferences)
@@ -22,7 +22,7 @@ struct MobcleanApp: App {
 
         MenuBarExtra(isInserted: $prefs.showInMenuBar) {
             MenuBarPanel()
-                .environment(\.locale, AppLocale.locale(for: app.preferences.language))
+                .appLanguage(app.preferences.language)
                 .environment(app.model)
         } label: {
             MenuBarIconView(style: app.preferences.menuBarIcon, busy: app.model.isScanning || app.model.isCleaning,
@@ -32,7 +32,7 @@ struct MobcleanApp: App {
 
         Settings {
             SettingsView()
-                .environment(\.locale, AppLocale.locale(for: app.preferences.language))
+                .appLanguage(app.preferences.language)
                 .environment(app.model)
                 .environment(app.onboarding)
                 .environment(app.preferences)
@@ -88,6 +88,8 @@ final class AppEnvironment {
         if environment["MOBCLEAN_SKIP_ONBOARDING"] == "1" { preferences.onboarded = true }
         // e2e: start in a language.
         if let lang = environment["MOBCLEAN_LANGUAGE"].flatMap(AppLanguage.init(rawValue:)) { preferences.language = lang }
+        AppLocale.apply(preferences.language)
+        preferences.onLanguageChange = { AppLocale.apply($0) }
         let fixtures = ScannerFactory.usesFixtures(environment: environment)
         // Tests and fixtures never touch the real Keychain.
         let tokens: any TokenStore = fixtures || environment["MOBCLEAN_DEFAULTS_SUITE"] != nil ? MemoryTokenStore() : KeychainTokenStore()
@@ -308,5 +310,13 @@ final class UpdaterDelegate: NSObject, SPUUpdaterDelegate, @MainActor SPUStandar
             handler()
         }
         return true
+    }
+}
+
+extension View {
+    /// The app's language on a scene: SwiftUI's Text follows the locale, and the views
+    /// are built again so the strings made in code (appString, sizes) follow too.
+    func appLanguage(_ language: AppLanguage) -> some View {
+        environment(\.locale, AppLocale.locale(for: language)).id(language)
     }
 }

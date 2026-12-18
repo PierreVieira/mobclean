@@ -25,9 +25,10 @@ struct RenderViews {
     }
 
     @Test func portuguese() async throws {
-        let before = AppLocale.current
-        AppLocale.current = Locale(identifier: "pt-BR")
-        defer { AppLocale.current = before }
+        try await AppLocale.$override.withValue("pt-BR") { try await portugueseScreens() }
+    }
+
+    func portugueseScreens() async throws {
         let model = PreviewData.model()
         await model.scan()
         model.acknowledgeScan()

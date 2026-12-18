@@ -202,7 +202,7 @@ private struct ConfirmRestore: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Restore \(record.name)?").font(.headline)
-            Text("It comes back as a new worktree, on its branch, with the work you hadn’t committed, as it was \(record.time.formatted(date: .abbreviated, time: .omitted)).")
+            Text("It comes back as a new worktree, on its branch, with the work you hadn’t committed, as it was \(record.time.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: AppLocale.current))).")
                 .foregroundStyle(.secondary)
         }
         .containerID("restore.confirm")
@@ -452,7 +452,7 @@ struct WhatsNewSheet: View {
                 Text("What’s new in mobclean \(notes.version)").font(.title2.bold())
                 Group {
                     if let date = notes.date {
-                        Text("You have \(notes.current) · released \(date.formatted(date: .long, time: .omitted))")
+                        Text("You have \(notes.current) · released \(date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: AppLocale.current)))")
                     } else {
                         Text("You have \(notes.current)")
                     }

@@ -194,10 +194,16 @@ struct ItemDetailPane: View {
 
     private func factRows(_ f: ItemDetails) -> [(LocalizedStringKey, String)] {
         var rows: [(LocalizedStringKey, String)] = []
+        let locale = AppLocale.current
         if let pr = f.pr {
             var text = "#\(pr.number)"
-            if let state = pr.state { text += " · " + state.lowercased() }
-            if let merged = pr.mergedAt { text += " " + merged.formatted(.dateTime.month(.abbreviated).day()) }
+            switch pr.state {
+            case "OPEN": text += " · " + appString("open")
+            case "MERGED": text += " · " + appString("merged")
+            case "CLOSED": text += " · " + appString("closed")
+            default: break
+            }
+            if let merged = pr.mergedAt { text += " " + merged.formatted(.dateTime.month(.abbreviated).day().locale(locale)) }
             rows.append(("Pull request", text))
         }
         if let b = f.branch { rows.append(("Branch", b)) }
@@ -205,8 +211,8 @@ struct ItemDetailPane: View {
         if let n = f.commitsAfterMerge, n > 0 { rows.append(("After the merge", appString("\(n) commits, not pushed"))) }
         else if let n = f.unpushed, n > 0, f.pr?.state != "MERGED" { rows.append(("Unpushed", appString("\(n) commits"))) }
         if let n = f.uncommitted { rows.append(("Uncommitted", n == 0 ? appString("None") : appString("\(n) files"))) }
-        if let d = f.lastActive { rows.append(("Last active", d.formatted(.relative(presentation: .named)))) }
-        if let d = f.lastUsed { rows.append(("Last used", d.formatted(.relative(presentation: .named)))) }
+        if let d = f.lastActive { rows.append(("Last active", d.formatted(.relative(presentation: .named).locale(locale)))) }
+        if let d = f.lastUsed { rows.append(("Last used", d.formatted(.relative(presentation: .named).locale(locale)))) }
         if let v = f.version { rows.append(("Version", v)) }
         if let p = f.project { rows.append(("Project", p)) }
         rows.append(("Size", ByteFormat.string(item.bytes)))
@@ -236,8 +242,9 @@ enum ReasonText {
         case "pr_merged" where f.pr != nil: return appString("PR \(pr) merged")
         case "pr_open" where f.pr != nil: return appString("PR \(pr) open")
         case "pr_closed" where f.pr != nil: return appString("PR \(pr) closed without merging")
-        case "commits_after_merge":
+        case "commits_after_merge" where f.pr != nil:
             return appString("PR \(pr) merged, but \(f.commitsAfterMerge ?? 0) commits were made after it")
+        case "commits_after_merge": return appString("\(f.commitsAfterMerge ?? 0) commits made after the merge")
         case "unpushed_commits": return appString("\(f.unpushed ?? 0) unpushed commits, no PR")
         case "uncommitted_changes": return appString("Uncommitted changes")
         case "pushed_no_pr": return appString("Pushed, but no PR")
@@ -263,7 +270,29 @@ enum ReasonText {
         case "image_unused": return appString("No emulator uses it")
         case "older_app_copy": return appString("An older copy of an app you have")
         case "studio_old_settings": return appString("Settings of a version you upgraded from")
-        case "tasks_off": return item.reason
+        case "tasks_off": return appString("Tying devices to tasks is off")
+        case "task_gone": return appString("Nothing is left of its task")
+        case "task_pr_closed" where f.pr != nil: return appString("Its task’s PR \(pr) was closed")
+        case "task_done": return appString("Its task’s worktree goes in this clean")
+        case "task_branch": return appString("Its task’s branch still exists")
+        case "task_unknown": return appString("Its task has no worktree and no PR")
+        case "restored": return appString("You restored it")
+        case "leftover_empty": return appString("An empty folder git no longer tracks")
+        case "leftover_files": return appString("A folder with files that isn’t a worktree")
+        case "git_unreadable": return appString("git couldn’t count its changes")
+        case "simulator_unavailable": return appString("Unavailable: its runtime isn’t installed")
+        case "idle_no_record": return appString("Holds data, with no record of its last use")
+        case "never_booted": return appString("Never booted")
+        case "idle_check_off", "no_usage_info", "last_use_unreadable": return appString("Its last use isn’t known")
+        case "runtime_unused": return appString("No simulator uses this runtime")
+        case "devicesupport_old": return appString("An older system of this device model")
+        case "app_running": return appString("It is running")
+        case "studio_old_caches": return appString("Caches of a version you upgraded from")
+        case "studio_old_logs": return appString("Logs of a version you upgraded from")
+        case "gradle_recent_run": return appString("No known project uses it, but it ran lately")
+        case "gradle_processes_unknown": return appString("No known project uses it; processes couldn’t be read")
+        case "agent_recording": return appString("Browser recordings of an agent")
+        case "agent_backup": return appString("An old backup of an agent")
         default: return item.reason.prefix(1).uppercased() + item.reason.dropFirst()
         }
     }

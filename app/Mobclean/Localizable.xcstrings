@@ -587,6 +587,22 @@
         }
       }
     },
+    "%lld commits made after the merge": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld commits hechos después de la fusión"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld commits feitos depois do merge"
+          }
+        }
+      }
+    },
     "%lld commits, not pushed": {
       "localizations": {
         "es": {
@@ -1133,6 +1149,22 @@
         }
       }
     },
+    "A folder with files that isn’t a worktree": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una carpeta con archivos que no es un worktree"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma pasta com arquivos que não é um worktree"
+          }
+        }
+      }
+    },
     "A fresh, empty %@ with the same settings. mobclean keeps it until you remove it.": {
       "localizations": {
         "es": {
@@ -1469,6 +1501,22 @@
         }
       }
     },
+    "An empty folder git no longer tracks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una carpeta vacía que git ya no sigue"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma pasta vazia que o git não acompanha mais"
+          }
+        }
+      }
+    },
     "An item being removed is always finished, so nothing is left half deleted. You can close this; cleaning goes on in the menu bar.": {
       "localizations": {
         "es": {
@@ -1481,6 +1529,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Um item sendo removido é sempre terminado, então nada fica apagado pela metade. Você pode fechar isto; a limpeza continua na barra de menus."
+          }
+        }
+      }
+    },
+    "An old backup of an agent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una copia antigua de un agente"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um backup antigo de um agente"
           }
         }
       }
@@ -1513,6 +1577,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uma cópia antiga de um app do qual você tem uma versão mais nova."
+          }
+        }
+      }
+    },
+    "An older system of this device model": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un sistema más antiguo de este modelo de dispositivo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um sistema mais antigo deste modelo de dispositivo"
           }
         }
       }
@@ -1741,6 +1821,22 @@
         }
       }
     },
+    "Browser recordings of an agent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabaciones del navegador de un agente"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravações de navegador de um agente"
+          }
+        }
+      }
+    },
     "CONNECTED": {
       "localizations": {
         "es": {
@@ -1753,6 +1849,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "CONECTADO"
+          }
+        }
+      }
+    },
+    "Caches of a version you upgraded from": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cachés de una versión que actualizaste"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches de uma versão que você atualizou"
           }
         }
       }
@@ -1774,6 +1886,7 @@
       }
     },
     "Changes right away, no restart.": {
+      "extractionState": "stale",
       "localizations": {
         "es": {
           "stringUnit": {
@@ -1785,6 +1898,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Muda na hora, sem reiniciar."
+          }
+        }
+      }
+    },
+    "Changes right away. The menus in the menu bar follow the next time mobclean opens.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia al instante. Los menús de la barra de menús cambian la próxima vez que se abra mobclean."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muda na hora. Os menus da barra de menus mudam na próxima vez que o mobclean abrir."
           }
         }
       }
@@ -2982,6 +3111,22 @@
         }
       }
     },
+    "Holds data, with no record of its last use": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiene datos, sin registro de su último uso"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem dados, sem registro do último uso"
+          }
+        }
+      }
+    },
     "In progress": {
       "localizations": {
         "es": {
@@ -3142,6 +3287,22 @@
         }
       }
     },
+    "It is running": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se está ejecutando"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está rodando"
+          }
+        }
+      }
+    },
     "It is running now.": {
       "localizations": {
         "es": {
@@ -3286,6 +3447,22 @@
         }
       }
     },
+    "Its last use isn’t known": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su último uso no se conoce"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O último uso é desconhecido"
+          }
+        }
+      }
+    },
     "Its own": {
       "localizations": {
         "es": {
@@ -3414,6 +3591,22 @@
         }
       }
     },
+    "Its task has no worktree and no PR": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su tarea no tiene worktree ni PR"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tarefa não tem worktree nem PR"
+          }
+        }
+      }
+    },
     "Its task is still open": {
       "localizations": {
         "es": {
@@ -3458,6 +3651,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "O PR %@ da tarefa foi mesclado"
+          }
+        }
+      }
+    },
+    "Its task’s PR %@ was closed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PR %@ de su tarea se cerró"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PR %@ da tarefa foi fechado"
+          }
+        }
+      }
+    },
+    "Its task’s branch still exists": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La rama de su tarea aún existe"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O branch da tarefa ainda existe"
+          }
+        }
+      }
+    },
+    "Its task’s worktree goes in this clean": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El worktree de su tarea se va en esta limpieza"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O worktree da tarefa sai nesta limpeza"
           }
         }
       }
@@ -3798,6 +4039,22 @@
         }
       }
     },
+    "Logs of a version you upgraded from": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registros de una versión que actualizaste"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs de uma versão que você atualizou"
+          }
+        }
+      }
+    },
     "Looking at Xcode: DerivedData, DeviceSupport, archives": {
       "localizations": {
         "es": {
@@ -4022,6 +4279,22 @@
         }
       }
     },
+    "Never booted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca arrancado"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca iniciado"
+          }
+        }
+      }
+    },
     "New branch name": {
       "localizations": {
         "es": {
@@ -4150,6 +4423,38 @@
         }
       }
     },
+    "No known project uses it, but it ran lately": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún proyecto conocido la usa, pero se ejecutó hace poco"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum projeto conhecido usa, mas rodou recentemente"
+          }
+        }
+      }
+    },
+    "No known project uses it; processes couldn’t be read": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún proyecto conocido la usa; no se pudieron leer los procesos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum projeto conhecido usa; não foi possível ler os processos"
+          }
+        }
+      }
+    },
     "No prefix: mobclean matches device names to task names on its own.": {
       "localizations": {
         "es": {
@@ -4214,6 +4519,22 @@
         }
       }
     },
+    "No simulator uses this runtime": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún simulador usa este runtime"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum simulador usa este runtime"
+          }
+        }
+      }
+    },
     "None": {
       "localizations": {
         "es": {
@@ -4267,7 +4588,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No ligado a una tarea"
+            "value": "No vinculado a una tarea"
           }
         },
         "pt-BR": {
@@ -4283,7 +4604,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No está ligado a una tarea y nadie lo arranca desde hace mucho."
+            "value": "No está vinculado a una tarea y nadie lo arranca desde hace mucho."
           }
         },
         "pt-BR": {
@@ -4299,7 +4620,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No está ligado a una tarea: un emulador que creaste tú."
+            "value": "No está vinculado a una tarea: un emulador que creaste tú."
           }
         },
         "pt-BR": {
@@ -4354,6 +4675,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nada aqui."
+          }
+        }
+      }
+    },
+    "Nothing is left of its task": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No queda nada de su tarea"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não sobrou nada da tarefa"
           }
         }
       }
@@ -4721,7 +5058,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo los que no están ligados a una tarea. Siempre para tu revisión."
+            "value": "Solo los que no están vinculados a una tarea. Siempre para tu revisión."
           }
         },
         "pt-BR": {
@@ -6858,7 +7195,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ligar emuladores y simuladores a tareas"
+            "value": "Vincular emuladores y simuladores a tareas"
           }
         },
         "pt-BR": {
@@ -6929,6 +7266,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tentar de Novo"
+          }
+        }
+      }
+    },
+    "Tying devices to tasks is off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vincular dispositivos a tareas está desactivado"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligar dispositivos a tarefas está desligado"
+          }
+        }
+      }
+    },
+    "Unavailable: its runtime isn’t installed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No disponible: su runtime no está instalado"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indisponível: o runtime não está instalado"
           }
         }
       }
@@ -7667,6 +8036,22 @@
         }
       }
     },
+    "You restored it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo restauraste tú"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você o restaurou"
+          }
+        }
+      }
+    },
     "Your Mac is clean": {
       "localizations": {
         "es": {
@@ -7720,7 +8105,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tuyos, no ligados a una tarea"
+            "value": "Tuyos, no vinculados a una tarea"
           }
         },
         "pt-BR": {
@@ -7743,6 +8128,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "e mais %lld itens, todos mesclados ou refazíveis ·"
+          }
+        }
+      }
+    },
+    "closed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cerrado"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fechado"
           }
         }
       }
@@ -7792,6 +8193,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "O gh está sem login. Rode gh auth login no Terminal e volte."
+          }
+        }
+      }
+    },
+    "git couldn’t count its changes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "git no pudo contar sus cambios"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O git não conseguiu contar as alterações"
           }
         }
       }
@@ -7988,6 +8405,22 @@
         }
       }
     },
+    "merged": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fusionado"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mesclado"
+          }
+        }
+      }
+    },
     "mobclean": {
       "localizations": {
         "es": {
@@ -8178,6 +8611,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "versões antigas de toolchains"
+          }
+        }
+      }
+    },
+    "open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "abierto"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aberto"
           }
         }
       }

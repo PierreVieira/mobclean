@@ -273,7 +273,8 @@ func appString(_ value: String.LocalizationValue) -> String {
     localizedString(value, in: .main)
 }
 
-/// A string resource in the language picked in Settings.
+/// A plain string resource (a key, no interpolation, the main table) in the language
+/// picked in Settings: what SidebarSection's titles are.
 func appString(resource: LocalizedStringResource) -> String {
-    localizedString(resource.key.isEmpty ? "" : String.LocalizationValue(resource.key), in: .main)
+    localizedString(String.LocalizationValue(resource.key), in: .main)
 }

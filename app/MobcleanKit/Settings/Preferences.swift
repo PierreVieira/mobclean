@@ -47,8 +47,9 @@ public final class Preferences {
     public var language: AppLanguage {
         didSet {
             defaults.set(language.rawValue, forKey: Key.language)
-            AppLocale.current = AppLocale.locale(for: language)
-            // macOS reads the app's languages at launch: the change shows after a restart.
+            // The app's own strings change at once (the app applies it); AppKit's menus
+            // read AppleLanguages at launch, so they follow at the next one.
+            onLanguageChange?(language)
             if language == .system {
                 defaults.removeObject(forKey: "AppleLanguages")
             } else {
@@ -56,6 +57,8 @@ public final class Preferences {
             }
         }
     }
+    /// Told when the language changes, before the views that show it are built again.
+    public var onLanguageChange: ((AppLanguage) -> Void)?
     /// Folders whose git repositories are scanned, as the user typed or picked them.
     public var projectFolders: [String] { didSet { defaults.set(projectFolders, forKey: Key.projectFolders) } }
     /// Devices named after a task go when the task is done.
@@ -124,9 +127,7 @@ public final class Preferences {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         onboarded = defaults.bool(forKey: Key.onboarded)
-        let language = AppLanguage(rawValue: defaults.string(forKey: Key.language) ?? "") ?? .system
-        self.language = language
-        AppLocale.current = AppLocale.locale(for: language)
+        language = AppLanguage(rawValue: defaults.string(forKey: Key.language) ?? "") ?? .system
         projectFolders = defaults.stringArray(forKey: Key.projectFolders) ?? []
         tieDevicesToTasks = defaults.object(forKey: Key.tieDevices) as? Bool ?? true
         devicePrefixes = defaults.stringArray(forKey: Key.devicePrefixes) ?? []

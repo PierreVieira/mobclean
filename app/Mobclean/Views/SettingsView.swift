@@ -65,7 +65,7 @@ private struct GeneralPane: View {
                     Text(verbatim: "Español").tag(AppLanguage.spanish)
                 } label: {
                     Text("Language")
-                    Text("Changes right away, no restart.")
+                    Text("Changes right away. The menus in the menu bar follow the next time mobclean opens.")
                 }
                 .accessibilityIdentifier("settings.language")
             }
@@ -106,7 +106,7 @@ private struct UpdatesSection: View {
         }
         Group {
             if let last = app.updates.lastCheck {
-                Text("Last checked \(last.formatted(.relative(presentation: .named))). Installed with Homebrew? `brew upgrade` works too.")
+                Text("Last checked \(last.formatted(.relative(presentation: .named).locale(AppLocale.current))). Installed with Homebrew? `brew upgrade` works too.")
             } else {
                 Text("Installed with Homebrew? `brew upgrade` works too.")
             }

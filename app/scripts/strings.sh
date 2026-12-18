@@ -8,16 +8,29 @@ set -eu
 mode="$1"
 dd="$2"
 here="$(cd "$(dirname "$0")/.." && pwd)"
-app_data=$(find "$dd" -name '*.stringsdata' -path '*Mobclean.build/*/Mobclean.build/*')
-kit_data=$(find "$dd" -name '*.stringsdata' -path '*MobcleanKit.build/*')
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+find "$dd" -name '*.stringsdata' -path '*Mobclean.build/*/Mobclean.build/*' > "$tmp/app.list"
+find "$dd" -name '*.stringsdata' -path '*MobcleanKit.build/*' > "$tmp/kit.list"
+if [ ! -s "$tmp/app.list" ] || [ ! -s "$tmp/kit.list" ]; then
+  echo "strings: no .stringsdata in $dd; build first" >&2
+  exit 1
+fi
+# sync <catalog> <list of .stringsdata files>; paths may hold spaces.
+sync() {
+  catalog="$1"
+  list="$2"
+  set --
+  while IFS= read -r f; do set -- "$@" "$f"; done < "$list"
+  xcrun xcstringstool sync "$catalog" --stringsdata "$@"
+}
 if [ "$mode" = sync ]; then
-  xcrun xcstringstool sync "$here/Mobclean/Localizable.xcstrings" --stringsdata $app_data
-  xcrun xcstringstool sync "$here/MobcleanKit/Localizable.xcstrings" --stringsdata $kit_data
+  sync "$here/Mobclean/Localizable.xcstrings" "$tmp/app.list"
+  sync "$here/MobcleanKit/Localizable.xcstrings" "$tmp/kit.list"
   exit 0
 fi
-tmp="$(mktemp -d)"
 cp "$here/Mobclean/Localizable.xcstrings" "$tmp/app.xcstrings"
 cp "$here/MobcleanKit/Localizable.xcstrings" "$tmp/kit.xcstrings"
-xcrun xcstringstool sync "$tmp/app.xcstrings" --stringsdata $app_data
-xcrun xcstringstool sync "$tmp/kit.xcstrings" --stringsdata $kit_data
+sync "$tmp/app.xcstrings" "$tmp/app.list"
+sync "$tmp/kit.xcstrings" "$tmp/kit.list"
 python3 -I "$here/scripts/check_translations.py" "$tmp/app.xcstrings" "$tmp/kit.xcstrings"
