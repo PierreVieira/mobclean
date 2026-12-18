@@ -12,7 +12,7 @@ final class NotificationTests: XCTestCase {
         let app = AppHarness.launch(fixture: "standard", extraEnvironment: suite)
         let question = app.staticTexts["Turn on notifications?"]
         XCTAssertTrue(question.waitForExistence(timeout: 10))
-        app.buttons["Not Now"].click()
+        app.buttons["notifications.notNow"].firstMatch.click()
         XCTAssertTrue(question.waitForNonExistence(timeout: 5))
         app.terminate()
 
@@ -28,9 +28,10 @@ final class NotificationTests: XCTestCase {
         let app = AppHarness.launch(fixture: "standard", extraEnvironment: ["MOBCLEAN_NOTIFICATIONS": "denied"])
         defer { app.terminate() }
         XCTAssertTrue(app.staticTexts["Notifications are off for mobclean"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Open System Settings"].exists)
+        XCTAssertTrue(app.buttons["notifications.allow"].firstMatch.exists)
+        XCTAssertTrue(app.shows("Open System Settings"))
         // Not clicked: it would open the real System Settings.
-        app.buttons["Not Now"].click()
+        app.buttons["notifications.notNow"].firstMatch.click()
     }
 
     @MainActor

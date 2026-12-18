@@ -13,6 +13,7 @@ struct MobcleanApp: App {
         Window("mobclean", id: WindowID.main) {
             RootView()
                 .appLanguage(app.preferences.language)
+                .environment(\.notifications, app.notifications)
                 .environment(app.model)
                 .environment(app.onboarding)
                 .environment(app.preferences)
@@ -34,6 +35,7 @@ struct MobcleanApp: App {
         Settings {
             SettingsView()
                 .appLanguage(app.preferences.language)
+                .environment(\.notifications, app.notifications)
                 .environment(app.model)
                 .environment(app.onboarding)
                 .environment(app.preferences)
@@ -76,8 +78,12 @@ final class AppEnvironment {
     let tokens: any TokenStore
     let model: AppModel
     let onboarding: OnboardingModel
+    /// Notifications as macOS has them; a fixture in tests, so they never ask macOS.
+    let notifications: any NotificationAuthorizing
     /// The main window's one-time "turn notifications on?".
     let notificationPrompt: NotificationPrompt
+    /// Tests and fixtures post nothing.
+    private let postsNotifications: Bool
     /// Sparkle, in release builds outside tests and fixtures.
     let updater: SPUStandardUpdaterController?
     /// The updater's state, observed: Settings, the update banner and the app menu use it.
@@ -133,8 +139,9 @@ final class AppEnvironment {
         delegate.onNotes = { [weak model] notes in model?.whatsNew = notes }
         onboarding = OnboardingModel(preferences: preferences, scanner: scanner, deviceFlow: flow, tokens: tokens)
         // Tests and fixtures never show macOS's notification prompt.
-        notificationPrompt = NotificationPrompt(preferences: preferences,
-                                                authorizer: quiet ? FixtureNotifications(environment: environment) : SystemNotifications())
+        notifications = quiet ? FixtureNotifications(environment: environment) : SystemNotifications()
+        notificationPrompt = NotificationPrompt(preferences: preferences, authorizer: notifications)
+        postsNotifications = !quiet
         delegate.isBusy = { [weak model] in model.map { $0.isScanning || $0.isCleaning } ?? false }
         applyAppearance()
         trackChoices()
@@ -209,10 +216,10 @@ final class AppEnvironment {
                      body: appString("\(summary.removeCount) items. Open mobclean to clean them."))
     }
 
-    /// Posts a notification, if the user allowed them (provisionally too).
+    /// Posts a notification, if the user allowed them.
     private func notify(id: String, title: String, body: String) async {
+        guard postsNotifications, await notifications.status() == .authorized else { return }
         let center = UNUserNotificationCenter.current()
-        guard [.authorized, .provisional].contains(await center.notificationSettings().authorizationStatus) else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -365,11 +372,15 @@ extension View {
     }
 }
 
-/// macOS's notification settings for mobclean. Provisional counts as on.
+/// macOS's notification settings for mobclean: the one place that says what "on" is
+/// (provisional counts) and asks for them.
 struct SystemNotifications: NotificationAuthorizing {
+    /// System Settings > Notifications.
+    static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!
+
     func status() async -> NotificationStatus {
         switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
-        case .authorized, .provisional, .ephemeral: .authorized
+        case .authorized, .provisional: .authorized
         case .denied: .denied
         default: .notDetermined
         }
@@ -381,26 +392,32 @@ struct SystemNotifications: NotificationAuthorizing {
     }
 }
 
-/// The question itself, the first time the main window opens after onboarding.
+extension EnvironmentValues {
+    /// Where views ask about notifications: the app's (a fixture in tests).
+    @Entry var notifications: any NotificationAuthorizing = SystemNotifications()
+}
+
+/// The question itself, the first time the main window opens after onboarding, once
+/// no sheet is open (What's New, the clean, a restore): an alert over a sheet may never
+/// show.
 struct NotificationQuestion: ViewModifier {
     let prompt: NotificationPrompt
+    @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
 
     func body(content: Content) -> some View {
+        let free = !model.showsCleanSheet && model.historyAction == .idle && model.whatsNew == nil
         content
             .task { await prompt.check() }
-            .alert(prompt.shown == .denied ? "Notifications are off for mobclean" : "Turn on notifications?",
-                   isPresented: Binding(get: { prompt.shown != nil }, set: { if !$0 { prompt.notNow() } })) {
-                Button(prompt.shown == .denied ? "Open System Settings" : "Allow") {
-                    switch prompt.allow() {
-                    case .askMacOS: Task { _ = await prompt.request() }
-                    case .openSystemSettings:
-                        openURL(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
-                    case .none: break
-                    }
+            .alert(prompt.question == .denied ? "Notifications are off for mobclean" : "Turn on notifications?",
+                   isPresented: Binding(get: { prompt.isAsking && free }, set: { if !$0 { prompt.notNow() } })) {
+                Button(prompt.question == .denied ? "Open System Settings" : "Allow") {
+                    if prompt.allow() == .openSystemSettings { openURL(SystemNotifications.settingsURL) }
                 }
                 .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("notifications.allow")
                 Button("Not Now", role: .cancel) { prompt.notNow() }
+                    .accessibilityIdentifier("notifications.notNow")
             } message: {
                 Text("mobclean tells you when free space runs low and when there’s space to free. You can change this later in Settings > Notifications.")
             }

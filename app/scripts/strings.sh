@@ -29,10 +29,15 @@ if [ "$mode" = sync ]; then
   sync "$here/MobcleanKit/Localizable.xcstrings" "$tmp/kit.list"
   exit 0
 fi
-cp "$here/Mobclean/Localizable.xcstrings" "$tmp/app.xcstrings"
-cp "$here/MobcleanKit/Localizable.xcstrings" "$tmp/kit.xcstrings"
-sync "$tmp/app.xcstrings" "$tmp/app.list"
-sync "$tmp/kit.xcstrings" "$tmp/kit.list"
-# The catalogs as committed too: a sync can drop a new entry that has no translation yet.
-python3 -I "$here/scripts/check_translations.py" "$tmp/app.xcstrings" "$tmp/kit.xcstrings" \
-  "$here/Mobclean/Localizable.xcstrings" "$here/MobcleanKit/Localizable.xcstrings"
+# The copies keep the name Localizable.xcstrings: the sync takes the table from it.
+mkdir "$tmp/app" "$tmp/kit"
+cp "$here/Mobclean/Localizable.xcstrings" "$tmp/app/Localizable.xcstrings"
+cp "$here/MobcleanKit/Localizable.xcstrings" "$tmp/kit/Localizable.xcstrings"
+sync "$tmp/app/Localizable.xcstrings" "$tmp/app.list"
+sync "$tmp/kit/Localizable.xcstrings" "$tmp/kit.list"
+# The catalogs as committed are checked; the synced copies only say which strings the
+# code has that they lack, and which they have that the code no longer uses. (A sync
+# can drop a new entry that has no translation yet, so the copy alone isn't enough.)
+python3 -I "$here/scripts/check_translations.py" \
+  --synced "$here/Mobclean/Localizable.xcstrings" "$tmp/app/Localizable.xcstrings" \
+  --synced "$here/MobcleanKit/Localizable.xcstrings" "$tmp/kit/Localizable.xcstrings"
