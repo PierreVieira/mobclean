@@ -28,7 +28,7 @@ Para achar o que pode sair, o mobclean lê as suas pastas de projetos, worktrees
 - **GitHub:** o mobclean consulta o estado dos pull requests dos seus repositórios, pelo GitHub CLI em que você já entrou ou pelo token que você deu a ele. O acesso do próprio app só pede para ler pull requests.
 - **Seus remotos git:** antes de uma análise ele roda `git fetch`, como você faria, nos repositórios que você escolheu.
 - **Atualizações:** o app baixa do GitHub a lista de versões e as versões novas. Você desliga a busca automática nos Ajustes.
-- **Estes textos:** quando você abre esta política ou os termos no app ou no comando, ele pede a versão atual ao mobclean.app. Sem internet, mostra a cópia que veio com ele.
+- **Estes textos:** quando você abre esta política ou os termos no app ou no comando, ele pede a versão atual ao mobclean.app. Sem internet, mostra a última versão que baixou ou a que veio com ele.
 
 O GitHub trata esses pedidos conforme a política dele, e cada servidor git conforme a sua. Nós não os vemos. O mobclean.app só vê o que qualquer site vê em um acesso, descrito a seguir.
 

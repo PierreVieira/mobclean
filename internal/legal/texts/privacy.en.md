@@ -28,7 +28,7 @@ To find what can go, mobclean reads your project folders, git worktrees, emulato
 - **GitHub:** mobclean asks for the state of your repositories' pull requests, through the GitHub CLI you are signed in to or the token you gave it. The app's own sign-in only asks to read pull requests.
 - **Your git remotes:** before a scan it runs `git fetch`, as you would, on the repositories you chose.
 - **Updates:** the app downloads its list of versions, and new versions, from GitHub. You turn the automatic check off in Settings.
-- **These texts:** when you open this policy or the terms in the app or the command, it asks mobclean.app for the current version. Offline, it shows the copy it came with.
+- **These texts:** when you open this policy or the terms in the app or the command, it asks mobclean.app for the current version. Offline, it shows the last version it downloaded, or the one it came with.
 
 GitHub handles those requests under its own privacy statement, and each git host under its own. We don't see them. mobclean.app sees only what any website sees in a request, described next.
 
