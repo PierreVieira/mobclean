@@ -13,6 +13,7 @@ struct MobcleanApp: App {
         Window("mobclean", id: WindowID.main) {
             RootView()
                 .appLanguage(app.preferences.language)
+                .environment(\.notifications, app.notifications)
                 .environment(app.model)
                 .environment(app.onboarding)
                 .environment(app.preferences)
@@ -34,6 +35,7 @@ struct MobcleanApp: App {
         Settings {
             SettingsView()
                 .appLanguage(app.preferences.language)
+                .environment(\.notifications, app.notifications)
                 .environment(app.model)
                 .environment(app.onboarding)
                 .environment(app.preferences)
@@ -57,6 +59,7 @@ struct RootView: View {
             if prefs.onboarded && !app.showsOnboardingAgain {
                 MainWindow(updaterInstall: app.updates.available ? { app.updates.check() } : nil)
                     .frame(minWidth: 900, minHeight: 600)
+                    .modifier(NotificationQuestion(prompt: app.notificationPrompt))
             } else {
                 OnboardingView {
                     app.showsOnboardingAgain = false
@@ -75,6 +78,12 @@ final class AppEnvironment {
     let tokens: any TokenStore
     let model: AppModel
     let onboarding: OnboardingModel
+    /// Notifications as macOS has them; a fixture in tests, so they never ask macOS.
+    let notifications: any NotificationAuthorizing
+    /// The main window's one-time "turn notifications on?".
+    let notificationPrompt: NotificationPrompt
+    /// Tests and fixtures post nothing.
+    private let postsNotifications: Bool
     /// Sparkle, in release builds outside tests and fixtures.
     let updater: SPUStandardUpdaterController?
     /// The updater's state, observed: Settings, the update banner and the app menu use it.
@@ -82,7 +91,8 @@ final class AppEnvironment {
     private let updaterDelegate: UpdaterDelegate
     private var started = false
 
-    init(environment: [String: String] = ProcessInfo.processInfo.environment) {
+    init(environment launch: [String: String] = ProcessInfo.processInfo.environment) {
+        let environment = Self.hostedTests(launch)
         let defaults = Preferences.defaultsForLaunch(environment: environment)
         let preferences = Preferences(defaults: defaults)
         // e2e flows that aren't about onboarding start past it.
@@ -128,12 +138,28 @@ final class AppEnvironment {
         }
         delegate.onNotes = { [weak model] notes in model?.whatsNew = notes }
         onboarding = OnboardingModel(preferences: preferences, scanner: scanner, deviceFlow: flow, tokens: tokens)
+        // Tests and fixtures never show macOS's notification prompt.
+        notifications = quiet ? FixtureNotifications(environment: environment) : SystemNotifications()
+        notificationPrompt = NotificationPrompt(preferences: preferences, authorizer: notifications)
+        postsNotifications = !quiet
         delegate.isBusy = { [weak model] in model.map { $0.isScanning || $0.isCleaning } ?? false }
         applyAppearance()
         trackChoices()
         model.onScanFinished = { [weak self] report in Task { await self?.notifyFoundSpaceIfAsked(report) } }
         // For the app's life, not a window's: closing the window must not stop it.
         Task { await run() }
+    }
+
+    /// Unit tests hosted in the app (MobcleanViewTests) start it like a launch from
+    /// Finder. There it runs on fixtures that don't exist and preferences of its own, so
+    /// it never scans this Mac, reads its settings or asks macOS for anything.
+    static func hostedTests(_ environment: [String: String]) -> [String: String] {
+        guard environment["XCTestConfigurationFilePath"] != nil, environment["MOBCLEAN_FIXTURES"] == nil else { return environment }
+        var e = environment
+        e["MOBCLEAN_FIXTURES"] = FileManager.default.temporaryDirectory.appendingPathComponent("mobclean-hosted-tests-no-fixtures").path
+        e["MOBCLEAN_DEFAULTS_SUITE"] = "mobclean-hosted-tests"
+        e["MOBCLEAN_SKIP_ONBOARDING"] = "1"
+        return e
     }
 
     /// Runs for the app's life: the launch scan and background scans at the pace the
@@ -190,10 +216,10 @@ final class AppEnvironment {
                      body: appString("\(summary.removeCount) items. Open mobclean to clean them."))
     }
 
-    /// Posts a notification, if the user allowed them (provisionally too).
+    /// Posts a notification, if the user allowed them.
     private func notify(id: String, title: String, body: String) async {
+        guard postsNotifications, await notifications.status() == .authorized else { return }
         let center = UNUserNotificationCenter.current()
-        guard [.authorized, .provisional].contains(await center.notificationSettings().authorizationStatus) else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -343,5 +369,57 @@ extension View {
     /// are built again so the strings made in code (appString, sizes) follow too.
     func appLanguage(_ language: AppLanguage) -> some View {
         environment(\.locale, AppLocale.locale(for: language)).id(language)
+    }
+}
+
+/// macOS's notification settings for mobclean: the one place that says what "on" is
+/// (provisional counts) and asks for them.
+struct SystemNotifications: NotificationAuthorizing {
+    /// System Settings > Notifications.
+    static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!
+
+    func status() async -> NotificationStatus {
+        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        case .authorized, .provisional: .authorized
+        case .denied: .denied
+        default: .notDetermined
+        }
+    }
+
+    func request() async -> NotificationStatus {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        return await status()
+    }
+}
+
+extension EnvironmentValues {
+    /// Where views ask about notifications: the app's (a fixture in tests).
+    @Entry var notifications: any NotificationAuthorizing = SystemNotifications()
+}
+
+/// The question itself, the first time the main window opens after onboarding, once
+/// no sheet is open (What's New, the clean, a restore): an alert over a sheet may never
+/// show.
+struct NotificationQuestion: ViewModifier {
+    let prompt: NotificationPrompt
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+
+    func body(content: Content) -> some View {
+        let free = !model.showsCleanSheet && model.historyAction == .idle && model.whatsNew == nil
+        content
+            .task { await prompt.check() }
+            .alert(prompt.question == .denied ? "Notifications are off for mobclean" : "Turn on notifications?",
+                   isPresented: Binding(get: { prompt.isAsking && free }, set: { if !$0 { prompt.notNow() } })) {
+                Button(prompt.question == .denied ? "Open System Settings" : "Allow") {
+                    if prompt.allow() == .openSystemSettings { openURL(SystemNotifications.settingsURL) }
+                }
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("notifications.allow")
+                Button("Not Now", role: .cancel) { prompt.notNow() }
+                    .accessibilityIdentifier("notifications.notNow")
+            } message: {
+                Text("mobclean tells you when free space runs low and when there’s space to free. You can change this later in Settings > Notifications.")
+            }
     }
 }

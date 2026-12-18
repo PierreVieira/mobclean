@@ -2,7 +2,6 @@ import AppKit
 import MobcleanKit
 import SwiftUI
 import UniformTypeIdentifiers
-import UserNotifications
 
 /// Settings: every choice of onboarding, and the ones it doesn't ask.
 struct SettingsView: View {
@@ -251,8 +250,9 @@ private struct GitHubPane: View {
 
 private struct NotificationsPane: View {
     @Environment(Preferences.self) private var prefs
+    @Environment(\.notifications) private var notifications
     @Environment(\.openURL) private var openURL
-    @State private var status: UNAuthorizationStatus?
+    @State private var status: NotificationStatus?
 
     var body: some View {
         @Bindable var prefs = prefs
@@ -261,20 +261,15 @@ private struct NotificationsPane: View {
                 LabeledContent {
                     if status == .notDetermined {
                         Button("Allow…") {
-                            Task {
-                                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-                                status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-                            }
+                            Task { status = await notifications.request() }
                         }
                         .accessibilityIdentifier("settings.allowNotifications")
                     } else {
-                        Button("Open Settings") {
-                            openURL(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
-                        }
+                        Button("Open Settings") { openURL(SystemNotifications.settingsURL) }
                     }
                 } label: {
                     switch status {
-                    case .authorized, .provisional: Text("Notifications are on in System Settings.")
+                    case .authorized: Text("Notifications are on in System Settings.")
                     case .denied: Text("Notifications are off in System Settings.")
                     default: Text("mobclean hasn’t asked for notifications yet.")
                     }
@@ -297,10 +292,10 @@ private struct NotificationsPane: View {
             }
         }
         .formStyle(.grouped)
-        .task { status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus }
+        .task { status = await notifications.status() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // Back from System Settings: the status may have changed.
-            Task { status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus }
+            Task { status = await notifications.status() }
         }
     }
 }

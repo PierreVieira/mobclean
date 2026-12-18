@@ -1,0 +1,57 @@
+import MobcleanKit
+import Testing
+@testable import mobclean
+
+/// Counted strings agree with their count in every language: "1 problem", "3 problems".
+@Suite("Plurals")
+struct PluralTests {
+    func text(_ language: String, _ value: () -> String) -> String {
+        AppLocale.$override.withValue(language) { value() }
+    }
+
+    @Test func oneAndMany() {
+        let cases: [(String, Int, String)] = [
+            ("en", 1, "The scan finished, with 1 problem"),
+            ("en", 3, "The scan finished, with 3 problems"),
+            ("pt-BR", 1, "A análise terminou, com 1 problema"),
+            ("pt-BR", 3, "A análise terminou, com 3 problemas"),
+            ("es", 1, "El análisis terminó, con 1 problema"),
+            ("es", 3, "El análisis terminó, con 3 problemas"),
+        ]
+        for (language, count, expected) in cases {
+            #expect(text(language) { appString("The scan finished, with \(count) problems") } == expected)
+        }
+        #expect(text("en") { appString("Remove \(1) items?") } == "Remove 1 item?")
+        #expect(text("es") { appString("Remove \(2) items?") } == "¿Quitar 2 elementos?")
+    }
+
+    /// A name before the count: the plural still follows the count.
+    @Test func aNameFirst() {
+        #expect(text("en") { appString("\("mac-app") has \(1) unpushed commits.") } == "mac-app has 1 unpushed commit.")
+        #expect(text("en") { appString("\("mac-app") has \(2) unpushed commits.") } == "mac-app has 2 unpushed commits.")
+        #expect(text("pt-BR") { appString("PR \("#4") merged, but \(1) commits were made after it") } == "PR #4 mesclado, mas 1 commit foi feito depois")
+        #expect(text("es") { appString("On \("main"), with \(2) files you hadn’t committed, just as they were.") } == "En main, con 2 archivos sin commit, tal como estaban.")
+    }
+
+    /// Portuguese counts 0 as "one"; mobclean says "0 itens", like English and Spanish.
+    @Test func zeroIsPlural() {
+        #expect(text("pt-BR") { appString("\(0) items") } == "0 itens")
+        #expect(text("pt-BR") { appString("\(1) items") } == "1 item")
+    }
+
+    /// Participles agree with how many were done: "1 de 3 removido", "2 de 3 removidos".
+    @Test func participles() {
+        #expect(text("pt-BR") { appString("\(1) of \(1) removed") } == "1 de 1 removido")
+        #expect(text("pt-BR") { appString("\(2) of \(3) removed") } == "2 de 3 removidos")
+        #expect(text("es") { appString("\(1) of \(4) done · \("1 GB") of \("4 GB")") } == "1 de 4 listo · 1 GB de 4 GB")
+    }
+
+    /// Two counts in one string: the plural follows the one the noun belongs to.
+    @Test func theRightCountDecides() {
+        #expect(text("en") { appString("Removed \(1) of \(1) items · freed \("2 GB")") } == "Removed 1 of 1 item · freed 2 GB")
+        #expect(text("en") { appString("Removed \(1) of \(4) items · freed \("2 GB")") } == "Removed 1 of 4 items · freed 2 GB")
+        #expect(text("pt-BR") { appString("Removed \(2) of \(1) items · freed \("2 GB")") } == "Removidos 2 de 1 item · 2 GB liberados")
+        #expect(text("pt-BR") { appString("\(1) safe to remove, \(2) to check") } == "1 seguro para remover, 2 para conferir")
+        #expect(text("es") { appString("\(3) safe to remove, \(1) to check") } == "3 seguros para quitar, 1 para revisar")
+    }
+}
