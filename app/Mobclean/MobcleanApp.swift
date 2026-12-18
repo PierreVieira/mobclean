@@ -19,6 +19,13 @@ struct MobcleanApp: App {
                 .environment(app)
         }
         .defaultSize(width: 1280, height: 820)
+        .commands {
+            // Sparkle's menu item; off when there's no updater (debug builds, tests).
+            CommandGroup(after: .appInfo) {
+                Button(appString("Check for Updates…")) { app.updater?.checkForUpdates(nil) }
+                    .disabled(app.updater == nil || !app.updates.canCheck)
+            }
+        }
 
         MenuBarExtra(isInserted: $prefs.showInMenuBar) {
             MenuBarPanel()

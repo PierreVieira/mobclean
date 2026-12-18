@@ -21,4 +21,15 @@ final class SmokeTests: XCTestCase {
         defer { app.terminate() }
         app.descendants(matching: .any)["main.scanFailed"].waitToAppear()
     }
+
+    /// Sparkle's item is in the app menu; with no updater (fixtures) it's off.
+    @MainActor
+    func testCheckForUpdatesIsInTheAppMenu() {
+        let app = AppHarness.launch(fixture: "standard")
+        defer { app.terminate() }
+        app.descendants(matching: .any)["sidebar.worktrees"].waitToAppear()
+        let item = app.menuBars.menuItems["Check for Updates…"]
+        XCTAssertTrue(item.exists)
+        XCTAssertFalse(item.isEnabled)
+    }
 }
