@@ -492,10 +492,45 @@ struct TerminalCommandTests {
         let m = OnboardingModel(preferences: prefs, scanner: stub, deviceFlow: nil, tokens: MemoryTokenStore())
         await m.load()
         #expect(m.terminalIsOn && prefs.terminalCommand && prefs.terminalLink == "/opt/homebrew/bin/mobclean")
-        // Turned off by hand: a later load leaves it off.
+        // Turned off by hand: a later load leaves it off, and so does a relaunch before
+        // onboarding is finished.
         await m.setTerminalCommand(false)
         await m.load()
         #expect(!m.terminalIsOn && !prefs.terminalCommand)
+        let relaunched = OnboardingModel(preferences: prefs, scanner: stub, deviceFlow: nil, tokens: MemoryTokenStore())
+        await relaunched.load()
+        #expect(!relaunched.terminalIsOn && !prefs.terminalCommand && !prefs.onboarded)
+    }
+
+    @MainActor
+    @Test func decisionIsKept() {
+        let defaults = freshDefaults()
+        #expect(!Preferences(defaults: defaults).terminalCommandDecided)
+        Preferences(defaults: defaults).terminalCommandDecided = true
+        #expect(Preferences(defaults: defaults).terminalCommandDecided)
+    }
+
+    @Test func linkByDefaultOnlyWhenNoOtherIsFound() throws {
+        let (bin, cli) = try dirs()
+        let (goBin, _) = try dirs()
+        let link = bin + "/mobclean"
+        let installer = TerminalCommandInstaller(cli: cli, folders: [bin], alsoSearched: [bin, goBin])
+        // One from go install, in a folder the app doesn't link in.
+        try "x".write(toFile: goBin + "/mobclean", atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: goBin + "/mobclean")
+        // Said to the user, and not hidden by the switch either.
+        #expect(installer.linkByDefault() == nil && installer.status() == .other(goBin + "/mobclean"))
+        #expect(throws: TerminalCommandError.shadowed(goBin + "/mobclean")) { try installer.set(true, ownedLink: nil) }
+        try FileManager.default.removeItem(atPath: goBin + "/mobclean")
+        // A link to another copy of the app is the user's to fix.
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: "/Users/me/Downloads/mobclean.app/Contents/Helpers/mobclean")
+        #expect(installer.linkByDefault() == nil && installer.status() == .stale(link))
+        try FileManager.default.removeItem(atPath: link)
+        #expect(installer.linkByDefault() == link && installer.status() == .linked(link))
+        #expect(installer.linkByDefault() == nil)
+        // No folder to link in: nothing happens, and nothing fails.
+        #expect(TerminalCommandInstaller(cli: cli, folders: ["/nonexistent"]).linkByDefault() == nil)
+        #expect(TerminalCommandInstaller(cli: nil, folders: [bin]).linkByDefault() == nil)
     }
 
     @MainActor
@@ -506,6 +541,67 @@ struct TerminalCommandTests {
         let m = OnboardingModel(preferences: prefs, scanner: stub, deviceFlow: nil, tokens: MemoryTokenStore())
         await m.load()
         #expect(m.terminal == .other("/opt/homebrew/bin/mobclean") && !prefs.terminalCommand && m.terminalError == nil)
+    }
+
+    @MainActor
+    @Test func theDefaultIsTriedOnce() async {
+        let stub = StubScanner()
+        await stub.set(terminal: .other("/Users/me/go/bin/mobclean"))
+        let prefs = Preferences(defaults: freshDefaults())
+        let m = OnboardingModel(preferences: prefs, scanner: stub, deviceFlow: nil, tokens: MemoryTokenStore())
+        await m.load()
+        #expect(!m.terminalCanChange && prefs.terminalCommandDecided)
+        // The other one is gone: still not linked without being asked.
+        await stub.set(terminal: .off)
+        await m.load()
+        #expect(m.terminal == .off && m.terminalCanChange && !prefs.terminalCommand)
+        #expect(await stub.defaultLinks == 1)
+    }
+
+    @MainActor
+    @Test func turnedOffWhileLinkingByDefault() async {
+        let stub = StubScanner()
+        let prefs = Preferences(defaults: freshDefaults())
+        let m = OnboardingModel(preferences: prefs, scanner: stub, deviceFlow: nil, tokens: MemoryTokenStore())
+        await stub.set(duringDefaultLink: { await m.setTerminalCommand(false) })
+        await m.load()
+        #expect(await stub.terminal == .off)
+        #expect(!m.terminalIsOn && !prefs.terminalCommand && prefs.terminalLink == nil)
+    }
+
+    /// `brew install --cask mobclean` after the app linked the command: same path, but
+    /// Homebrew's link now.
+    @MainActor
+    @Test func aLinkHomebrewReplacedIsNotTheApps() async {
+        let stub = StubScanner()
+        let prefs = Preferences(defaults: freshDefaults())
+        let m = OnboardingModel(preferences: prefs, scanner: stub, deviceFlow: nil, tokens: MemoryTokenStore())
+        await m.load()
+        #expect(prefs.terminalLinkMark == "app's" && m.terminalCanChange)
+        await stub.set(linkMark: "brew's")
+        await m.load()
+        #expect(m.terminalIsOn && m.terminalLinkedByOther && !m.terminalCanChange)
+        #expect(prefs.terminalLink == nil && prefs.terminalLinkMark == nil)
+    }
+
+    @Test func aLinksMarkIsItsOwn() throws {
+        let (bin, cli) = try dirs()
+        let link = bin + "/mobclean"
+        #expect(TerminalCommandInstaller.mark(of: link) == nil && TerminalCommandInstaller.mark(of: cli) == nil)
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: cli)
+        let first = try #require(TerminalCommandInstaller.mark(of: link))
+        #expect(TerminalCommandInstaller.mark(of: link) == first)
+        try FileManager.default.removeItem(atPath: link)
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: cli)
+        #expect(TerminalCommandInstaller.mark(of: link) != first)
+    }
+
+    @Test func whereAnotherMobcleanMayBe() {
+        let l = CLILocator(environment: ["PATH": "/usr/bin:rel", "GOBIN": "/gobin", "GOPATH": "/g1:/g2", "HOME": "/h"], bundled: nil,
+                           isExecutable: { $0 == "/h/.cargo/bin/mobclean" })
+        #expect(l.mobcleanFolders(home: "/h") == ["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin", "/gobin", "/g1/bin", "/g2/bin",
+                                                  "/h/go/bin", "/h/bin", "/h/.local/bin", "/h/.cargo/bin", "/opt/local/bin"])
+        #expect(l.locate()?.path == "/h/.cargo/bin/mobclean")
     }
 
     @Test func fixtureTerminal() async throws {

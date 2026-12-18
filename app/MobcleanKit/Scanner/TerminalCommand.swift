@@ -7,7 +7,8 @@ public enum TerminalCommandStatus: Hashable, Sendable {
     /// A link left by a copy of the app that moved or is gone: it is replaced when the
     /// command is turned on.
     case stale(String)
-    /// Another `mobclean` comes first (a Homebrew formula or `go install` one).
+    /// Another `mobclean` is on this Mac (a Homebrew formula or `go install` one): a link
+    /// would lose to it or hide it, so it's left as it is.
     case other(String)
     case off
     /// This build has no CLI inside it to link to.
@@ -37,10 +38,14 @@ public struct TerminalCommandInstaller: Sendable {
     public var cli: String?
     /// Where to look and link, in the order Terminal finds them.
     public var folders: [String]
+    /// Other folders where the user may already have a mobclean, such as `go install`'s.
+    /// The app never links there.
+    public var alsoSearched: [String]
 
-    public init(cli: String?, folders: [String]) {
+    public init(cli: String?, folders: [String], alsoSearched: [String] = []) {
         self.cli = cli
         self.folders = folders
+        self.alsoSearched = alsoSearched
     }
 
     /// Homebrew's folders, then /usr/local/bin, then ~/.local/bin.
@@ -61,7 +66,41 @@ public struct TerminalCommandInstaller: Sendable {
             }
             if fm.fileExists(atPath: link) { return .other(link) }
         }
-        return .off
+        let own = URL(fileURLWithPath: cli).resolvingSymlinksInPath().path
+        let another = alsoSearched.lazy.map { $0 + "/mobclean" }.first { path in
+            var isFolder: ObjCBool = false
+            return fm.fileExists(atPath: path, isDirectory: &isFolder) && !isFolder.boolValue && fm.isExecutableFile(atPath: path)
+                && URL(fileURLWithPath: path).resolvingSymlinksInPath().path != own
+        }
+        return another.map { .other($0) } ?? .off
+    }
+
+    /// A link's own identity: its inode and when it was made, not its destination's.
+    public static func mark(of link: String) -> String? {
+        guard let a = try? FileManager.default.attributesOfItem(atPath: link), a[.type] as? FileAttributeType == .typeSymbolicLink,
+              let inode = a[.systemFileNumber] as? Int, let made = a[.creationDate] as? Date else { return nil }
+        return "\(inode)-\(made.timeIntervalSince1970)"
+    }
+
+    /// Links the command without being asked, and returns the link it made. It makes none
+    /// when any other mobclean, or a link left by one, is found, or no folder can take it:
+    /// those are for the user to settle with the switch.
+    public func linkByDefault() -> String? {
+        guard let cli, status() == .off else { return nil }
+        return try? makeLink(to: cli)
+    }
+
+    /// A new link in the first writable folder. It fails if something is already there.
+    private func makeLink(to cli: String) throws -> String {
+        guard let dir = folders.first(where: FileManager.default.isWritableFile(atPath:)) else {
+            throw TerminalCommandError.noWritableFolder
+        }
+        do {
+            try FileManager.default.createSymbolicLink(atPath: dir + "/mobclean", withDestinationPath: cli)
+        } catch {
+            throw TerminalCommandError.failed(error.localizedDescription)
+        }
+        return dir + "/mobclean"
     }
 
     /// Turns the command on: a link in the first writable folder, or in place of a
@@ -88,16 +127,7 @@ public struct TerminalCommandInstaller: Sendable {
                 throw TerminalCommandError.failed(error.localizedDescription)
             }
             return .linked(link)
-        case .off:
-            for dir in folders where fm.isWritableFile(atPath: dir) {
-                do {
-                    try fm.createSymbolicLink(atPath: dir + "/mobclean", withDestinationPath: cli)
-                    return .linked(dir + "/mobclean")
-                } catch {
-                    throw TerminalCommandError.failed(error.localizedDescription)
-                }
-            }
-            throw TerminalCommandError.noWritableFolder
+        case .off: return .linked(try makeLink(to: cli))
         }
     }
 }

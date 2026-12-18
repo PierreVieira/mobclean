@@ -437,16 +437,12 @@ struct PermissionsList: View {
                 Toggle("", isOn: Binding(get: { onboarding.terminalIsOn },
                                          set: { on in Task { await onboarding.setTerminalCommand(on) } }))
                     .toggleStyle(.switch).labelsHidden()
-                    .disabled(onboarding.terminal == .unavailable || isOther || onboarding.terminalLinkedByOther)
+                    .disabled(!onboarding.terminalCanChange)
                     .accessibilityIdentifier("permissions.terminal")
             }
         }
         .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
         .task { notifications = await authorizer.status() }
-    }
-
-    private var isOther: Bool {
-        if case .other = onboarding.terminal { true } else { false }
     }
 
     private var terminalDetail: Text {

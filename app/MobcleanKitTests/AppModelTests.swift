@@ -112,6 +112,20 @@ actor StubScanner: ScannerClient {
     func cliVersion() async -> String? { "1.0.0" }
     var terminal: TerminalCommandStatus = .off
     func terminalCommand() async -> TerminalCommandStatus { terminal }
+    var linkMark: String? = "app's"
+    func set(linkMark: String?) { self.linkMark = linkMark }
+    func terminalLinkMark(_ link: String) async -> String? { linkMark }
+    /// Runs while the default link is being made, and counts the tries.
+    var duringDefaultLink: (@Sendable () async -> Void)?
+    func set(duringDefaultLink: @escaping @Sendable () async -> Void) { self.duringDefaultLink = duringDefaultLink }
+    var defaultLinks = 0
+    func linkTerminalCommandByDefault() async -> String? {
+        defaultLinks += 1
+        await duringDefaultLink?()
+        guard terminal == .off else { return nil }
+        terminal = .linked("/opt/homebrew/bin/mobclean")
+        return "/opt/homebrew/bin/mobclean"
+    }
     func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus {
         if on, case .unavailable = terminal { throw TerminalCommandError.noWritableFolder }
         terminal = on ? .linked("/opt/homebrew/bin/mobclean") : .off

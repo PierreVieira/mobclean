@@ -29,15 +29,33 @@ public struct CLILocator: Sendable {
             return isExecutable(explicit) ? URL(fileURLWithPath: explicit) : nil
         }
         if let bundled, isExecutable(bundled) { return URL(fileURLWithPath: bundled) }
-        let home = environment["HOME"] ?? NSHomeDirectory()
-        return find("mobclean", extra: [home + "/go/bin"])
+        return mobcleanFolders(home: environment["HOME"] ?? NSHomeDirectory()).lazy
+            .map { ($0 as NSString).appendingPathComponent("mobclean") }
+            .first(where: isExecutable).map { URL(fileURLWithPath: $0) }
     }
 
-    /// A tool on the PATH, then in Homebrew's folders and `extra`. Only absolute
-    /// folders: a relative PATH entry would pick a binary by the working directory.
-    public func find(_ name: String, extra: [String] = []) -> URL? {
-        let path = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
-        for dir in path + ["/opt/homebrew/bin", "/usr/local/bin"] + extra where dir.hasPrefix("/") {
+    /// Where a mobclean may already be: the PATH, Homebrew's folders, Go's, and the usual
+    /// folders for one's own tools. An app opened from Finder gets a short PATH, so the
+    /// ones Terminal would add are named here.
+    public func mobcleanFolders(home: String) -> [String] {
+        var folders = toolFolders
+        if let bin = environment["GOBIN"] { folders.append(bin) }
+        for path in (environment["GOPATH"] ?? "").split(separator: ":") { folders.append("\(path)/bin") }
+        for dir in ["go/bin", "bin", ".local/bin", ".cargo/bin"] { folders.append("\(home)/\(dir)") }
+        folders.append("/opt/local/bin")
+        return folders.filter { $0.hasPrefix("/") }
+    }
+
+    /// The PATH, then Homebrew's folders. Only absolute folders: a relative PATH entry
+    /// would pick a binary by the working directory.
+    private var toolFolders: [String] {
+        ((environment["PATH"] ?? "").split(separator: ":").map(String.init) + ["/opt/homebrew/bin", "/usr/local/bin"])
+            .filter { $0.hasPrefix("/") }
+    }
+
+    /// A tool on the PATH, then in Homebrew's folders.
+    public func find(_ name: String) -> URL? {
+        for dir in toolFolders {
             let candidate = (dir as NSString).appendingPathComponent(name)
             if isExecutable(candidate) { return URL(fileURLWithPath: candidate) }
         }

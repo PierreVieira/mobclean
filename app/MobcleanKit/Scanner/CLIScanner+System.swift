@@ -52,10 +52,15 @@ extension CLIScanner {
 
     var terminalInstaller: TerminalCommandInstaller {
         TerminalCommandInstaller(cli: locator.bundled.flatMap { locator.isExecutable($0) ? $0 : nil },
-                                 folders: TerminalCommandInstaller.defaultFolders(home: home))
+                                 folders: TerminalCommandInstaller.defaultFolders(home: home),
+                                 alsoSearched: locator.mobcleanFolders(home: home))
     }
 
+    public func linkTerminalCommandByDefault() async -> String? { terminalInstaller.linkByDefault() }
+
     public func terminalCommand() async -> TerminalCommandStatus { terminalInstaller.status() }
+
+    public func terminalLinkMark(_ link: String) async -> String? { TerminalCommandInstaller.mark(of: link) }
 
     public func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus {
         try terminalInstaller.set(on, ownedLink: ownedLink)

@@ -199,6 +199,12 @@ public protocol ScannerClient: Sendable {
     func cliVersion() async -> String?
     /// Whether `mobclean` in Terminal is this app's CLI.
     func terminalCommand() async -> TerminalCommandStatus
+    /// What tells this very link from one made later at the same path (Homebrew's cask
+    /// replaces the app's). Nil when there's no link there.
+    func terminalLinkMark(_ link: String) async -> String?
+    /// Links `mobclean` in Terminal if no other one is on this Mac, and returns the link it
+    /// made. Never fails: the user didn't ask for it.
+    func linkTerminalCommandByDefault() async -> String?
     /// Links `mobclean` in Terminal to the CLI inside the app, or removes `ownedLink`,
     /// the link the app made.
     func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus
