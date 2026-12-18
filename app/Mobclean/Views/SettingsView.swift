@@ -338,7 +338,7 @@ private struct AdvancedPane: View {
                     Toggle("", isOn: Binding(get: { onboarding.terminalIsOn },
                                              set: { on in Task { await onboarding.setTerminalCommand(on) } }))
                         .labelsHidden().toggleStyle(.switch)
-                        .disabled(onboarding.terminal == nil || onboarding.terminal == .unavailable || onboarding.terminalLinkedByOther)
+                        .disabled(!onboarding.terminalCanChange)
                 } label: {
                     Text("The ") + Text(verbatim: "mobclean").font(.system(.body, design: .monospaced)) + Text(" command in Terminal")
                     switch onboarding.terminal {

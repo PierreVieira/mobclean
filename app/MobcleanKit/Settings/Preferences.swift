@@ -75,6 +75,8 @@ public final class Preferences {
     public var terminalCommand: Bool { didSet { defaults.set(terminalCommand, forKey: Key.terminalCommand) } }
     /// The link the app made for the Terminal command: the only one it ever removes.
     public var terminalLink: String? { didSet { defaults.set(terminalLink, forKey: Key.terminalLink) } }
+    /// Which link that was: one made later at the same path isn't the app's.
+    public var terminalLinkMark: String? { didSet { defaults.set(terminalLinkMark, forKey: Key.terminalLinkMark) } }
     public var showInMenuBar: Bool { didSet { defaults.set(showInMenuBar, forKey: Key.showInMenuBar) } }
     public var openAtLogin: Bool { didSet { defaults.set(openAtLogin, forKey: Key.openAtLogin) } }
     public var scanFrequency: ScanFrequency { didSet { defaults.set(scanFrequency.rawValue, forKey: Key.scanFrequency) } }
@@ -92,8 +94,8 @@ public final class Preferences {
     public var menuBarIcon: MenuBarIcon { didSet { defaults.set(menuBarIcon.rawValue, forKey: Key.menuBarIcon) } }
     /// Delete a removed worktree's branch (the CLI's default); off passes --keep-branches.
     public var deleteMergedBranches: Bool { didSet { defaults.set(deleteMergedBranches, forKey: Key.deleteBranches) } }
-    /// The command was linked by default once, or the user used its switch: from then on
-    /// only the switch changes it.
+    /// Linking the command by default was tried once, whatever came of it, or the user
+    /// used its switch: from then on only the switch changes it.
     public var terminalCommandDecided: Bool { didSet { defaults.set(terminalCommandDecided, forKey: Key.terminalCommandDecided) } }
     /// Days a worktree with no commits is left alone.
     public var newWorktreeGraceDays: Int { didSet { defaults.set(newWorktreeGraceDays, forKey: Key.minIdleDays) } }
@@ -118,6 +120,7 @@ public final class Preferences {
         static let gitHub = "gitHub"
         static let terminalCommand = "terminalCommand"
         static let terminalLink = "terminalLink"
+        static let terminalLinkMark = "terminalLinkMark"
         static let terminalCommandDecided = "terminalCommandDecided"
         static let showInMenuBar = "showInMenuBar"
         static let openAtLogin = "openAtLogin"
@@ -149,6 +152,7 @@ public final class Preferences {
         gitHub = Self.gitHubMode(in: defaults)
         terminalCommand = defaults.object(forKey: Key.terminalCommand) as? Bool ?? false
         terminalLink = defaults.string(forKey: Key.terminalLink)
+        terminalLinkMark = defaults.string(forKey: Key.terminalLinkMark)
         terminalCommandDecided = defaults.bool(forKey: Key.terminalCommandDecided)
         showInMenuBar = defaults.object(forKey: Key.showInMenuBar) as? Bool ?? true
         openAtLogin = defaults.object(forKey: Key.openAtLogin) as? Bool ?? false

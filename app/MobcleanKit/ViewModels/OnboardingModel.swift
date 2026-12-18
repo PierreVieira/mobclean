@@ -68,7 +68,7 @@ public final class OnboardingModel {
         loadedOnce = true
         async let gh = scanner.gitHubStatus()
         async let tools = scanner.tools()
-        await loadTerminal()
+        async let terminal: Void = loadTerminal()
         if preferences.projectFolders.isEmpty && !preferences.onboarded && firstLoad {
             // Start from the usual project folders that exist. Only the first time: once
             // the user removed them, none means none.
@@ -89,29 +89,64 @@ public final class OnboardingModel {
             preferences.gitHub = signIn == .signedIn ? .browser : .none
         }
         self.tools = await tools
+        await terminal
     }
 
     /// Reads the command's status, and during onboarding links it by default, once.
     private func loadTerminal() async {
         let changes = terminalChanges
-        if !preferences.onboarded, !preferences.terminalCommandDecided,
-           let link = await scanner.linkTerminalCommandByDefault() {
-            preferences.terminalLink = link
-            preferences.terminalCommand = true
+        await forgetReplacedLink()
+        if !preferences.onboarded, !preferences.terminalCommandDecided {
+            // Before the try, so it is the only one, and another load doesn't start its own.
             preferences.terminalCommandDecided = true
+            if let link = await scanner.linkTerminalCommandByDefault() {
+                if changes != terminalChanges, !terminalWanted {
+                    // Turned off by the user while it was being linked.
+                    _ = try? await scanner.setTerminalCommand(false, ownedLink: link)
+                } else {
+                    await own(link)
+                    preferences.terminalCommand = true
+                }
+            }
         }
         let status = await scanner.terminalCommand()
         // Why: the switch may have been used during the read, and what it set is newer.
         if changes == terminalChanges { terminal = status }
     }
 
-    /// How many times the switch was used.
+    /// How many times the switch was used, and what it was last set to.
     private var terminalChanges = 0
+    private var terminalWanted = false
+
+    private func own(_ link: String) async {
+        preferences.terminalLink = link
+        preferences.terminalLinkMark = await scanner.terminalLinkMark(link)
+    }
+
+    /// Homebrew's cask replaces the app's link with its own at the same path. From then on
+    /// it isn't the app's to remove.
+    private func forgetReplacedLink() async {
+        guard let link = preferences.terminalLink, let mark = preferences.terminalLinkMark else { return }
+        let now = await scanner.terminalLinkMark(link)
+        guard now != mark, preferences.terminalLinkMark == mark else { return }
+        preferences.terminalLink = nil
+        preferences.terminalLinkMark = nil
+    }
 
     private var loadedOnce = false
 
     /// Whether `mobclean` in Terminal runs this app's CLI now: what the toggle shows.
     public var terminalIsOn: Bool { terminal?.isLinked == true }
+
+    /// Whether the switch can change anything: not before the status is known, nor with
+    /// another mobclean or Homebrew's link in place.
+    public var terminalCanChange: Bool {
+        switch terminal {
+        case nil, .unavailable, .other: false
+        case .linked: !terminalLinkedByOther
+        case .off, .stale: true
+        }
+    }
 
     /// A link Homebrew's cask made: the app leaves it alone, so the toggle can't turn it off.
     public var terminalLinkedByOther: Bool {
@@ -123,14 +158,19 @@ public final class OnboardingModel {
     /// app made is ever removed.
     public func setTerminalCommand(_ on: Bool) async {
         terminalChanges += 1
+        terminalWanted = on
         preferences.terminalCommandDecided = true
+        await forgetReplacedLink()
+        // A link already there before the switch was used isn't one it made.
+        let wasLinked = await scanner.terminalCommand().isLinked
         do {
             terminal = try await scanner.setTerminalCommand(on, ownedLink: preferences.terminalLink)
             terminalError = nil
-            if on, case .linked(let link) = terminal, preferences.terminalLink == nil || preferences.terminalLink == link {
-                preferences.terminalLink = link
+            if on, !wasLinked, case .linked(let link) = terminal { await own(link) }
+            if !on, terminal?.isLinked != true {
+                preferences.terminalLink = nil
+                preferences.terminalLinkMark = nil
             }
-            if !on, terminal?.isLinked != true { preferences.terminalLink = nil }
             preferences.terminalCommand = terminalIsOn
         } catch {
             terminalError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
