@@ -1,0 +1,1 @@
+its system image is not installed: install system-images;android-36;google_apis_playstore;arm64-v8a

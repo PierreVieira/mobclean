@@ -10,6 +10,8 @@ import Foundation
 ///   Every other asked item the scan lists, and does not keep, is removed.
 /// - `history.json`: what `history --json` prints. Missing: an empty history.
 /// - `recreate.json`, or `recreate-error.txt`: the result of recreating a device.
+/// - `restore.json`, or `restore-error.txt`: the result of restoring a worktree. With
+///   `--branch` (a new branch) the error file is skipped, as the CLI's advice says.
 /// - `disk.json`: the volume's name, free and total bytes. Missing: 257 of 994 GB free.
 /// - `system.json`: `{"github": GitHubStatus, "tools": ToolsStatus, "folders": {path: repositories}}`.
 ///   Missing: gh signed in as "octocat", Xcode 27.3, the Android SDK and Spotlight found,
@@ -23,6 +25,7 @@ public actor FixtureScanner: ScannerClient {
     public nonisolated let stepDelay: Duration
     private var removedIDs: Set<String> = []
     private var cleanedRecords: [HistoryRecord] = []
+    private var restoredRecords: [HistoryRecord] = []
 
     public init(directory: URL, stepDelay: Duration = .zero) {
         self.directory = directory
@@ -100,7 +103,7 @@ public actor FixtureScanner: ScannerClient {
 
     public func history() async throws -> [HistoryRecord] {
         let recorded = try readIfPresent("history.json").map { try HistoryRecord.decodeList($0) } ?? []
-        return cleanedRecords + recorded
+        return restoredRecords + cleanedRecords + recorded
     }
 
     public func recreate(id: String) async throws -> RecreateResult {
@@ -111,7 +114,11 @@ public actor FixtureScanner: ScannerClient {
         guard let data = try readIfPresent("recreate.json") else {
             throw ScannerError.fixture("no recreate.json in \(directory.lastPathComponent)")
         }
-        return try JSONDecoder().decode(RecreateResult.self, from: data)
+        let r = try JSONDecoder().decode(RecreateResult.self, from: data)
+        restoredRecords.insert(HistoryRecord(time: .now, event: .recreated, itemID: r.id,
+                                             category: r.isAndroid ? "Android emulators" : "iOS simulators",
+                                             name: r.name, path: r.path), at: 0)
+        return r
     }
 
     public func diskSpace() async -> DiskSpace? {
@@ -155,6 +162,22 @@ public actor FixtureScanner: ScannerClient {
     public func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus {
         terminalLinked = on
         return await terminalCommand()
+    }
+
+    public func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult {
+        try await pause()
+        if branch == nil, let message = try text("restore-error.txt") {
+            throw ScannerError.failed(status: 1, message: message)
+        }
+        guard let data = try readIfPresent("restore.json") else {
+            throw ScannerError.fixture("no restore.json in \(directory.lastPathComponent)")
+        }
+        var r = try JSONDecoder().decode(RestoreResult.self, from: data)
+        if let branch { r.branch = branch }
+        if let path { r.path = path }
+        restoredRecords.insert(HistoryRecord(time: .now, event: .restored, itemID: r.id, category: "Git worktrees", name: r.name,
+                                             path: r.path, backupRef: r.backupRef, branch: r.branch), at: 0)
+        return r
     }
 
     private func pause() async throws {

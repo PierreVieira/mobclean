@@ -52,7 +52,15 @@ public final class AppModel {
     /// Sections the running scan has reached, in order.
     public private(set) var scanSectionsReached: [SidebarSection] = []
     public private(set) var disk: DiskSpace?
-    public private(set) var history: [HistoryRecord] = []
+    public private(set) var history: [HistoryRecord] = [] { didSet { regroupHistory() } }
+    /// History grouped by clean, worked out when the history changes.
+    public private(set) var historyGroups: [HistoryGroup] = []
+    /// Restores the CLI made but couldn't record, by removed record id.
+    var restoredLocally: Set<String> = [] { didSet { regroupHistory() } }
+
+    private func regroupHistory() {
+        historyGroups = HistoryGroup.groups(history, restoredLocally: restoredLocally)
+    }
     /// Items ticked for cleaning. A scan ticks every REMOVE item; REVIEW items only
     /// when the user ticks them.
     public private(set) var checked: Set<String> = []
@@ -60,6 +68,10 @@ public final class AppModel {
     /// ticks do not carry over, so a new scan never picks more than the user saw.
     private var unticked: Set<String> = []
     public var section: SidebarSection = .overview
+    /// History's restore or recreate, from asking to the result.
+    public internal(set) var historyAction: HistoryAction = .idle
+    /// An update's notes, when one was found: What's New shows them.
+    public var whatsNew: ReleaseNotes?
     /// The item shown in the detail pane, per section.
     public var focused: [SidebarSection: String] = [:]
 

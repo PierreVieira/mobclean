@@ -145,6 +145,18 @@ public struct CLIScanner: ScannerClient {
         DiskSpace.of(URL(fileURLWithPath: locator.environment["HOME"] ?? NSHomeDirectory()))
     }
 
+    public func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult {
+        var args = ["restore", "--json"]
+        if let path { args += ["--path", Self.expandTilde(path, home: locator.environment["HOME"] ?? NSHomeDirectory())] }
+        if let branch { args += ["--branch", branch] }
+        let out = try await run(args + [id])
+        // Exit 1 with a worktree in the output: it was restored, but not recorded.
+        if let r = try? JSONDecoder().decode(RestoreResult.self, from: out.stdout), !r.id.isEmpty {
+            return r
+        }
+        throw Self.failure(out)
+    }
+
     /// The flags that say what a scan looks at; a clean passes the same ones.
     func scanFlags(_ options: ScanOptions) -> [String] {
         let home = locator.environment["HOME"] ?? NSHomeDirectory()

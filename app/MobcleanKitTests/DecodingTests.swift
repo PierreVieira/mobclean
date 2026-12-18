@@ -92,7 +92,8 @@ struct DecodingTests {
     @Test func history() throws {
         let recs = try HistoryRecord.decodeList(Fixtures.data("standard", "history.json"))
         #expect(recs.count == 2)
-        #expect(recs[0].backupRef == "refs/mobclean/bp-hero")
+        #expect(recs[0].backupRef == "refs/mobclean/bp-hero-20261215-180211")
+        #expect(recs[0].branch == "feature/bp-hero")
         #expect(recs[1].device?.isAndroid == true)
         #expect(recs[1].device?.recreate == "mobclean recreate avd-BiblePlanner_bp_hero")
         #expect(recs[0].id != recs[1].id)
