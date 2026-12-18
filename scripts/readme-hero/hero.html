@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!--
+  The README's opening image (generate.sh): the Mac app's window and the command's report, on the same example data.
+  Transparent around the windows, so it sits on GitHub's page in either theme.
+-->
+<html data-theme="{{theme}}">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --caption: #1f2328; --dim: #59636e; --edge: rgb(0 0 0 / .35); }
+  :root[data-theme="dark"] { --caption: #f0f6fc; --dim: #9198a1; --edge: rgb(255 255 255 / .16); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 760px; background: transparent; overflow: hidden; }
+  body { position: relative; font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; }
+  figure { position: absolute; }
+  figcaption { margin-top: 14px; font-size: 13px; line-height: 1.3; color: var(--dim); }
+  figcaption b { display: block; font-size: 15px; font-weight: 600; color: var(--caption); }
+  /* The capture is the window alone, its corners already round and transparent. */
+  .app { left: 26px; top: 14px; }
+  .app img { display: block; width: 900px; filter: drop-shadow(0 18px 36px rgb(0 0 0 / .32)) drop-shadow(0 0 1px rgb(0 0 0 / .5)); }
+  .cli { right: 26px; top: 286px; width: 790px; }
+  .terminal { border-radius: 14px; background: #0c1c27; color: #d9e6ee; box-shadow: 0 24px 52px rgb(0 0 0 / .42), 0 0 0 1px var(--edge); overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 13px; color: #8ba3b3; font-size: 12px; }
+  .bar i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+  .bar i:nth-child(2) { background: #febc2e; }
+  .bar i:nth-child(3) { background: #28c840; }
+  .bar span { flex: 1; padding-right: 52px; text-align: center; }
+  pre { padding: 4px 18px 14px; font: 11px/15.5px "SF Mono", ui-monospace, Menlo, monospace; }
+  pre i { font-style: normal; color: #67d0fa; }
+</style>
+</head>
+<body>
+  <figure class="app"><img src="app-{{theme}}.png" alt=""><figcaption><b>Mac app</b>SwiftUI</figcaption></figure>
+  <figure class="cli"><div class="terminal"><div class="bar"><i></i><i></i><i></i><span>mobclean</span></div><pre><i>$</i> mobclean scan
+{{report}}</pre></div><figcaption><b>Terminal</b>Go</figcaption></figure>
+</body>
+</html>
