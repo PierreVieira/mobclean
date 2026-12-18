@@ -34,9 +34,28 @@ extension XCUIElement {
         }
         return self
     }
+
+    /// Waits until the element can be clicked, or until it's covered, minimized or gone.
+    @MainActor
+    func waitUntil(isHittable: Bool, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        let hittable = NSPredicate(format: "exists == YES AND hittable == YES")
+        let expected = isHittable ? hittable : NSCompoundPredicate(notPredicateWithSubpredicate: hittable)
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expected, object: self)], timeout: timeout)
+        XCTAssertEqual(result, .completed, "\(self) hittable should be \(isHittable)", file: file, line: line)
+    }
 }
 
 extension XCUIApplication {
+    /// Waits until this window is in front of the app's others, wherever they are on the screen.
+    @MainActor
+    func waitForFrontWindow(_ id: String, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        // Windows are listed from front to back.
+        let front = windows.element(boundBy: 0)
+        let expected = NSPredicate(format: "exists == YES AND identifier == %@", id)
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expected, object: front)], timeout: timeout)
+        XCTAssertEqual(result, .completed, "\(id) isn't the front window", file: file, line: line)
+    }
+
     /// Any element that shows this text in its value or its label.
     @MainActor
     func shows(_ text: String) -> Bool {

@@ -5,6 +5,7 @@ import SwiftUI
 struct MenuBarPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @State private var shownLog: String?
 
     var body: some View {
@@ -28,12 +29,19 @@ struct MenuBarPanel: View {
         .environment(\.openMain, OpenMainAction { section in
             if let section { model.section = section }
             model.acknowledgeScan()
-            openWindow(id: WindowID.main)
-            NSApp.activate()
+            bringToFront { openWindow(id: WindowID.main) }
         })
+        .environment(\.showSettings, ShowSettingsAction { bringToFront { openSettings() } })
         .sheet(item: Binding(get: { shownLog.map(LogText.init) }, set: { shownLog = $0?.text })) { log in
             LogSheet(text: log.text)
         }
+    }
+
+    /// Opens a window in front of every other app's. The panel doesn't activate mobclean,
+    /// so it's done here, and first: the window is then ordered front in an active app.
+    private func bringToFront(_ open: () -> Void) {
+        NSApp.activate()
+        open()
     }
 }
 
@@ -565,7 +573,7 @@ private struct StepIcon: View {
 private struct Footer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openMain) private var openMain
-    @Environment(\.openSettings) private var openSettings
+    @Environment(\.showSettings) private var showSettings
     /// The scan button's title, or nil for none.
     let scanTitle: LocalizedStringKey?
 
@@ -581,12 +589,8 @@ private struct Footer: View {
                     .disabled(model.isScanning || model.isCleaning)
                     .accessibilityIdentifier("menubar.scan")
             }
-            // Not a SettingsLink: it doesn't ask macOS to activate mobclean, so an open
-            // Settings can stay behind the windows of the app in front.
-            Button {
-                openSettings()
-                NSApp.activate()
-            } label: { Image(systemName: "gearshape") }
+            // Not a SettingsLink: it can leave an open Settings behind other windows.
+            Button { showSettings() } label: { Image(systemName: "gearshape") }
                 .buttonStyle(.glass)
                 .accessibilityLabel("Settings")
                 .accessibilityIdentifier("menubar.settings")
@@ -691,6 +695,12 @@ func sectionList(_ sections: [SidebarSection]) -> String {
     sections.map { appString(resource: $0.titleResource) }.formatted(.list(type: .and).locale(AppLocale.current))
 }
 
+/// Opens Settings in front of every other window.
+struct ShowSettingsAction {
+    let action: @MainActor () -> Void
+    @MainActor func callAsFunction() { action() }
+}
+
 /// Opens the main window, on a section when given.
 struct OpenMainAction {
     let run: @MainActor (SidebarSection?) -> Void
@@ -700,4 +710,5 @@ struct OpenMainAction {
 
 extension EnvironmentValues {
     @Entry var openMain = OpenMainAction { _ in }
+    @Entry var showSettings = ShowSettingsAction {}
 }

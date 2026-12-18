@@ -119,16 +119,17 @@ final class MenuBarTests: XCTestCase {
         defer { app.terminate() }
         el(app, "overview.clean").waitToAppear(timeout: 30)
         app.typeKey(",", modifierFlags: .command)
-        let general = app.toolbars.buttons["General"].waitToAppear()
-        // The main window, which is larger, covers Settings; then another app takes the focus.
-        app.windows["main"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8)).click()
-        waitUntil(general, isHittable: false)
+        app.toolbars.buttons["General"].waitToAppear()
+        toggleMenu(app)
+        el(app, "menubar.open").waitToAppear().click()
+        app.waitForFrontWindow("main")
+        // Finder keeps the focus after this test; every test's launch takes it back.
         XCUIApplication(bundleIdentifier: "com.apple.finder").activate()
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
-        toggleMenu(app)
+        if !el(app, "menubar.settings").exists { toggleMenu(app) }
         el(app, "menubar.settings").waitToAppear().click()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "mobclean didn't come to the front")
-        waitUntil(general, isHittable: true)
+        app.waitForFrontWindow("com_apple_SwiftUI_Settings_window")
     }
 
     @MainActor
@@ -137,17 +138,9 @@ final class MenuBarTests: XCTestCase {
         defer { app.terminate() }
         let clean = el(app, "overview.clean").waitToAppear(timeout: 30)
         app.typeKey("m", modifierFlags: .command)
-        waitUntil(clean, isHittable: false)
+        clean.waitUntil(isHittable: false)
         toggleMenu(app)
         el(app, "menubar.open").waitToAppear().click()
-        waitUntil(clean, isHittable: true)
-    }
-
-    @MainActor
-    private func waitUntil(_ element: XCUIElement, isHittable: Bool, file: StaticString = #filePath, line: UInt = #line) {
-        let predicate = NSPredicate(format: "exists == YES AND hittable == YES")
-        let expected = isHittable ? predicate : NSCompoundPredicate(notPredicateWithSubpredicate: predicate)
-        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expected, object: element)], timeout: 10)
-        XCTAssertEqual(result, .completed, "hittable should be \(isHittable)", file: file, line: line)
+        clean.waitUntil(isHittable: true)
     }
 }
