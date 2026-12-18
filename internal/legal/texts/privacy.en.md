@@ -39,7 +39,7 @@ GitHub handles those requests under its own privacy statement, and each git host
 - **Your choices:** the language and the theme you pick are saved in your browser only.
 - **Connection data:** Cloudflare also processes data such as the IP address to deliver the pages and protect them from attacks.
 
-We rely on legitimate interest (LGPD, art. 7, IX) to count visits and keep the site safe. Google and Cloudflare may process this data outside Brazil, mostly in the United States, under the safeguards of article 33 of the LGPD. We don't sell data.
+We rely on legitimate interest (LGPD, art. 7, IX) to count visits, measure how fast the pages load and keep the site safe. Google and Cloudflare may process this data outside Brazil, mostly in the United States, under the safeguards of article 33 of the LGPD. We don't sell data.
 
 ## How to erase it {#erase}
 

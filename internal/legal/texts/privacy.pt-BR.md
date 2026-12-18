@@ -39,7 +39,7 @@ O GitHub trata esses pedidos conforme a política dele, e cada servidor git conf
 - **Suas escolhas:** o idioma e o tema que você escolhe ficam salvos só no seu navegador.
 - **Dados de conexão:** a Cloudflare também trata dados como o endereço IP para entregar as páginas e protegê-las de ataques.
 
-A base para contar visitas e manter o site seguro é o legítimo interesse (LGPD, art. 7º, IX). O Google e a Cloudflare podem tratar esses dados fora do Brasil, principalmente nos Estados Unidos, com as garantias do artigo 33 da LGPD. Não vendemos dados.
+A base para contar visitas, medir a velocidade das páginas e manter o site seguro é o legítimo interesse (LGPD, art. 7º, IX). O Google e a Cloudflare podem tratar esses dados fora do Brasil, principalmente nos Estados Unidos, com as garantias do artigo 33 da LGPD. Não vendemos dados.
 
 ## Como apagar {#erase}
 
