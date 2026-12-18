@@ -5,10 +5,12 @@ import SwiftUI
 /// other text opens it here; any other link opens outside the app.
 struct LegalView: View {
     @Environment(LegalModel.self) private var model
+    @Environment(\.locale) private var locale
     @State private var attempt = 0
 
     private struct Request: Equatable {
         var text: LegalText
+        var locale: Locale
         var attempt: Int
     }
 
@@ -43,8 +45,9 @@ struct LegalView: View {
                 .accessibilityIdentifier("legal.text")
             }
         }
-        // The only place the texts are loaded: this window opening, or showing the other one.
-        .task(id: Request(text: model.text, attempt: attempt)) { await model.load() }
+        // The only place the texts are loaded: this window opening, showing the other
+        // one, or changing language.
+        .task(id: Request(text: model.text, locale: locale, attempt: attempt)) { await model.load() }
         .environment(\.openURL, OpenURLAction { model.follow($0) ? .handled : .systemAction })
     }
 }
@@ -91,11 +94,16 @@ private struct LegalDocumentView: View {
                 .frame(maxWidth: 700, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
-            .onChange(of: focus, initial: true) { _, focus in
-                guard let focus else { return }
-                withAnimation { proxy.scrollTo(focus.anchor ?? Self.top, anchor: .top) }
-            }
+            .onChange(of: focus, initial: true) { scroll(proxy) }
+            // The site's text took the copy's place: the section may have moved.
+            .onChange(of: document.blocks) { scroll(proxy) }
         }
+    }
+
+    /// Goes to the section a link asked for, if it is in this text.
+    private func scroll(_ proxy: ScrollViewProxy) {
+        guard let focus, focus.text == document.text else { return }
+        withAnimation { proxy.scrollTo(focus.anchor ?? Self.top, anchor: .top) }
     }
 }
 
@@ -154,7 +162,7 @@ struct OpenLegalText {
 
     @MainActor
     func callAsFunction(_ text: LegalText) {
-        model.text = text
+        model.open(text)
         openWindow(id: WindowID.legal)
     }
 }

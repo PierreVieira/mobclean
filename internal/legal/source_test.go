@@ -152,7 +152,7 @@ func TestLocalNeverAsksTheSite(t *testing.T) {
 
 func TestReadWorksWithNowhereToSave(t *testing.T) {
 	s, r := newSite(t)
-	r.Dir = ""
+	r.Dir, r.Timeout = "", 0 // and the default timeout
 	s.body, s.etag = markdown("First", "2099-01-01"), `"one"`
 	read(t, r, "First", FromSite, false)
 	read(t, r, "First", FromSite, false)

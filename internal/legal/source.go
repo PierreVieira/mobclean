@@ -39,7 +39,8 @@ type Reader struct {
 	// Site is the address the texts are asked from, without a final slash.
 	Site string
 	// Dir is where the site's texts are saved; empty saves nothing.
-	Dir     string
+	Dir string
+	// Timeout is how long the site has to answer; 0 means DefaultTimeout.
 	Timeout time.Duration
 }
 
@@ -91,7 +92,11 @@ func newest(old *Document, text Text, language string) (*Document, string, error
 // fetch asks the site for a text. A nil answer means the one with this ETag is
 // still the current one.
 func (r Reader) fetch(ctx context.Context, text Text, language, etag string) (*saved, error) {
-	ctx, cancel := context.WithTimeout(ctx, r.Timeout)
+	timeout := r.Timeout
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.Site+"/legal/"+FileName(text, language), nil)
 	if err != nil {

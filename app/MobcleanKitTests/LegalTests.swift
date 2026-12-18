@@ -50,7 +50,10 @@ struct LegalTests {
         #expect(model.isCopy && model.document?.source == .saved)
         await stub.set(legalCopy: document(.release), legalSite: nil)
         await model.load()
-        #expect(model.isCopy && model.document?.source == .release)
+        #expect(model.isCopy && model.document?.source == .saved, "the text on screen stays")
+        let another = LegalModel(scanner: stub)
+        await another.load()
+        #expect(another.isCopy && another.document?.source == .release && another.error == nil)
     }
 
     @Test func withNoTextAtAllThereIsAnErrorThenARetry() async {
@@ -61,6 +64,30 @@ struct LegalTests {
         await stub.set(legalCopy: nil, legalSite: document(.site))
         await model.load()
         #expect(model.document != nil && model.error == nil && !model.isCopy)
+    }
+
+    @Test func goingBackToATextShowsItAtOnceAndOnlyAsksTheSite() async {
+        let stub = StubScanner()
+        await stub.set(legalCopy: document(.release), legalSite: document(.site))
+        let model = LegalModel(scanner: stub)
+        await model.load()
+        model.text = .terms
+        #expect(model.document == nil)
+        await model.load()
+        model.text = .privacy
+        #expect(model.document?.text == .privacy)
+        await model.load()
+        #expect(await stub.legalCalls == ["privacy en offline", "privacy en site", "terms en offline", "terms en site", "privacy en site"])
+        await AppLocale.$override.withValue("es") { await model.load() }
+        #expect(model.document?.language == "es")
+    }
+
+    @Test func openingATextForgetsTheLastLink() throws {
+        let model = LegalModel(scanner: StubScanner())
+        #expect(model.follow(try #require(LegalLink.url("/terms#license"))))
+        #expect(model.focus?.text == .terms)
+        model.open(.terms)
+        #expect(model.text == .terms && model.focus == nil)
     }
 
     @Test func linksBetweenTheTextsStayInTheApp() throws {

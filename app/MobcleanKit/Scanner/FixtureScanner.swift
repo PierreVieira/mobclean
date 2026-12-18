@@ -127,7 +127,9 @@ public actor FixtureScanner: ScannerClient {
         guard let data = try readIfPresent("\(text.rawValue).json") else {
             throw ScannerError.fixture("no \(text.rawValue).json in \(directory.lastPathComponent)")
         }
-        return try JSONDecoder().decode(LegalDocument.self, from: data)
+        var document = try JSONDecoder().decode(LegalDocument.self, from: data)
+        document.language = language
+        return document
     }
 
     public func diskSpace() async -> DiskSpace? {
