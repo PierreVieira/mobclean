@@ -230,7 +230,10 @@ func fetchAll(repos []string, timeout time.Duration, rep *progress.Reporter) []P
 }
 
 // fetch runs git fetch --prune in repo, stopped after timeout (0: no limit).
-// It returns the problem when the fetch timed out or failed.
+// It returns the problem when the fetch timed out or failed. A repository with no
+// origin remote has nothing to fetch: it is decided from its local refs, and that
+// is no problem. That is asked only when the fetch fails, so a repository with an
+// origin costs one git process, as before.
 func fetch(repo string, timeout time.Duration) *Problem {
 	_, err := gitx.RunTimeout(repo, timeout, "git", "fetch", "--quiet", "--prune", "origin")
 	switch {
@@ -238,10 +241,29 @@ func fetch(repo string, timeout time.Duration) *Problem {
 		return &Problem{Code: ProblemFetchTimeout, Repo: repo, Categories: []Category{CatWorktree},
 			Message: fmt.Sprintf("git fetch of %s took more than %s and was skipped: worktrees are decided from what was fetched before (--fetch-timeout)", repo, timeout)}
 	case err != nil:
+		if noOrigin(repo, timeout) {
+			return nil
+		}
 		return &Problem{Code: ProblemFetchFailed, Repo: repo, Categories: []Category{CatWorktree},
 			Message: fmt.Sprintf("git fetch of %s failed (%s): worktrees are decided from what was fetched before", repo, firstLine(err))}
 	}
 	return nil
+}
+
+// noOrigin reports whether git lists repo's remotes and origin isn't one of them.
+// When git can't list them (a broken config, an unreadable repository), it says
+// false, so the fetch's failure is reported.
+func noOrigin(repo string, timeout time.Duration) bool {
+	out, err := gitx.RunTimeout(repo, timeout, "git", "remote")
+	if err != nil {
+		return false
+	}
+	for _, name := range strings.Fields(out) {
+		if name == "origin" {
+			return false
+		}
+	}
+	return true
 }
 
 // sortByCategory puts the items in CategoryOrder, keeping the order they were

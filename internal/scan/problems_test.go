@@ -2,6 +2,8 @@ package scan
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -29,6 +31,35 @@ func TestFetchThatFailsIsAProblemToo(t *testing.T) {
 	}
 	if p := fetch(newRepo(t), time.Minute); p != nil {
 		t.Fatalf("a working fetch is no problem: %+v", p)
+	}
+}
+
+// A repository with no origin (only local branches, or remotes by other names) has
+// nothing to fetch: no git fetch, so no "'origin' does not appear to be a git
+// repository" problem.
+func TestFetchSkipsARepositoryWithoutOrigin(t *testing.T) {
+	repo := newRepo(t)
+	mustGit(t, repo, "remote", "remove", "origin")
+	if p := fetch(repo, time.Minute); p != nil {
+		t.Fatalf("problem %+v, want none: there is no origin to fetch", p)
+	}
+	mustGit(t, repo, "remote", "add", "upstream", t.TempDir()+"/no-such-remote.git")
+	if p := fetch(repo, time.Minute); p != nil {
+		t.Fatalf("problem %+v, want none: only origin is fetched", p)
+	}
+	if probs := fetchAll([]string{repo}, time.Minute, nil); len(probs) != 0 {
+		t.Fatalf("problems %+v, want none", probs)
+	}
+}
+
+// When git can't even list the remotes, the fetch's failure is still reported.
+func TestFetchOfABrokenRepositoryIsStillAProblem(t *testing.T) {
+	repo := newRepo(t)
+	if err := os.WriteFile(filepath.Join(repo, ".git", "config"), []byte("[broken"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if p := fetch(repo, time.Minute); p == nil || p.Code != ProblemFetchFailed {
+		t.Fatalf("problem %+v, want fetch_failed", p)
 	}
 }
 

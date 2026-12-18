@@ -66,6 +66,11 @@ public final class Preferences {
     /// Devices named after a task go when the task is done.
     public var tieDevicesToTasks: Bool { didSet { defaults.set(tieDevicesToTasks, forKey: Key.tieDevices) } }
     public var devicePrefixes: [String] { didSet { defaults.set(devicePrefixes, forKey: Key.devicePrefixes) } }
+    /// Scan problems the user chose to ignore, as they were when ignored (Settings lists
+    /// them). Kept as JSON; one that can't be read is dropped.
+    public var ignoredProblems: [ScanProblem] {
+        didSet { defaults.set(try? JSONEncoder().encode(ignoredProblems), forKey: Key.ignoredProblems) }
+    }
     public var gitHub: GitHubMode { didSet { defaults.set(gitHub.rawValue, forKey: Key.gitHub) } }
     public var terminalCommand: Bool { didSet { defaults.set(terminalCommand, forKey: Key.terminalCommand) } }
     /// The link the app made for the Terminal command: the only one it ever removes.
@@ -106,6 +111,7 @@ public final class Preferences {
         static let projectFolders = "projectFolders"
         static let tieDevices = "tieDevicesToTasks"
         static let devicePrefixes = "devicePrefixes"
+        static let ignoredProblems = "ignoredProblems"
         static let gitHub = "gitHub"
         static let terminalCommand = "terminalCommand"
         static let terminalLink = "terminalLink"
@@ -135,6 +141,7 @@ public final class Preferences {
         projectFolders = defaults.stringArray(forKey: Key.projectFolders) ?? []
         tieDevicesToTasks = defaults.object(forKey: Key.tieDevices) as? Bool ?? true
         devicePrefixes = defaults.stringArray(forKey: Key.devicePrefixes) ?? []
+        ignoredProblems = defaults.data(forKey: Key.ignoredProblems).flatMap { try? JSONDecoder().decode([ScanProblem].self, from: $0) } ?? []
         gitHub = Self.gitHubMode(in: defaults)
         terminalCommand = defaults.object(forKey: Key.terminalCommand) as? Bool ?? false
         terminalLink = defaults.string(forKey: Key.terminalLink)

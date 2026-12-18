@@ -359,6 +359,27 @@ private struct AdvancedPane: View {
                     Text("\(backups.count) worktrees saved under refs/mobclean before removal.")
                 }
             }
+            Section {
+                if prefs.ignoredProblems.isEmpty {
+                    Text("No problems are ignored.").foregroundStyle(.secondary)
+                }
+                ForEach(prefs.ignoredProblems, id: \.ignoreKey) { problem in
+                    LabeledContent {
+                        Button("Stop Ignoring") { model.stopIgnoring(problem) }
+                            .accessibilityIdentifier("settings.stopIgnoring.\(problem.ignoreKey)")
+                    } label: {
+                        problem.title
+                        if let path = problem.path {
+                            Text(path).font(.system(.caption, design: .monospaced))
+                        }
+                    }
+                }
+            } header: {
+                Text("Ignored Problems")
+            } footer: {
+                Text("Ignoring only hides a problem: what the scan decides doesn’t change.")
+            }
+            .containerID("settings.ignoredProblems")
             HStack {
                 Button("Show Onboarding Again") {
                     app.showOnboardingAgain()
@@ -394,7 +415,9 @@ private struct AdvancedPane: View {
     private func exportLog() {
         var text = lastFailureLog.isEmpty ? (model.report?.log ?? "") : lastFailureLog
         if let problems = model.report?.problems, !problems.isEmpty {
-            text += "\n\nProblems:\n" + problems.map { "\($0.code): \($0.message)" }.joined(separator: "\n")
+            // Every problem, ignored ones too: the log is for finding out what went wrong.
+            text += "\n\nProblems:\n" + problems.map { "\($0.code): \($0.message)" + (model.isIgnored($0) ? " (ignored)" : "") }
+                .joined(separator: "\n")
         }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "mobclean-scan.log"

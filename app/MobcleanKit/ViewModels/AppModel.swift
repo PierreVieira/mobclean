@@ -421,6 +421,36 @@ public final class AppModel {
         if case .finished = cleanState { dismissClean() }
     }
 
+    static func notIgnored(_ problems: [ScanProblem], ignored: [ScanProblem]) -> [ScanProblem] {
+        let keys = Set(ignored.map(\.ignoreKey))
+        return problems.filter { !keys.contains($0.ignoreKey) }
+    }
+
+    /// The report's problems but those the user ignores: what the scan screen and the
+    /// sidebar show. The report itself keeps them all (the exported log lists them).
+    public var shownProblems: [ScanProblem] {
+        Self.notIgnored(report?.problems ?? [], ignored: preferences?.ignoredProblems ?? [])
+    }
+
+    /// Whether the user ignores this problem.
+    public func isIgnored(_ problem: ScanProblem) -> Bool {
+        preferences?.ignoredProblems.contains { $0.ignoreKey == problem.ignoreKey } ?? false
+    }
+
+    /// "Ignore": this problem, in this repository, is left out of the scan screen and the
+    /// sidebar from now on. What the scan decided doesn't change: it already chose to
+    /// keep what it couldn't be sure of. Only problems that leave more to review can be
+    /// ignored (`canBeIgnored`).
+    public func ignore(_ problem: ScanProblem) {
+        guard let preferences, problem.canBeIgnored, !isIgnored(problem) else { return }
+        preferences.ignoredProblems.append(problem)
+    }
+
+    /// Settings' "Stop Ignoring": the problem shows again, now if the last scan had it.
+    public func stopIgnoring(_ problem: ScanProblem) {
+        preferences?.ignoredProblems.removeAll { $0.ignoreKey == problem.ignoreKey }
+    }
+
     /// The scan's problems were seen: the results are shown.
     public private(set) var problemsDismissed = false
     public func dismissProblems() { problemsDismissed = true }

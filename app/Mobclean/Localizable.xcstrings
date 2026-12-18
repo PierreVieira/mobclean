@@ -4409,6 +4409,38 @@
         }
       }
     },
+    "Ignore": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar"
+          }
+        }
+      }
+    },
+    "Ignored Problems": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problemas ignorados"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problemas Ignorados"
+          }
+        }
+      }
+    },
     "In progress": {
       "localizations": {
         "es": {
@@ -5445,6 +5477,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ícone na barra de menus"
+          }
+        }
+      }
+    },
+    "No problems are ignored.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ignora ningún problema."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum problema está sendo ignorado."
           }
         }
       }
@@ -6821,6 +6869,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prefixos: %@"
+          }
+        }
+      }
+    },
+    "Ignoring only hides a problem: what the scan decides doesn’t change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar solo oculta el problema: lo que decide el análisis no cambia."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar só esconde o problema: o que a análise decide não muda."
           }
         }
       }
@@ -8576,6 +8640,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parar Depois Deste Item"
+          }
+        }
+      }
+    },
+    "Stop Ignoring": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar de ignorar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar de Ignorar"
           }
         }
       }

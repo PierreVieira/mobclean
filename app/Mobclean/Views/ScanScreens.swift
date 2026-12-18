@@ -135,6 +135,12 @@ struct ScanIssuesScreen: View {
                             }
                         }
                         Button("Try Again") { model.startScan() }
+                        // It comes back with every scan, and a new scan won't fix it: set it
+                        // aside for good (Settings > Advanced lists it, to stop ignoring).
+                        if problem.canBeIgnored {
+                            Button("Ignore") { model.ignore(problem) }
+                                .accessibilityIdentifier("issues.ignore.\(problem.ignoreKey)")
+                        }
                     }
                     .buttonStyle(.glass)
                 }

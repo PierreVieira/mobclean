@@ -110,14 +110,16 @@ extension AppModel {
         return (report?.items ?? []).filter { ids.contains($0.id) }
     }
 
-    /// The scan's problems the user has not set aside yet: the overview shows them first.
+    /// The scan's problems the user has not set aside yet, nor ignored: the overview
+    /// shows them first.
     public var openProblems: [ScanProblem] {
-        guard let report, !problemsDismissed else { return [] }
-        return report.problems
+        guard report != nil, !problemsDismissed else { return [] }
+        return shownProblems
     }
 
-    /// The last scan's problems about a section, set aside or not: its sidebar badge.
+    /// The last scan's problems about a section, set aside or not, ignored ones left
+    /// out: its sidebar badge.
     public func problems(in section: SidebarSection) -> [ScanProblem] {
-        (report?.problems ?? []).filter { $0.sections.contains(section) }
+        shownProblems.filter { $0.sections.contains(section) }
     }
 }
