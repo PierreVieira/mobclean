@@ -49,6 +49,9 @@ public final class OnboardingModel {
     public var canSkip: Bool { step == .folders || step == .gitHub }
     public var isLast: Bool { step == .menuBar }
 
+    /// Back to the first step, to go through it again.
+    public func restart() { step = .welcome }
+
     public func next() {
         if let s = Step(rawValue: step.rawValue + 1) { step = s }
     }
@@ -79,7 +82,8 @@ public final class OnboardingModel {
             folders[dir] = await scanner.inspect(folder: dir)
         }
         gitHubStatus = await gh
-        if gitHubStatus?.signedIn != true, preferences.gitHub == .cli {
+        // Only onboarding picks a mode for the user; afterwards a gh hiccup changes nothing.
+        if !preferences.onboarded, gitHubStatus?.signedIn != true, preferences.gitHub == .cli {
             preferences.gitHub = signIn == .signedIn ? .browser : .none
         }
         self.tools = await tools

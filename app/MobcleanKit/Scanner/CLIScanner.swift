@@ -83,7 +83,12 @@ public struct CLIScanner: ScannerClient {
         }
         guard out.status == 0 else { throw Self.failure(out) }
         do {
-            return try ScanReport.decode(out.stdout)
+            var report = try ScanReport.decode(out.stdout)
+            // The notes and warnings, without the --progress events.
+            report.log = out.stderr.split(separator: "\n", omittingEmptySubsequences: false)
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("{") }.joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return report
         } catch {
             throw ScannerError.unreadableOutput(String(describing: error))
         }
@@ -129,6 +134,13 @@ public struct CLIScanner: ScannerClient {
         throw Self.failure(out)
     }
 
+    public func cliVersion() async -> String? {
+        guard let out = try? await run(["version"]), out.status == 0 else { return nil }
+        // "mobclean 1.0.0"
+        let text = String(decoding: out.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.split(separator: " ").last.map(String.init)
+    }
+
     public func diskSpace() async -> DiskSpace? {
         DiskSpace.of(URL(fileURLWithPath: locator.environment["HOME"] ?? NSHomeDirectory()))
     }
@@ -147,6 +159,11 @@ public struct CLIScanner: ScannerClient {
         for dir in dirs { args += ["--scan-dir", dir] }
         for prefix in options.devicePrefixes { args += ["--device-prefix", prefix] }
         if options.noFetch { args.append("--no-fetch") }
+        if options.keepBranches { args.append("--keep-branches") }
+        if let s = options.minIdle { args += ["--min-idle", "\(s)s"] }
+        if let s = options.simIdle { args += ["--sim-idle", "\(s)s"] }
+        if let n = options.prLimit { args += ["--pr-limit", "\(n)"] }
+        if options.noDiscover { args.append("--no-discover") }
         return args
     }
 

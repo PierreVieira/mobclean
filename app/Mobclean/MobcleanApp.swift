@@ -1,5 +1,6 @@
 import MobcleanKit
 import ServiceManagement
+import Sparkle
 import SwiftUI
 import UserNotifications
 
@@ -22,8 +23,8 @@ struct MobcleanApp: App {
             MenuBarPanel()
                 .environment(app.model)
         } label: {
-            Image(systemName: app.model.isScanning || app.model.isCleaning ? "bubbles.and.sparkles.fill" : "bubbles.and.sparkles")
-                .accessibilityLabel("mobclean")
+            MenuBarIconView(style: app.preferences.menuBarIcon, busy: app.model.isScanning || app.model.isCleaning,
+                            used: app.model.disk?.usedFraction ?? 0)
         }
         .menuBarExtraStyle(.window)
 
@@ -32,6 +33,7 @@ struct MobcleanApp: App {
                 .environment(app.model)
                 .environment(app.onboarding)
                 .environment(app.preferences)
+                .environment(app)
         }
     }
 }
@@ -48,11 +50,14 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if prefs.onboarded {
+            if prefs.onboarded && !app.showsOnboardingAgain {
                 MainWindow()
                     .frame(minWidth: 900, minHeight: 600)
             } else {
-                OnboardingView { model.startScan() }
+                OnboardingView {
+                    app.showsOnboardingAgain = false
+                    model.startScan()
+                }
             }
         }
     }
@@ -66,6 +71,11 @@ final class AppEnvironment {
     let tokens: any TokenStore
     let model: AppModel
     let onboarding: OnboardingModel
+    /// Sparkle, in release builds outside tests and fixtures.
+    let updater: SPUStandardUpdaterController?
+    /// What Settings shows of the updater, observed.
+    let updates: UpdaterState
+    private let updaterDelegate: UpdaterDelegate
     private var started = false
 
     init(environment: [String: String] = ProcessInfo.processInfo.environment) {
@@ -92,35 +102,96 @@ final class AppEnvironment {
         self.preferences = preferences
         self.tokens = tokens
         model = AppModel(scanner: scanner, preferences: preferences)
+        let quiet = fixtures || environment["MOBCLEAN_DEFAULTS_SUITE"] != nil
+        let delegate = UpdaterDelegate()
+        updaterDelegate = delegate
+        // Sparkle can't start without the appcast's public key, which only release builds
+        // carry; tests and fixtures never check for updates.
+        let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? ""
+        let controller = quiet || key.isEmpty || key.hasPrefix("$(") ? nil
+            : SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: delegate, userDriverDelegate: nil)
+        updater = controller
+        updates = UpdaterState(updater: controller?.updater)
         onboarding = OnboardingModel(preferences: preferences, scanner: scanner, deviceFlow: flow, tokens: tokens)
+        delegate.isBusy = { [weak model] in model.map { $0.isScanning || $0.isCleaning } ?? false }
+        applyAppearance()
+        trackChoices()
+        model.onScanFinished = { [weak self] report in Task { await self?.notifyFoundSpaceIfAsked(report) } }
         // For the app's life, not a window's: closing the window must not stop it.
         Task { await run() }
     }
 
-    /// Runs for the app's life: the first scan, daily scans, the login item and the
-    /// low-space warning.
+    /// Runs for the app's life: the launch scan and background scans at the pace the
+    /// user chose, and the low-space warning.
     func run() async {
         guard !started else { return }
         started = true
         // The scan reads the disk and the history itself.
-        if preferences.onboarded, case .idle = model.scanState { model.startScan() } else { await model.refreshDiskAndHistory() }
+        if preferences.backgroundScanDue(), case .idle = model.scanState { model.startScan() } else { await model.refreshDiskAndHistory() }
         var lastWarned: Date?
         while !Task.isCancelled {
-            applyLoginItem()
-            if preferences.onboarded, preferences.scanDaily, !model.isScanning, !model.isCleaning,
-               let last = model.lastScanStarted, Date().timeIntervalSince(last) > 24 * 3600 {
-                model.startScan()
-            }
-            // Free space changes without scans (builds): read it every time.
-            if preferences.warnLowSpace { await model.refreshDisk() }
+            try? await Task.sleep(for: .seconds(15 * 60))
+            if preferences.backgroundScanDue(), !model.isScanning, !model.isCleaning { model.startScan() }
+            // Free space changes without scans (builds): the ring and the warning read it.
+            await model.refreshDisk()
             if preferences.warnLowSpace, let disk = model.disk, disk.total > 0,
                Double(disk.free) / Double(disk.total) < preferences.lowSpaceThreshold,
                lastWarned.map({ Date().timeIntervalSince($0) > 24 * 3600 }) ?? true {
                 lastWarned = Date()
-                await notifyLowSpace(disk)
+                await notify(id: "low-space", title: String(localized: "Your Mac is running out of space"),
+                             body: String(localized: "\(ByteFormat.whole(disk.free)) free. Open mobclean to see what can go."))
             }
-            try? await Task.sleep(for: .seconds(15 * 60))
         }
+    }
+
+    /// Applies the login item and the appearance now, and again each time they change.
+    private func trackChoices() {
+        withObservationTracking {
+            _ = preferences.openAtLogin
+            _ = preferences.appearance
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.applyLoginItem()
+                self?.applyAppearance()
+                self?.trackChoices()
+            }
+        }
+        applyLoginItem()
+    }
+
+    func applyAppearance() {
+        switch preferences.appearance {
+        case .system: NSApplication.shared.appearance = nil
+        case .light: NSApplication.shared.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+
+    /// "Tell me when a scan finds space to free": 5 GB or more of safe items.
+    private func notifyFoundSpaceIfAsked(_ report: ScanReport) async {
+        let summary = ReportSummary(report)
+        guard preferences.notifyFoundSpace, summary.removeBytes >= 5_000_000_000 else { return }
+        await notify(id: "found-space", title: String(localized: "\(ByteFormat.string(summary.removeBytes)) is safe to remove"),
+                     body: String(localized: "\(summary.removeCount) items. Open mobclean to clean them."))
+    }
+
+    /// Posts a notification, if the user allowed them (provisionally too).
+    private func notify(id: String, title: String, body: String) async {
+        let center = UNUserNotificationCenter.current()
+        guard [.authorized, .provisional].contains(await center.notificationSettings().authorizationStatus) else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+
+    /// Onboarding again, from its first step. Until it is finished, the choices made
+    /// before stand: quitting halfway doesn't stop the scans.
+    var showsOnboardingAgain = false
+
+    func showOnboardingAgain() {
+        onboarding.restart()
+        showsOnboardingAgain = true
     }
 
     private func applyLoginItem() {
@@ -130,13 +201,79 @@ final class AppEnvironment {
         if preferences.openAtLogin && !on { try? service.register() }
         if !preferences.openAtLogin && on { try? service.unregister() }
     }
+}
 
-    private func notifyLowSpace(_ disk: DiskSpace) async {
-        let center = UNUserNotificationCenter.current()
-        guard [.authorized, .provisional].contains(await center.notificationSettings().authorizationStatus) else { return }
-        let content = UNMutableNotificationContent()
-        content.title = String(localized: "Your Mac is running out of space")
-        content.body = String(localized: "\(ByteFormat.whole(disk.free)) free. Open mobclean to see what can go.")
-        try? await center.add(UNNotificationRequest(identifier: "low-space", content: content, trigger: nil))
+/// The menu bar icon: the logo, or a ring that fills as the disk does. Either shows
+/// the filled logo while a scan or a clean runs.
+struct MenuBarIconView: View {
+    let style: MenuBarIcon
+    let busy: Bool
+    let used: Double
+
+    var body: some View {
+        Group {
+            if style == .diskRing && !busy {
+                Image(nsImage: Self.ring(used: used))
+            } else {
+                Image(systemName: busy ? "bubbles.and.sparkles.fill" : "bubbles.and.sparkles")
+            }
+        }
+        .accessibilityLabel("mobclean")
+    }
+
+    /// The panel's Ring, as a template image: menu bar labels draw images, not views.
+    @MainActor
+    static func ring(used: Double) -> NSImage {
+        let renderer = ImageRenderer(content: Ring(fraction: used, label: nil, lineWidth: 2.2, diameter: 13)
+            .foregroundStyle(.black).tint(.black))
+        renderer.scale = 2
+        let image = renderer.nsImage ?? NSImage()
+        image.isTemplate = true
+        return image
+    }
+}
+
+/// Sparkle's state for Settings, observed: whether a check can start, and the last one.
+@MainActor
+@Observable
+final class UpdaterState {
+    private(set) var canCheck = false
+    private(set) var lastCheck: Date?
+    private var observations: [NSKeyValueObservation] = []
+    let updater: SPUUpdater?
+
+    init(updater: SPUUpdater?) {
+        self.updater = updater
+        guard let updater else { return }
+        canCheck = updater.canCheckForUpdates
+        lastCheck = updater.lastUpdateCheckDate
+        observations = [
+            updater.observe(\.canCheckForUpdates) { [weak self] u, _ in
+                let v = u.canCheckForUpdates
+                Task { @MainActor in self?.canCheck = v }
+            },
+            updater.observe(\.lastUpdateCheckDate) { [weak self] u, _ in
+                let v = u.lastUpdateCheckDate
+                Task { @MainActor in self?.lastCheck = v }
+            },
+        ]
+    }
+}
+
+/// Holds an update's relaunch while a scan or a clean runs: an item being removed is
+/// never cut off.
+final class UpdaterDelegate: NSObject, SPUUpdaterDelegate, @unchecked Sendable {
+    @MainActor var isBusy: () -> Bool = { false }
+
+    func updater(_ updater: SPUUpdater, shouldPostponeRelaunchForUpdate item: SUAppcastItem,
+                 untilInvokingBlock installHandler: @escaping () -> Void) -> Bool {
+        let busy = MainActor.assumeIsolated { isBusy() }
+        guard busy else { return false }
+        nonisolated(unsafe) let handler = installHandler
+        Task { @MainActor in
+            while self.isBusy() { try? await Task.sleep(for: .seconds(2)) }
+            handler()
+        }
+        return true
     }
 }

@@ -61,7 +61,7 @@ public struct CleanConfirmation: Hashable, Sendable {
     /// REMOVE worktrees on a branch: clean deletes the branch with the worktree.
     public var branchesDeleted: Int
 
-    public init(items: [Item], freeBefore: Int64?) {
+    public init(items: [Item], freeBefore: Int64?, keepsBranches: Bool = false) {
         self.items = items.filter(\.isSelectable).sorted { ($0.verdict, -$0.bytes, $0.name) < ($1.verdict, -$1.bytes, $1.name) }
         bytes = self.items.reduce(0) { $0 + $1.bytes }
         self.freeBefore = freeBefore
@@ -69,7 +69,7 @@ public struct CleanConfirmation: Hashable, Sendable {
             guard item.verdict == .review, let w = item.unsavedWork else { return nil }
             return (item, w.unpushed, w.uncommitted)
         }
-        branchesDeleted = self.items.filter(\.deletesBranch).count
+        branchesDeleted = keepsBranches ? 0 : self.items.filter(\.deletesBranch).count
     }
 
     public static func == (a: CleanConfirmation, b: CleanConfirmation) -> Bool {

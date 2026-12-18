@@ -64,6 +64,8 @@ public struct ScanReport: Hashable, Sendable {
     public var items: [Item] { didSet { index() } }
     public var problems: [ScanProblem]
     public var finishedAt: Date
+    /// What the CLI wrote on standard error while scanning, for "Export Scan Log".
+    public var log: String = ""
     /// Items per section, sorted for showing: grouped once per report, not per render.
     private var bySection: [SidebarSection: [Item]] = [:]
 

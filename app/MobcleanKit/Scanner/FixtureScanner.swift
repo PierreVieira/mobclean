@@ -146,6 +146,8 @@ public actor FixtureScanner: ScannerClient {
 
     private var terminalLinked = false
 
+    public func cliVersion() async -> String? { "1.0.0" }
+
     public func terminalCommand() async -> TerminalCommandStatus {
         terminalLinked ? .linked("/opt/homebrew/bin/mobclean") : .off
     }

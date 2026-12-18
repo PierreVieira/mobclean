@@ -11,6 +11,24 @@ public enum GitHubMode: String, CaseIterable, Sendable {
     case none
 }
 
+/// How often the app scans on its own. A scan only reads.
+public enum ScanFrequency: String, CaseIterable, Sendable {
+    case daily, weekly, manual
+
+    /// Seconds between two background scans, or nil for none.
+    public var interval: TimeInterval? {
+        switch self {
+        case .daily: 24 * 3600
+        case .weekly: 7 * 24 * 3600
+        case .manual: nil
+        }
+    }
+}
+
+public enum Appearance: String, CaseIterable, Sendable { case system, light, dark }
+
+public enum MenuBarIcon: String, CaseIterable, Sendable { case logo, diskRing }
+
 /// The app's language: macOS's, or one the user picked.
 public enum AppLanguage: String, CaseIterable, Sendable {
     case system
@@ -48,7 +66,29 @@ public final class Preferences {
     public var terminalLink: String? { didSet { defaults.set(terminalLink, forKey: Key.terminalLink) } }
     public var showInMenuBar: Bool { didSet { defaults.set(showInMenuBar, forKey: Key.showInMenuBar) } }
     public var openAtLogin: Bool { didSet { defaults.set(openAtLogin, forKey: Key.openAtLogin) } }
-    public var scanDaily: Bool { didSet { defaults.set(scanDaily, forKey: Key.scanDaily) } }
+    public var scanFrequency: ScanFrequency { didSet { defaults.set(scanFrequency.rawValue, forKey: Key.scanFrequency) } }
+    /// Onboarding's switch: background scans on or off. On keeps a weekly choice.
+    public var scanDaily: Bool {
+        get { scanFrequency != .manual }
+        set {
+            if !newValue { scanFrequency = .manual } else if scanFrequency == .manual { scanFrequency = .daily }
+        }
+    }
+    /// When the last scan started, kept across launches so background scans keep
+    /// their pace.
+    public var lastScanAt: Date? { didSet { defaults.set(lastScanAt, forKey: Key.lastScanAt) } }
+    public var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: Key.appearance) } }
+    public var menuBarIcon: MenuBarIcon { didSet { defaults.set(menuBarIcon.rawValue, forKey: Key.menuBarIcon) } }
+    /// Delete a removed worktree's branch (the CLI's default); off passes --keep-branches.
+    public var deleteMergedBranches: Bool { didSet { defaults.set(deleteMergedBranches, forKey: Key.deleteBranches) } }
+    /// Days a worktree with no commits is left alone.
+    public var newWorktreeGraceDays: Int { didSet { defaults.set(newWorktreeGraceDays, forKey: Key.minIdleDays) } }
+    /// Days a simulator not tied to a task may sit unused; 0 never suggests one.
+    public var simulatorIdleDays: Int { didSet { defaults.set(simulatorIdleDays, forKey: Key.simIdleDays) } }
+    public var pullRequestLimit: Int { didSet { defaults.set(pullRequestLimit, forKey: Key.prLimit) } }
+    public var findGradleProjectsWithSpotlight: Bool { didSet { defaults.set(findGradleProjectsWithSpotlight, forKey: Key.spotlight) } }
+    /// Notify when a scan finds this much or more safe to remove.
+    public var notifyFoundSpace: Bool { didSet { defaults.set(notifyFoundSpace, forKey: Key.notifyFound) } }
     public var warnLowSpace: Bool { didSet { defaults.set(warnLowSpace, forKey: Key.warnLowSpace) } }
     /// Below this share of free space, the user is warned (0…1).
     public var lowSpaceThreshold: Double { didSet { defaults.set(lowSpaceThreshold, forKey: Key.lowSpaceThreshold) } }
@@ -64,7 +104,18 @@ public final class Preferences {
         static let terminalLink = "terminalLink"
         static let showInMenuBar = "showInMenuBar"
         static let openAtLogin = "openAtLogin"
-        static let scanDaily = "scanDaily"
+        static let scanFrequency = "scanFrequency"
+        static let lastScanAt = "lastScanAt"
+        /// Before Settings, onboarding kept only daily scans on or off.
+        static let legacyScanDaily = "scanDaily"
+        static let appearance = "appearance"
+        static let menuBarIcon = "menuBarIcon"
+        static let deleteBranches = "deleteMergedBranches"
+        static let minIdleDays = "newWorktreeGraceDays"
+        static let simIdleDays = "simulatorIdleDays"
+        static let prLimit = "pullRequestLimit"
+        static let spotlight = "findGradleProjectsWithSpotlight"
+        static let notifyFound = "notifyFoundSpace"
         static let warnLowSpace = "warnLowSpace"
         static let lowSpaceThreshold = "lowSpaceThreshold"
     }
@@ -81,7 +132,21 @@ public final class Preferences {
         terminalLink = defaults.string(forKey: Key.terminalLink)
         showInMenuBar = defaults.object(forKey: Key.showInMenuBar) as? Bool ?? true
         openAtLogin = defaults.object(forKey: Key.openAtLogin) as? Bool ?? false
-        scanDaily = defaults.object(forKey: Key.scanDaily) as? Bool ?? true
+        if let raw = defaults.string(forKey: Key.scanFrequency), let f = ScanFrequency(rawValue: raw) {
+            scanFrequency = f
+        } else {
+            // Daily scans turned off before Settings existed stay off.
+            scanFrequency = defaults.object(forKey: Key.legacyScanDaily) as? Bool == false ? .manual : .daily
+        }
+        lastScanAt = defaults.object(forKey: Key.lastScanAt) as? Date
+        appearance = Appearance(rawValue: defaults.string(forKey: Key.appearance) ?? "") ?? .system
+        menuBarIcon = MenuBarIcon(rawValue: defaults.string(forKey: Key.menuBarIcon) ?? "") ?? .logo
+        deleteMergedBranches = defaults.object(forKey: Key.deleteBranches) as? Bool ?? true
+        newWorktreeGraceDays = defaults.object(forKey: Key.minIdleDays) as? Int ?? 1
+        simulatorIdleDays = defaults.object(forKey: Key.simIdleDays) as? Int ?? 30
+        pullRequestLimit = defaults.object(forKey: Key.prLimit) as? Int ?? 500
+        findGradleProjectsWithSpotlight = defaults.object(forKey: Key.spotlight) as? Bool ?? true
+        notifyFoundSpace = defaults.object(forKey: Key.notifyFound) as? Bool ?? false
         warnLowSpace = defaults.object(forKey: Key.warnLowSpace) as? Bool ?? true
         lowSpaceThreshold = defaults.object(forKey: Key.lowSpaceThreshold) as? Double ?? 0.15
     }
@@ -103,7 +168,23 @@ public final class Preferences {
 
     /// What a scan is told from these choices.
     public var scanOptions: ScanOptions {
-        ScanOptions(scanDirs: projectFolders, devicePrefixes: tieDevicesToTasks ? devicePrefixes : [], usesDefaultFolders: false)
+        ScanOptions(scanDirs: projectFolders, devicePrefixes: tieDevicesToTasks ? devicePrefixes : [], usesDefaultFolders: false,
+                    keepBranches: !deleteMergedBranches,
+                    // The CLI's own defaults are left out, so an older CLI without these flags still runs.
+                    minIdle: newWorktreeGraceDays == 1 ? nil : newWorktreeGraceDays * 24 * 3600,
+                    simIdle: simulatorIdleDays == 30 ? nil : simulatorIdleDays * 24 * 3600,
+                    prLimit: Self.clampedPRLimit(pullRequestLimit) == 500 ? nil : Self.clampedPRLimit(pullRequestLimit),
+                    noDiscover: !findGradleProjectsWithSpotlight)
+    }
+
+    /// gh reads 1 to 5000 pull requests at a time.
+    nonisolated public static func clampedPRLimit(_ n: Int) -> Int { min(5000, max(1, n)) }
+
+    /// A background scan is due: the user chose a pace, and it has passed since the last one.
+    public func backgroundScanDue(now: Date = .now) -> Bool {
+        guard onboarded, let interval = scanFrequency.interval else { return false }
+        guard let last = lastScanAt else { return true }
+        return now.timeIntervalSince(last) >= interval
     }
 
     /// Adds a prefix such as `MyApp_`: trimmed, not twice, no spaces inside.
