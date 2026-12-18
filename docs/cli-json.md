@@ -334,7 +334,7 @@ Problem codes:
 | `code` | Categories | Meaning |
 | --- | --- | --- |
 | `fetch_timeout` | Git worktrees | `git fetch` of `path` took longer than `--fetch-timeout` (default 60s) and was stopped (SIGTERM, so git removes its lock files, then SIGKILL); worktrees are decided from the last fetch. |
-| `fetch_failed` | Git worktrees | `git fetch` of `path` failed (offline, no access); same consequence. |
+| `fetch_failed` | Git worktrees | `git fetch` of `path` failed (offline, no access); same consequence. A repository with no `origin` remote isn't fetched and reports no problem: it is decided from its local refs. |
 | `gh_missing` | Git worktrees, Android emulators, iOS simulators | `gh` is not installed (listed once, with no `path`): no PR is read, so squash-merged worktrees come out as REVIEW and task devices can't follow their PR. |
 | `gh_unavailable` | Git worktrees, Android emulators, iOS simulators | `gh` failed for `path`: signed out, offline, or no GitHub remote. Same consequence. |
 | `simctl_failed` | iOS simulators, Xcode leftovers | Xcode is selected (`xcode-select -p`) but `xcrun simctl` failed, for example because the Xcode license is not accepted (`sudo xcodebuild -license`): no simulator and no simulator runtime is listed. |

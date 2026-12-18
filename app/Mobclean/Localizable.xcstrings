@@ -3143,6 +3143,38 @@
         }
       }
     },
+    "Ignore": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar"
+          }
+        }
+      }
+    },
+    "Ignored Problems": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problemas ignorados"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problemas Ignorados"
+          }
+        }
+      }
+    },
     "In progress": {
       "localizations": {
         "es": {
@@ -4163,6 +4195,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ícone na barra de menus"
+          }
+        }
+      }
+    },
+    "No problems are ignored.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ignora ningún problema."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum problema está sendo ignorado."
           }
         }
       }
@@ -5407,6 +5455,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prefixos: %@"
+          }
+        }
+      }
+    },
+    "Problems you chose to ignore are left out of the scan’s results. Worktrees are still decided from what was fetched before.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los problemas que elegiste ignorar quedan fuera de los resultados del análisis. Los worktrees se siguen decidiendo por lo que se obtuvo antes."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os problemas que você escolheu ignorar ficam fora dos resultados da análise. Os worktrees continuam sendo decididos pelo que foi buscado antes."
           }
         }
       }
@@ -6898,6 +6962,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parar Depois Deste Item"
+          }
+        }
+      }
+    },
+    "Stop Ignoring": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar de ignorar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar de Ignorar"
           }
         }
       }

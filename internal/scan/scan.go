@@ -230,8 +230,13 @@ func fetchAll(repos []string, timeout time.Duration, rep *progress.Reporter) []P
 }
 
 // fetch runs git fetch --prune in repo, stopped after timeout (0: no limit).
-// It returns the problem when the fetch timed out or failed.
+// It returns the problem when the fetch timed out or failed. A repository with no
+// origin remote has nothing to fetch: it is decided from its local refs, and that
+// is no problem.
 func fetch(repo string, timeout time.Duration) *Problem {
+	if !hasOrigin(repo) {
+		return nil
+	}
 	_, err := gitx.RunTimeout(repo, timeout, "git", "fetch", "--quiet", "--prune", "origin")
 	switch {
 	case errors.Is(err, gitx.ErrTimeout):
@@ -242,6 +247,12 @@ func fetch(repo string, timeout time.Duration) *Problem {
 			Message: fmt.Sprintf("git fetch of %s failed (%s): worktrees are decided from what was fetched before", repo, firstLine(err))}
 	}
 	return nil
+}
+
+// hasOrigin reports whether repo has a remote named origin.
+func hasOrigin(repo string) bool {
+	_, err := gitx.Run(repo, nil, "git", "config", "--get", "remote.origin.url")
+	return err == nil
 }
 
 // sortByCategory puts the items in CategoryOrder, keeping the order they were

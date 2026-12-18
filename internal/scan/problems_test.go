@@ -32,6 +32,24 @@ func TestFetchThatFailsIsAProblemToo(t *testing.T) {
 	}
 }
 
+// A repository with no origin (only local branches, or remotes by other names) has
+// nothing to fetch: no git fetch, so no "'origin' does not appear to be a git
+// repository" problem.
+func TestFetchSkipsARepositoryWithoutOrigin(t *testing.T) {
+	repo := newRepo(t)
+	mustGit(t, repo, "remote", "remove", "origin")
+	if p := fetch(repo, time.Minute); p != nil {
+		t.Fatalf("problem %+v, want none: there is no origin to fetch", p)
+	}
+	mustGit(t, repo, "remote", "add", "upstream", t.TempDir()+"/no-such-remote.git")
+	if p := fetch(repo, time.Minute); p != nil {
+		t.Fatalf("problem %+v, want none: only origin is fetched", p)
+	}
+	if probs := fetchAll([]string{repo}, time.Minute, nil); len(probs) != 0 {
+		t.Fatalf("problems %+v, want none", probs)
+	}
+}
+
 func TestFirstLineDropsTheCommand(t *testing.T) {
 	err := errors.New("gh pr list --state all: exit status 4: To get started with GitHub CLI, please run:  gh auth login\nmore")
 	if got := firstLine(err); got != "To get started with GitHub CLI, please run:  gh auth login" {

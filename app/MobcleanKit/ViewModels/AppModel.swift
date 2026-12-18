@@ -157,8 +157,10 @@ public final class AppModel {
             lastScanOptions = opts
             scanFailedForMissingCLI = false
             previousReport = report
-            let adjusted = Self.applyingChoices(result, tieDevicesToTasks: preferences?.tieDevicesToTasks ?? true,
+            var adjusted = Self.applyingChoices(result, tieDevicesToTasks: preferences?.tieDevicesToTasks ?? true,
                                                 gitHub: preferences?.gitHub ?? .cli)
+            scannedProblems = adjusted.problems
+            adjusted.problems = Self.notIgnored(adjusted.problems, ignored: preferences?.ignoredProblems ?? [])
             report = adjusted
             checked = Set(adjusted.items.filter { $0.verdict == .remove && !unticked.contains($0.id) }.map(\.id))
             focused = [:]
@@ -419,6 +421,40 @@ public final class AppModel {
         pendingConfirmation = nil
         showsCleanSheet = false
         if case .finished = cleanState { dismissClean() }
+    }
+
+    /// The last scan's problems before the ignored ones are taken out, so one the user
+    /// stops ignoring comes back at once.
+    private var scannedProblems: [ScanProblem] = []
+
+    static func notIgnored(_ problems: [ScanProblem], ignored: [ScanProblem]) -> [ScanProblem] {
+        let keys = Set(ignored.map(\.ignoreKey))
+        return problems.filter { !keys.contains($0.ignoreKey) }
+    }
+
+    /// "Ignore": this problem, in this repository, is left out of the scan screen and the
+    /// sidebar from now on. What the scan decided doesn't change: it already chose to
+    /// keep what it couldn't be sure of.
+    public func ignore(_ problem: ScanProblem) {
+        guard let preferences else { return }
+        if !preferences.ignoredProblems.contains(where: { $0.ignoreKey == problem.ignoreKey }) {
+            preferences.ignoredProblems.append(problem)
+        }
+        refreshProblems()
+    }
+
+    /// Settings' "Stop Ignoring": the problem shows again, now if the last scan had it.
+    public func stopIgnoring(_ problem: ScanProblem) {
+        guard let preferences else { return }
+        preferences.ignoredProblems.removeAll { $0.ignoreKey == problem.ignoreKey }
+        refreshProblems()
+    }
+
+    private func refreshProblems() {
+        guard var r = report else { return }
+        r.problems = Self.notIgnored(scannedProblems, ignored: preferences?.ignoredProblems ?? [])
+        report = r
+        if case .finished = scanState { scanState = .finished(r) }
     }
 
     /// The scan's problems were seen: the results are shown.

@@ -38,6 +38,10 @@ public struct ScanProblem: Codable, Hashable, Sendable {
 
     public var impact: Impact { code == "simctl_failed" ? .notChecked : .moreToReview }
 
+    /// What "Ignore" remembers it by: the same problem in the same repository comes
+    /// back with every scan, its message not always word for word.
+    public var ignoreKey: String { code + "|" + (path ?? "") }
+
     /// The sidebar sections it affects.
     public var sections: [SidebarSection] {
         var out: [SidebarSection] = []

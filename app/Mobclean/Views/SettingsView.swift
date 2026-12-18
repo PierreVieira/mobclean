@@ -364,6 +364,27 @@ private struct AdvancedPane: View {
                     Text("\(backups.count) worktrees saved under refs/mobclean before removal.")
                 }
             }
+            Section {
+                if prefs.ignoredProblems.isEmpty {
+                    Text("No problems are ignored.").foregroundStyle(.secondary)
+                }
+                ForEach(prefs.ignoredProblems, id: \.ignoreKey) { problem in
+                    LabeledContent {
+                        Button("Stop Ignoring") { model.stopIgnoring(problem) }
+                            .accessibilityIdentifier("settings.stopIgnoring.\(problem.code)")
+                    } label: {
+                        problem.title
+                        if let path = problem.path {
+                            Text(path).font(.system(.caption, design: .monospaced))
+                        }
+                    }
+                }
+            } header: {
+                Text("Ignored Problems")
+            } footer: {
+                Text("Problems you chose to ignore are left out of the scan’s results. Worktrees are still decided from what was fetched before.")
+            }
+            .accessibilityElement(children: .contain).accessibilityIdentifier("settings.ignoredProblems")
             HStack {
                 Button("Show Onboarding Again") {
                     app.showOnboardingAgain()

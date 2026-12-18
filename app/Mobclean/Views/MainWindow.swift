@@ -127,6 +127,7 @@ private struct SidebarRow: View {
             Spacer()
             if let badge = problemBadge {
                 Text(badge.text).font(.caption2.weight(.bold)).foregroundStyle(badge.color)
+                    .accessibilityIdentifier("badge.\(section.rawValue)")
             }
             if model.isScanning {
                 if status == .running { Text("…").foregroundStyle(.secondary) }
