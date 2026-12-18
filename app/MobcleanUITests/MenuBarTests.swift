@@ -111,4 +111,36 @@ final class MenuBarTests: XCTestCase {
         el(app, "menubar.done").click()
         el(app, "menubar.clean").waitToAppear()
     }
+
+    /// Settings can't be minimized, but it can end up behind the main window and other apps.
+    @MainActor
+    func testSettingsComesToTheFront() {
+        let app = AppHarness.launch(fixture: "standard")
+        defer { app.terminate() }
+        el(app, "overview.clean").waitToAppear(timeout: 30)
+        app.typeKey(",", modifierFlags: .command)
+        app.toolbars.buttons["General"].waitToAppear()
+        toggleMenu(app)
+        el(app, "menubar.open").waitToAppear().click()
+        app.waitForFrontWindow("main")
+        // Finder keeps the focus after this test; every test's launch takes it back.
+        XCUIApplication(bundleIdentifier: "com.apple.finder").activate()
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        if !el(app, "menubar.settings").exists { toggleMenu(app) }
+        el(app, "menubar.settings").waitToAppear().click()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "mobclean didn't come to the front")
+        app.waitForFrontWindow("com_apple_SwiftUI_Settings_window")
+    }
+
+    @MainActor
+    func testMainWindowComesBackFromTheDock() {
+        let app = AppHarness.launch(fixture: "standard")
+        defer { app.terminate() }
+        let clean = el(app, "overview.clean").waitToAppear(timeout: 30)
+        app.typeKey("m", modifierFlags: .command)
+        clean.waitUntil(isHittable: false)
+        toggleMenu(app)
+        el(app, "menubar.open").waitToAppear().click()
+        clean.waitUntil(isHittable: true)
+    }
 }
