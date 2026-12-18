@@ -5,6 +5,8 @@ import SwiftUI
 /// sheet over it.
 struct MainWindow: View {
     @Environment(AppModel.self) private var model
+    /// Installs the update What's New is about; nil when updates aren't on.
+    var updaterInstall: (() -> Void)? = nil
 
     var body: some View {
         NavigationSplitView {
@@ -17,6 +19,10 @@ struct MainWindow: View {
         }
         .sheet(isPresented: Binding(get: { model.showsCleanSheet }, set: { if !$0 { model.closeCleanSheet() } })) {
             CleanSheet()
+        }
+        .sheet(item: Binding(get: { model.showsCleanSheet ? nil : model.whatsNew.map(WhatsNewItem.init) },
+                             set: { if $0 == nil { model.whatsNew = nil } })) { item in
+            WhatsNewSheet(notes: item.notes, install: updaterInstall)
         }
     }
 }
@@ -72,6 +78,11 @@ private struct NotScannedYet: View {
                 .accessibilityIdentifier("main.scanNow")
         }
     }
+}
+
+private struct WhatsNewItem: Identifiable {
+    var id: String { notes.version }
+    let notes: ReleaseNotes
 }
 
 // MARK: - Sidebar

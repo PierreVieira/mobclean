@@ -51,7 +51,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if prefs.onboarded && !app.showsOnboardingAgain {
-                MainWindow()
+                MainWindow(updaterInstall: app.updater.map { u in { u.checkForUpdates(nil) } })
                     .frame(minWidth: 900, minHeight: 600)
             } else {
                 OnboardingView {
@@ -103,7 +103,8 @@ final class AppEnvironment {
         self.tokens = tokens
         model = AppModel(scanner: scanner, preferences: preferences)
         let quiet = fixtures || environment["MOBCLEAN_DEFAULTS_SUITE"] != nil
-        let delegate = UpdaterDelegate()
+        let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let delegate = UpdaterDelegate(current: current)
         updaterDelegate = delegate
         // Sparkle can't start without the appcast's public key, which only release builds
         // carry; tests and fixtures never check for updates.
@@ -112,6 +113,12 @@ final class AppEnvironment {
             : SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: delegate, userDriverDelegate: nil)
         updater = controller
         updates = UpdaterState(updater: controller?.updater)
+        // e2e: What's New from a file of release notes.
+        if let path = environment["MOBCLEAN_WHATS_NEW"], let text = try? String(contentsOfFile: path, encoding: .utf8) {
+            let parsed = ReleaseNotes.parse(text)
+            model.whatsNew = ReleaseNotes(version: "1.1.0", current: current, highlights: parsed.highlights, footnote: parsed.footnote)
+        }
+        delegate.onNotes = { [weak model] notes in model?.whatsNew = notes }
         onboarding = OnboardingModel(preferences: preferences, scanner: scanner, deviceFlow: flow, tokens: tokens)
         delegate.isBusy = { [weak model] in model.map { $0.isScanning || $0.isCleaning } ?? false }
         applyAppearance()
@@ -264,6 +271,19 @@ final class UpdaterState {
 /// never cut off.
 final class UpdaterDelegate: NSObject, SPUUpdaterDelegate, @unchecked Sendable {
     @MainActor var isBusy: () -> Bool = { false }
+    /// Hands an update's notes to What's New when Sparkle finds one.
+    @MainActor var onNotes: ((ReleaseNotes) -> Void)?
+    let current: String
+
+    init(current: String) { self.current = current }
+
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        let parsed = ReleaseNotes.parse(item.itemDescription ?? "")
+        let notes = ReleaseNotes(version: item.displayVersionString, current: current, date: item.date,
+                                 size: Int64(item.contentLength), highlights: parsed.highlights, footnote: parsed.footnote,
+                                 notesURL: item.fullReleaseNotesURL ?? item.releaseNotesURL)
+        Task { @MainActor in self.onNotes?(notes) }
+    }
 
     func updater(_ updater: SPUUpdater, shouldPostponeRelaunchForUpdate item: SUAppcastItem,
                  untilInvokingBlock installHandler: @escaping () -> Void) -> Bool {

@@ -60,6 +60,10 @@ public final class AppModel {
     /// ticks do not carry over, so a new scan never picks more than the user saw.
     private var unticked: Set<String> = []
     public var section: SidebarSection = .overview
+    /// History's restore or recreate, from asking to the result.
+    public internal(set) var historyAction: HistoryAction = .idle
+    /// An update's notes, when one was found: What's New shows them.
+    public var whatsNew: ReleaseNotes?
     /// The item shown in the detail pane, per section.
     public var focused: [SidebarSection: String] = [:]
 

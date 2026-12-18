@@ -9,13 +9,15 @@ enum AppHarness {
 
     @MainActor
     static func launch(fixture: String, delayMs: Int = 0, onboarding: Bool = false, language: String = "en",
-                       locale: String = "en_US", extraArguments: [String] = []) -> XCUIApplication {
+                       locale: String = "en_US", extraArguments: [String] = [],
+                       extraEnvironment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["MOBCLEAN_FIXTURES"] = fixturesRoot.appendingPathComponent(fixture).path
         app.launchEnvironment["MOBCLEAN_FIXTURE_DELAY_MS"] = String(delayMs)
         // A fresh set of preferences per launch: no run sees another's choices.
         app.launchEnvironment["MOBCLEAN_DEFAULTS_SUITE"] = "mobclean-e2e-\(UUID().uuidString)"
         if !onboarding { app.launchEnvironment["MOBCLEAN_SKIP_ONBOARDING"] = "1" }
+        for (k, v) in extraEnvironment { app.launchEnvironment[k] = v }
         app.launchArguments += ["-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(\(language))", "-AppleLocale", locale] + extraArguments
         app.launch()
         return app

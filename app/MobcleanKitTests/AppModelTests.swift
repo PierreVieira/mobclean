@@ -91,7 +91,16 @@ actor StubScanner: ScannerClient {
     }
 
     func history() async throws -> [HistoryRecord] { historyRecords }
-    func recreate(id: String) async throws -> RecreateResult { throw ScannerError.fixture("none") }
+    var recreateAnswer: Result<RecreateResult, ScannerError> = .failure(.fixture("none"))
+    var restoreAnswer: Result<RestoreResult, ScannerError> = .failure(.fixture("none"))
+    private(set) var restoreCalls: [(id: String, path: String?, branch: String?)] = []
+    func set(recreate: Result<RecreateResult, ScannerError>) { recreateAnswer = recreate }
+    func set(restore: Result<RestoreResult, ScannerError>) { restoreAnswer = restore }
+    func recreate(id: String) async throws -> RecreateResult { try recreateAnswer.get() }
+    func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult {
+        restoreCalls.append((id, path, branch))
+        return try restoreAnswer.get()
+    }
     func diskSpace() async -> DiskSpace? { disk }
     var folderSummaries: [String: FolderSummary] = [:]
     var github = GitHubStatus(installed: true, signedIn: true, account: "octocat")

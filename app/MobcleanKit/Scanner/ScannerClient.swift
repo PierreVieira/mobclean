@@ -184,6 +184,9 @@ public protocol ScannerClient: Sendable {
     func history() async throws -> [HistoryRecord]
     /// Makes a removed emulator or simulator again, empty.
     func recreate(id: String) async throws -> RecreateResult
+    /// Brings a removed worktree back, with its saved work: in `path` or where it was,
+    /// on `branch` (a new one) or its own.
+    func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult
     /// Free and total space of the volume the home folder is on.
     func diskSpace() async -> DiskSpace?
     /// How many git repositories sit directly in a folder, as a scan would find them.

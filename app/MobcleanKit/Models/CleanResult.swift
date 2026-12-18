@@ -178,9 +178,11 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     public var bytes: Int64
     public var backupRef: String?
     public var device: DeviceConfig?
+    /// The branch a worktree was on when removed, or was restored onto.
+    public var branch: String?
 
     public init(time: Date, event: Event = .removed, itemID: String, category: String, name: String, path: String = "",
-                bytes: Int64 = 0, backupRef: String? = nil, device: DeviceConfig? = nil) {
+                bytes: Int64 = 0, backupRef: String? = nil, device: DeviceConfig? = nil, branch: String? = nil) {
         self.time = time
         self.event = event
         self.itemID = itemID
@@ -190,10 +192,11 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         self.bytes = bytes
         self.backupRef = backupRef
         self.device = device
+        self.branch = branch
     }
 
     enum CodingKeys: String, CodingKey {
-        case time, event, category, name, path, bytes, device
+        case time, event, category, name, path, bytes, device, branch
         case itemID = "id"
         case backupRef = "backup_ref"
     }
@@ -210,10 +213,56 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         bytes = try c.decodeIfPresent(Int64.self, forKey: .bytes) ?? 0
         backupRef = try c.decodeIfPresent(String.self, forKey: .backupRef)
         device = try c.decodeIfPresent(DeviceConfig.self, forKey: .device)
+        branch = try c.decodeIfPresent(String.self, forKey: .branch)
     }
 
     public static func decodeList(_ data: Data) throws -> [HistoryRecord] {
         try JSONCoding.decoder.decode([HistoryRecord].self, from: data)
+    }
+}
+
+/// What `restore --json` prints: a worktree clean removed, made again.
+public struct RestoreResult: Codable, Hashable, Sendable {
+    public var name: String
+    public var id: String
+    public var path: String
+    public var repo: String
+    public var branch: String
+    /// The saved work that was put back; nil when there was none.
+    public var backupRef: String?
+    /// Files changed, deleted or untracked in it now.
+    public var uncommitted: Int
+    /// Set when it was restored but something after it failed (recording it).
+    public var warning: String?
+
+    public init(name: String, id: String, path: String, repo: String = "", branch: String, backupRef: String? = nil,
+                uncommitted: Int = 0, warning: String? = nil) {
+        self.name = name
+        self.id = id
+        self.path = path
+        self.repo = repo
+        self.branch = branch
+        self.backupRef = backupRef
+        self.uncommitted = uncommitted
+        self.warning = warning
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case name, id, path, repo, branch, uncommitted
+        case backupRef = "backup_ref"
+        case warning = "error"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        path = try c.decodeIfPresent(String.self, forKey: .path) ?? ""
+        repo = try c.decodeIfPresent(String.self, forKey: .repo) ?? ""
+        branch = try c.decodeIfPresent(String.self, forKey: .branch) ?? ""
+        backupRef = try c.decodeIfPresent(String.self, forKey: .backupRef)
+        uncommitted = try c.decodeIfPresent(Int.self, forKey: .uncommitted) ?? 0
+        warning = try c.decodeIfPresent(String.self, forKey: .warning)
     }
 }
 

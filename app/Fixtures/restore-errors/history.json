@@ -1,0 +1,28 @@
+[
+  {
+    "time": "2026-12-15T18:02:11-03:00",
+    "event": "removed",
+    "id": "wt-bp-hero",
+    "category": "Git worktrees",
+    "name": "bp-hero",
+    "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/bp-hero",
+    "bytes": 9300000000,
+    "backup_ref": "refs/mobclean/bp-hero-20261215-180211",
+    "branch": "feature/bp-hero"
+  },
+  {
+    "time": "2026-12-15T18:02:13-03:00",
+    "event": "removed",
+    "id": "avd-BiblePlanner_bp_hero",
+    "category": "Android emulators",
+    "name": "BiblePlanner_bp_hero",
+    "path": "~/.android/avd/BiblePlanner_bp_hero.avd",
+    "bytes": 13100000000,
+    "device": {
+      "kind": "android-emulator",
+      "recreate": "mobclean recreate avd-BiblePlanner_bp_hero",
+      "manual": "sdkmanager 'system-images;android-36;google_apis_playstore;arm64-v8a' && avdmanager create avd -n 'BiblePlanner_bp_hero' -k 'system-images;android-36;google_apis_playstore;arm64-v8a'",
+      "note": "mobclean recreate brings it back empty with every setting of config; it needs its system image installed."
+    }
+  }
+]
