@@ -565,6 +565,7 @@ private struct StepIcon: View {
 private struct Footer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openMain) private var openMain
+    @Environment(\.openSettings) private var openSettings
     /// The scan button's title, or nil for none.
     let scanTitle: LocalizedStringKey?
 
@@ -580,9 +581,15 @@ private struct Footer: View {
                     .disabled(model.isScanning || model.isCleaning)
                     .accessibilityIdentifier("menubar.scan")
             }
-            SettingsLink { Image(systemName: "gearshape") }
+            // Not a SettingsLink: it doesn't ask macOS to activate mobclean, so an open
+            // Settings can stay behind the windows of the app in front.
+            Button {
+                openSettings()
+                NSApp.activate()
+            } label: { Image(systemName: "gearshape") }
                 .buttonStyle(.glass)
                 .accessibilityLabel("Settings")
+                .accessibilityIdentifier("menubar.settings")
         }
     }
 }

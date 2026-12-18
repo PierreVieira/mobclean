@@ -111,4 +111,43 @@ final class MenuBarTests: XCTestCase {
         el(app, "menubar.done").click()
         el(app, "menubar.clean").waitToAppear()
     }
+
+    /// Settings can't be minimized, but it can end up behind the main window and other apps.
+    @MainActor
+    func testSettingsComesToTheFront() {
+        let app = AppHarness.launch(fixture: "standard")
+        defer { app.terminate() }
+        el(app, "overview.clean").waitToAppear(timeout: 30)
+        app.typeKey(",", modifierFlags: .command)
+        let general = app.toolbars.buttons["General"].waitToAppear()
+        // The main window, which is larger, covers Settings; then another app takes the focus.
+        app.windows["main"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8)).click()
+        waitUntil(general, isHittable: false)
+        XCUIApplication(bundleIdentifier: "com.apple.finder").activate()
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        toggleMenu(app)
+        el(app, "menubar.settings").waitToAppear().click()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "mobclean didn't come to the front")
+        waitUntil(general, isHittable: true)
+    }
+
+    @MainActor
+    func testMainWindowComesBackFromTheDock() {
+        let app = AppHarness.launch(fixture: "standard")
+        defer { app.terminate() }
+        let clean = el(app, "overview.clean").waitToAppear(timeout: 30)
+        app.typeKey("m", modifierFlags: .command)
+        waitUntil(clean, isHittable: false)
+        toggleMenu(app)
+        el(app, "menubar.open").waitToAppear().click()
+        waitUntil(clean, isHittable: true)
+    }
+
+    @MainActor
+    private func waitUntil(_ element: XCUIElement, isHittable: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let predicate = NSPredicate(format: "exists == YES AND hittable == YES")
+        let expected = isHittable ? predicate : NSCompoundPredicate(notPredicateWithSubpredicate: predicate)
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expected, object: element)], timeout: 10)
+        XCTAssertEqual(result, .completed, "hittable should be \(isHittable)", file: file, line: line)
+    }
 }
