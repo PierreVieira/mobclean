@@ -467,6 +467,7 @@ struct TerminalCommandTests {
         let stub = StubScanner()
         let prefs = Preferences(defaults: freshDefaults())
         let m = OnboardingModel(preferences: prefs, scanner: stub, deviceFlow: nil, tokens: MemoryTokenStore())
+        prefs.onboarded = true
         await m.load()
         #expect(m.terminal == .off)
         await m.setTerminalCommand(true)
@@ -482,6 +483,29 @@ struct TerminalCommandTests {
         await m.load()
         await m.setTerminalCommand(true)
         #expect(!prefs.terminalCommand && m.terminalError != nil)
+    }
+
+    @MainActor
+    @Test func onboardingLinksTheCommandWhenNothingIsInTheWay() async {
+        let stub = StubScanner()
+        let prefs = Preferences(defaults: freshDefaults())
+        let m = OnboardingModel(preferences: prefs, scanner: stub, deviceFlow: nil, tokens: MemoryTokenStore())
+        await m.load()
+        #expect(m.terminalIsOn && prefs.terminalCommand && prefs.terminalLink == "/opt/homebrew/bin/mobclean")
+        // Turned off by hand: a later load leaves it off.
+        await m.setTerminalCommand(false)
+        await m.load()
+        #expect(!m.terminalIsOn && !prefs.terminalCommand)
+    }
+
+    @MainActor
+    @Test func onboardingLeavesAnotherMobcleanAlone() async {
+        let stub = StubScanner()
+        await stub.set(terminal: .other("/opt/homebrew/bin/mobclean"))
+        let prefs = Preferences(defaults: freshDefaults())
+        let m = OnboardingModel(preferences: prefs, scanner: stub, deviceFlow: nil, tokens: MemoryTokenStore())
+        await m.load()
+        #expect(m.terminal == .other("/opt/homebrew/bin/mobclean") && !prefs.terminalCommand && m.terminalError == nil)
     }
 
     @Test func fixtureTerminal() async throws {
