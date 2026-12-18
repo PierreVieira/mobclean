@@ -1,6 +1,10 @@
 # mobclean
 
-Free the disk that AI coding agents fill on a mobile developer's Mac.
+<a href="docs/images/readme-hero-light.webp#gh-light-mode-only"><img alt="The mobclean Mac app, with what is safe to remove and what to review on the disk, and the same scan in Terminal" src="docs/images/readme-hero-light.webp#gh-light-mode-only"></a>
+<a href="docs/images/readme-hero-dark.webp#gh-dark-mode-only"><img alt="The mobclean Mac app, with what is safe to remove and what to review on the disk, and the same scan in Terminal" src="docs/images/readme-hero-dark.webp#gh-dark-mode-only"></a>
+
+Free the disk that AI coding agents fill on a mobile developer's Mac, with a Mac app or from Terminal.
+See it work at **[mobclean.app](https://mobclean.app)**, in English, Brazilian Portuguese and Spanish.
 
 Agents such as Claude Code, Codex, Cursor and Antigravity work in a git worktree per task. On a
 mobile project each of those tasks also leaves its own build output, sometimes an Android
