@@ -165,17 +165,17 @@ private struct ScanCompleteContent: View {
 
     private var completeSubtitle: String {
         var parts: [String] = []
-        if let d = model.lastScanDuration { parts.append(String(localized: "Took \(Int(d.components.seconds)) s")) }
-        if let disk = model.disk { parts.append(String(localized: "\(ByteFormat.whole(disk.free)) free now")) }
+        if let d = model.lastScanDuration { parts.append(appString("Took \(Int(d.components.seconds)) s")) }
+        if let disk = model.disk { parts.append(appString("\(ByteFormat.whole(disk.free)) free now")) }
         return parts.joined(separator: " · ")
     }
 
     private func foundText(_ s: ReportSummary) -> String {
-        var text = String(localized: "\(s.removeCount) items: \(sectionList(s.removeSections)).")
+        var text = appString("\(s.removeCount) items: \(sectionList(s.removeSections)).")
         if let change = model.removeChangeSinceLastScan, change != 0 {
             text += " " + (change > 0
-                ? String(localized: "\(ByteFormat.string(change)) more than the last scan.")
-                : String(localized: "\(ByteFormat.string(-change)) less than the last scan."))
+                ? appString("\(ByteFormat.string(change)) more than the last scan.")
+                : appString("\(ByteFormat.string(-change)) less than the last scan."))
         }
         return text
     }
@@ -681,7 +681,7 @@ struct LogSheet: View {
 /// Sections named in a sentence: "Git worktrees, Xcode and Gradle & Android Studio".
 @MainActor
 func sectionList(_ sections: [SidebarSection]) -> String {
-    sections.map { String(localized: $0.titleResource) }.formatted(.list(type: .and))
+    sections.map { appString(resource: $0.titleResource) }.formatted(.list(type: .and).locale(AppLocale.current))
 }
 
 /// Opens the main window, on a section when given.

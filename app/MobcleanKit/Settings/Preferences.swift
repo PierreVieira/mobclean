@@ -47,6 +47,7 @@ public final class Preferences {
     public var language: AppLanguage {
         didSet {
             defaults.set(language.rawValue, forKey: Key.language)
+            AppLocale.current = AppLocale.locale(for: language)
             // macOS reads the app's languages at launch: the change shows after a restart.
             if language == .system {
                 defaults.removeObject(forKey: "AppleLanguages")
@@ -123,7 +124,9 @@ public final class Preferences {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         onboarded = defaults.bool(forKey: Key.onboarded)
-        language = AppLanguage(rawValue: defaults.string(forKey: Key.language) ?? "") ?? .system
+        let language = AppLanguage(rawValue: defaults.string(forKey: Key.language) ?? "") ?? .system
+        self.language = language
+        AppLocale.current = AppLocale.locale(for: language)
         projectFolders = defaults.stringArray(forKey: Key.projectFolders) ?? []
         tieDevicesToTasks = defaults.object(forKey: Key.tieDevices) as? Bool ?? true
         devicePrefixes = defaults.stringArray(forKey: Key.devicePrefixes) ?? []

@@ -185,7 +185,7 @@ struct ProjectFoldersEditor: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.prompt = String(localized: "Add")
+        panel.prompt = appString("Add")
         guard panel.runModal() == .OK else { return }
         for url in panel.urls {
             Task { await onboarding.addFolder(url.path) }

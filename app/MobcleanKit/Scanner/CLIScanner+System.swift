@@ -38,7 +38,7 @@ extension CLIScanner {
                let v = try? await runTool(URL(fileURLWithPath: dir + "/usr/bin/xcodebuild"), ["-version"]), v.status == 0 {
                 status.xcode = String(decoding: v.stdout, as: UTF8.self).split(separator: "\n").first.map(String.init)
             } else if !dir.isEmpty {
-                status.xcode = String(localized: "Command Line Tools only")
+                status.xcode = kitString("Command Line Tools only")
             }
         }
         let env = locator.environment

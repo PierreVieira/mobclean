@@ -200,7 +200,7 @@ struct KeptWhyScreen: View {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(item.name).fontWeight(.semibold)
-                                        Text(item.reason.prefix(1).uppercased() + item.reason.dropFirst())
+                                        Text(ReasonText.short(item))
                                             .font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer()

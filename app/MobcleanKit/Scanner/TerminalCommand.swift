@@ -25,8 +25,8 @@ public enum TerminalCommandError: Error, Hashable, Sendable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .noWritableFolder: "No folder on your PATH can take the command. Create ~/.local/bin and add it to your PATH."
-        case .shadowed(let path): "\(path) is another mobclean, and Terminal would still run it first."
+        case .noWritableFolder: kitString("No folder on your PATH can take the command. Create ~/.local/bin and add it to your PATH.")
+        case .shadowed(let path): kitString("\(path) is another mobclean, and Terminal would still run it first.")
         case .failed(let m): m
         }
     }

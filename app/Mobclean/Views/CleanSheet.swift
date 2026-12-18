@@ -279,7 +279,7 @@ private struct Errors: View {
         }
         ForEach(summary.skippedItems, id: \.item.id) { s in
             OutcomeCard(item: s.item, symbol: "minus.circle", tint: .orange,
-                        text: String(localized: "\(s.reason). It’ll be offered again in the next scan.")) { EmptyView() }
+                        text: appString("\(s.reason). It’ll be offered again in the next scan.")) { EmptyView() }
         }
         if summary.stopped {
             Text("Stopped. \(summary.notTried.count) items were not tried; they’re still selected.")
