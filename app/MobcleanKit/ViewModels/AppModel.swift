@@ -52,7 +52,15 @@ public final class AppModel {
     /// Sections the running scan has reached, in order.
     public private(set) var scanSectionsReached: [SidebarSection] = []
     public private(set) var disk: DiskSpace?
-    public private(set) var history: [HistoryRecord] = []
+    public private(set) var history: [HistoryRecord] = [] { didSet { regroupHistory() } }
+    /// History grouped by clean, worked out when the history changes.
+    public private(set) var historyGroups: [HistoryGroup] = []
+    /// Restores the CLI made but couldn't record, by removed record id.
+    var restoredLocally: Set<String> = [] { didSet { regroupHistory() } }
+
+    private func regroupHistory() {
+        historyGroups = HistoryGroup.groups(history, restoredLocally: restoredLocally)
+    }
     /// Items ticked for cleaning. A scan ticks every REMOVE item; REVIEW items only
     /// when the user ticks them.
     public private(set) var checked: Set<String> = []

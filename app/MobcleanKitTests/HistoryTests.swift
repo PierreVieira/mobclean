@@ -15,48 +15,66 @@ struct HistoryTests {
         let avd = DeviceConfig(kind: "android-emulator", recreate: "mobclean recreate id-e")
         let records = [
             rec(0, "a"), rec(2, "b", backup: "refs/mobclean/b-1"), rec(3, "e", category: "Android emulators", device: avd),
-            rec(60, "c"), rec(61, "d", category: "Old toolchain versions"),
+            rec(60, "c"), rec(61, "d", category: "Old toolchain versions"), rec(62, "l", category: "Leftover worktree folders"),
             rec(-5, "b", event: .restored, backup: "refs/mobclean/b-1"), rec(-6, "e", event: .recreated, category: "Android emulators"),
         ]
         let groups = HistoryGroup.groups(records)
         #expect(groups.count == 2)
         #expect(groups[0].removed.map(\.name) == ["a", "b", "e"])
         #expect(groups[0].bytes == 30 && groups[0].backups.map(\.name) == ["b"] && groups[0].devices.map(\.name) == ["e"])
-        #expect(groups[0].counts.map(\.count) == [2, 1])
-        #expect(groups[0].restoredRecord(of: groups[0].removed[1]) != nil)
-        #expect(groups[0].restoredRecord(of: groups[0].removed[0]) == nil)
-        #expect(groups[0].recreatedRecord(of: groups[0].removed[2]) != nil)
-        #expect(groups[1].removed.map(\.name) == ["c", "d"])
+        #expect(groups[0].openBackups.isEmpty)
+        #expect(groups[0].wasBroughtBack(groups[0].removed[1]) && groups[0].wasBroughtBack(groups[0].removed[2]))
+        #expect(!groups[0].wasBroughtBack(groups[0].removed[0]))
+        // Worktrees and leftover folders are one kind.
+        #expect(groups[1].counts.map(\.section) == [.worktrees, .gradle] && groups[1].counts[0].count == 2)
         #expect(groups[0].id == groups[0].time)
     }
 
+    @Test func aRestoreMarksOnlyItsOwnBackup() {
+        let records = [
+            rec(100, "bp", backup: "refs/mobclean/bp-A"), rec(10, "bp", backup: "refs/mobclean/bp-B"),
+            rec(5, "bp", event: .restored, backup: "refs/mobclean/bp-B"),
+        ]
+        let groups = HistoryGroup.groups(records)
+        #expect(groups.map { $0.openBackups.map(\.backupRef) } == [[], ["refs/mobclean/bp-A"]])
+        let local = HistoryGroup.groups([rec(10, "x", backup: "r")], restoredLocally: ["removed|id-x|\(1_800_000_000 - 600.0)"])
+        #expect(local[0].openBackups.isEmpty)
+    }
+
     @Test(arguments: [
-        ("fatal: 'feature/x' is already checked out at '/r/.claude/worktrees/x-2'", RestoreFailure.Kind.branchInUse),
-        ("the branch is checked out in another worktree", .branchInUse),
-        ("/r/.claude/worktrees/x exists: pick another with --path", .folderExists),
-        ("the saved work no longer applies: the branch moved on", .doesNotApply),
+        ("branch feature/x is checked out in another worktree (/r/x-2); restore it onto a new branch with --branch NEW", RestoreFailure.Kind.needsNewBranch),
+        ("its saved work does not apply to the branch as it is now (conflict); restore it onto a new branch, as it was, with --branch NEW", .needsNewBranch),
+        ("the history has no branch for x (it was on a detached HEAD, or removed before mobclean 1.0); name one with --branch", .needsNewBranch),
+        ("\"x y\" is not a valid branch name", .needsNewBranch),
+        ("/Users/me/Library/Application Support/x already exists; pick another folder with --path", .folderExists),
+        ("a branch named x-restored already exists", .other),
         ("no removed worktree named x in mobclean history", .other),
     ])
     func restoreFailures(message: String, kind: RestoreFailure.Kind) {
-        let f = RestoreFailure(message: message)
-        #expect(f.kind == kind)
-        #expect(f.suggestsNewBranch == (kind == .branchInUse || kind == .doesNotApply))
+        let f = RestoreFailure(message: message, path: "/p")
+        #expect(f.kind == kind && f.path == "/p")
+        #expect(f.suggestsNewBranch == (kind == .needsNewBranch))
     }
 
     @Test func releaseNotes() {
-        let text = """
-        <ul><li>
+        let md = """
         - **A live disk ring**: It fills as your disk does.
         * **Restore**  Saved work comes back.
         - Plain line
         Also: 6 fixes.
         not a highlight
         """
-        let p = ReleaseNotes.parse(text)
+        let p = ReleaseNotes.parse(md)
         #expect(p.highlights.map(\.title) == ["A live disk ring", "Restore", "Plain line"])
         #expect(p.highlights[0].text == "It fills as your disk does.")
         #expect(p.highlights[1].text == "Saved work comes back.")
         #expect(p.footnote == "Also: 6 fixes.")
+        // What packaging/scripts/appcast.py writes.
+        let html = "<ul><li>The mobclean app: a menu bar &amp; a window</li><li>Plain</li></ul><p>Also: 2 fixes.</p>"
+        let h = ReleaseNotes.parse(html)
+        #expect(h.highlights.map(\.title) == ["The mobclean app", "Plain"])
+        #expect(h.highlights[0].text == "a menu bar & a window")
+        #expect(h.footnote == "Also: 2 fixes.")
         let n = ReleaseNotes(version: "1.1", current: "1.0", highlights: p.highlights)
         #expect(n.version == "1.1" && n.date == nil)
     }
@@ -75,10 +93,14 @@ struct HistoryTests {
         model.dismissHistoryAction()
         #expect(model.historyAction == .idle)
 
-        await stub.set(restore: .failure(.failed(status: 1, message: "the branch is checked out in another worktree", log: "x")))
-        await model.restore(wt)
+        await stub.set(restore: .failure(.failed(status: 1, message: "checked out in another worktree; use --branch NEW", log: "x")))
+        await model.restore(wt, path: "/mine")
         guard case .restoreFailed(_, let f) = model.historyAction else { Issue.record("not failed"); return }
-        #expect(f.kind == .branchInUse && f.log == "x")
+        #expect(f.kind == .needsNewBranch && f.log == "x" && f.path == "/mine")
+        await stub.set(restore: .success(RestoreResult(name: "wt", id: "n", path: "/p", branch: "b", warning: "restored, but not recorded")))
+        await model.restore(wt, branch: " b2 ")
+        #expect(await stub.restoreCalls.last?.branch == "b2")
+        #expect(model.restoredLocally.contains(wt.id))
 
         let dev = rec(0, "e", category: "Android emulators", device: DeviceConfig(kind: "android-emulator"))
         model.askToRecreate(dev)
@@ -90,6 +112,7 @@ struct HistoryTests {
         await model.recreate(dev)
         #expect(model.historyAction == .recreated(dev, made))
         #expect(model.historyGroups.isEmpty)
+        #expect(made.isAndroid)
     }
 
     @Test func busyActionsAreNotDismissed() {

@@ -9,8 +9,9 @@ struct HistoryScreen: View {
     @State private var expanded: Set<Date> = []
 
     var body: some View {
-        let groups = model.historyGroups.filter { !onlyBackups || !$0.backups.isEmpty }
-        let backups = model.historyGroups.reduce(0) { $0 + $1.backups.count }
+        let all = model.historyGroups
+        let groups = onlyBackups ? all.filter { !$0.openBackups.isEmpty } : all
+        let backups = all.reduce(0) { $0 + $1.openBackups.count }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .bottom) {
@@ -32,9 +33,11 @@ struct HistoryScreen: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(groups) { group in
+                            // Open at first when something in it can be brought back.
+                            let opensItself = !group.openBackups.isEmpty || !group.devices.isEmpty
                             GroupRow(group: group, expanded: Binding(
-                                get: { expanded.contains(group.id) || !group.backups.isEmpty || !group.devices.isEmpty },
-                                set: { if $0 { expanded.insert(group.id) } else { expanded.remove(group.id) } }))
+                                get: { expanded.contains(group.id) != opensItself },
+                                set: { on in if on != opensItself { expanded.insert(group.id) } else { expanded.remove(group.id) } }))
                             if group.id != groups.last?.id { Divider() }
                         }
                     }
@@ -63,18 +66,25 @@ private struct GroupRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
+                Button { expanded.toggle() } label: {
+                    Image(systemName: "chevron.right").rotationEffect(.degrees(expanded ? 90 : 0))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(expanded ? "Hide items" : "Show items"))
                 Text(group.time, format: .dateTime.month(.abbreviated).day().hour().minute())
                     .font(.caption).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
                 Text(title).fontWeight(group.backups.isEmpty && group.devices.isEmpty ? .regular : .semibold)
                 Spacer()
-                if !group.backups.isEmpty {
-                    Text("\(group.backups.count) BACKUPS").font(.caption2.weight(.bold))
+                if !group.openBackups.isEmpty {
+                    Text(group.openBackups.count == 1 ? "1 BACKUP" : "\(group.openBackups.count) BACKUPS").font(.caption2.weight(.bold))
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(.orange.opacity(0.15), in: .rect(cornerRadius: 8)).foregroundStyle(.orange)
                 }
                 Bytes(group.bytes).fontWeight(.bold).foregroundStyle(Color.accentColor)
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
+            .contentShape(.rect)
+            .onTapGesture { expanded.toggle() }
             if expanded {
                 let special = group.backups + group.devices.filter { d in !group.backups.contains(d) }
                 let rest = group.removed.filter { r in !special.contains(r) }
@@ -98,19 +108,19 @@ private struct GroupRow: View {
     }
 
     private var title: String {
-        let names = group.counts.map { c in "\(c.count) \(Self.noun(c.category, c.count))" }
+        let names = group.counts.map { c in "\(c.count) \(Self.noun(c.section, c.count))" }
         return names.formatted(.list(type: .and))
     }
 
-    static func noun(_ category: String, _ count: Int) -> String {
+    /// The kind of item, by the sidebar section it is listed in.
+    static func noun(_ section: SidebarSection, _ count: Int) -> String {
         let one = count == 1
-        switch category {
-        case "Git worktrees", "Leftover worktree folders": return one ? String(localized: "worktree") : String(localized: "worktrees")
-        case "Android emulators": return one ? String(localized: "emulator") : String(localized: "emulators")
-        case "iOS simulators": return one ? String(localized: "simulator") : String(localized: "simulators")
-        case "Xcode DerivedData": return String(localized: "DerivedData folders")
-        case "Xcode leftovers": return one ? String(localized: "Xcode leftover") : String(localized: "Xcode leftovers")
-        case "Old toolchain versions": return one ? String(localized: "old toolchain version") : String(localized: "old toolchain versions")
+        switch section {
+        case .worktrees: return one ? String(localized: "worktree") : String(localized: "worktrees")
+        case .android: return one ? String(localized: "Android item") : String(localized: "Android items")
+        case .ios: return one ? String(localized: "simulator") : String(localized: "simulators")
+        case .xcode: return one ? String(localized: "Xcode item") : String(localized: "Xcode items")
+        case .gradle: return one ? String(localized: "toolchain version") : String(localized: "toolchain versions")
         default: return one ? String(localized: "item") : String(localized: "items")
         }
     }
@@ -131,7 +141,7 @@ private struct RecordRow: View {
                 }
             }
             Spacer()
-            if group.restoredRecord(of: record) != nil || group.recreatedRecord(of: record) != nil {
+            if group.wasBroughtBack(record) {
                 Text(record.device == nil ? "RESTORED" : "RECREATED").font(.caption2.weight(.bold))
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(.green.opacity(0.15), in: .rect(cornerRadius: 8)).foregroundStyle(.green)
@@ -149,8 +159,8 @@ private struct RecordRow: View {
     }
 
     private var detail: Text {
-        if let restored = group.restoredRecord(of: record) {
-            return Text("Restored \(restored.time.formatted(.relative(presentation: .named)))")
+        if group.wasBroughtBack(record), record.device == nil {
+            return Text("Restored")
         }
         if let device = record.device {
             return Text(device.isAndroid ? "Android emulator · not backed up" : "iOS simulator · not backed up")
@@ -306,8 +316,11 @@ private struct RestoreFailed: View {
             Spacer()
             Button("Cancel") { model.dismissHistoryAction() }.keyboardShortcut(.cancelAction)
             if failure.suggestsNewBranch {
-                Button("Restore on New Branch") { Task { await model.restore(record, branch: branch) } }
-                    .buttonStyle(.glassProminent).disabled(branch.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Restore on New Branch") {
+                    // The folder the user picked stays.
+                    Task { await model.restore(record, path: failure.path, branch: branch.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                }
+                .buttonStyle(.glassProminent).disabled(branch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("restore.newBranch")
             } else {
                 Button("Try Again") { model.askToRestore(record) }.buttonStyle(.glassProminent)
@@ -372,7 +385,7 @@ private struct Recreated: View {
             Image(systemName: "checkmark").font(.title2.bold()).foregroundStyle(.green)
                 .frame(width: 52, height: 52).background(.green.opacity(0.15), in: .circle)
             Text("\(result.name) is ready").font(.title3.bold())
-            Text("A fresh, empty \(result.kind == "android-emulator" ? String(localized: "emulator") : String(localized: "simulator")) with the same settings. mobclean keeps it until you remove it.")
+            Text("A fresh, empty \(result.isAndroid ? String(localized: "emulator") : String(localized: "simulator")) with the same settings. mobclean keeps it until you remove it.")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
             if let w = result.warning { Text(w).font(.caption).foregroundStyle(.orange) }
         }
@@ -448,7 +461,7 @@ struct WhatsNewSheet: View {
             }
             .containerID("whatsNew")
             VStack(alignment: .leading, spacing: 14) {
-                ForEach(notes.highlights, id: \.self) { h in
+                ForEach(Array(notes.highlights.enumerated()), id: \.offset) { _, h in
                     HStack(alignment: .top, spacing: 8) {
                         Text("•")
                         VStack(alignment: .leading, spacing: 2) {

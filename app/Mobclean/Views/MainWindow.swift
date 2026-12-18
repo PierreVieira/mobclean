@@ -20,8 +20,10 @@ struct MainWindow: View {
         .sheet(isPresented: Binding(get: { model.showsCleanSheet }, set: { if !$0 { model.closeCleanSheet() } })) {
             CleanSheet()
         }
-        .sheet(item: Binding(get: { model.showsCleanSheet ? nil : model.whatsNew.map(WhatsNewItem.init) },
-                             set: { if $0 == nil { model.whatsNew = nil } })) { item in
+        // What's New waits for the other sheets, and only Later puts it away: hiding it
+        // for a clean sheet keeps the notes.
+        .sheet(item: Binding(get: { model.showsCleanSheet || model.historyAction != .idle ? nil : model.whatsNew.map(WhatsNewItem.init) },
+                             set: { _ in })) { item in
             WhatsNewSheet(notes: item.notes, install: updaterInstall)
         }
     }

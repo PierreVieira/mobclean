@@ -110,7 +110,7 @@ final class AppEnvironment {
         // carry; tests and fixtures never check for updates.
         let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? ""
         let controller = quiet || key.isEmpty || key.hasPrefix("$(") ? nil
-            : SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: delegate, userDriverDelegate: nil)
+            : SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: delegate, userDriverDelegate: delegate)
         updater = controller
         updates = UpdaterState(updater: controller?.updater)
         // e2e: What's New from a file of release notes.
@@ -269,7 +269,15 @@ final class UpdaterState {
 
 /// Holds an update's relaunch while a scan or a clean runs: an item being removed is
 /// never cut off.
-final class UpdaterDelegate: NSObject, SPUUpdaterDelegate, @unchecked Sendable {
+final class UpdaterDelegate: NSObject, SPUUpdaterDelegate, @MainActor SPUStandardUserDriverDelegate, @unchecked Sendable {
+    /// Gentle reminders: a scheduled update shows What's New, not Sparkle's alert; its
+    /// Restart to Update asks Sparkle, which then shows its install window.
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool {
+        false
+    }
+
     @MainActor var isBusy: () -> Bool = { false }
     /// Hands an update's notes to What's New when Sparkle finds one.
     @MainActor var onNotes: ((ReleaseNotes) -> Void)?

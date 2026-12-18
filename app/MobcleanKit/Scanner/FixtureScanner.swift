@@ -116,7 +116,7 @@ public actor FixtureScanner: ScannerClient {
         }
         let r = try JSONDecoder().decode(RecreateResult.self, from: data)
         restoredRecords.insert(HistoryRecord(time: .now, event: .recreated, itemID: r.id,
-                                             category: r.kind == "android-emulator" ? "Android emulators" : "iOS simulators",
+                                             category: r.isAndroid ? "Android emulators" : "iOS simulators",
                                              name: r.name, path: r.path), at: 0)
         return r
     }

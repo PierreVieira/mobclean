@@ -284,6 +284,8 @@ public struct RecreateResult: Codable, Hashable, Sendable {
         self.warning = warning
     }
 
+    public var isAndroid: Bool { kind == "android-emulator" }
+
     enum CodingKeys: String, CodingKey {
         case name, kind, id, path
         case warning = "error"

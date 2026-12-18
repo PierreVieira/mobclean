@@ -6,42 +6,48 @@ public struct HistoryGroup: Hashable, Sendable, Identifiable {
     public var time: Date
     /// What was removed, newest first.
     public var removed: [HistoryRecord]
-    /// Records of worktrees restored and devices recreated since, newest first.
-    public var later: [HistoryRecord]
+    /// Ids of removed records brought back since (restored worktrees, recreated devices).
+    public var broughtBack: Set<String>
 
     public var bytes: Int64 { removed.reduce(0) { $0 + $1.bytes } }
     /// Worktrees whose uncommitted work was saved.
     public var backups: [HistoryRecord] { removed.filter { $0.backupRef != nil } }
+    /// Backups not restored yet: what History can still bring back.
+    public var openBackups: [HistoryRecord] { backups.filter { !broughtBack.contains($0.id) } }
     /// Emulators and simulators, which can be made again.
     public var devices: [HistoryRecord] { removed.filter { $0.device != nil } }
 
-    /// How many of each kind, for the row's title: [(category, count)], biggest first.
-    public var counts: [(category: String, count: Int)] {
-        let grouped = Dictionary(grouping: removed, by: \.category)
-        return grouped.map { ($0.key, $0.value.count) }.sorted { ($0.count, $1.category) > ($1.count, $0.category) }
+    /// How many of each kind, by sidebar section, biggest first.
+    public var counts: [(section: SidebarSection, count: Int)] {
+        let grouped = Dictionary(grouping: removed) { SidebarSection(category: $0.category, path: $0.path) }
+        return grouped.map { ($0.key, $0.value.count) }.sorted { ($0.count, $1.section.rawValue) > ($1.count, $0.section.rawValue) }
     }
 
-    /// A removed worktree that was restored after, if any.
-    public func restoredRecord(of r: HistoryRecord) -> HistoryRecord? {
-        later.first { $0.event == .restored && $0.time > r.time && ($0.backupRef == r.backupRef && r.backupRef != nil || $0.name == r.name) }
-    }
+    public func wasBroughtBack(_ r: HistoryRecord) -> Bool { broughtBack.contains(r.id) }
 
-    /// A removed device that was made again after, if any.
-    public func recreatedRecord(of r: HistoryRecord) -> HistoryRecord? {
-        later.first { $0.event == .recreated && $0.time > r.time && $0.name == r.name }
-    }
-
-    /// Groups removals that came within `gap` of each other; restored and recreated
-    /// records are attached to every group, newest first, to mark what came back.
-    public static func groups(_ records: [HistoryRecord], gap: TimeInterval = 10 * 60) -> [HistoryGroup] {
+    /// Groups removals that came within `gap` of each other, and marks the ones brought
+    /// back since: a worktree by the backup that was restored (or by name, when it had
+    /// none), a device by name. `restoredLocally` adds restores the history didn't
+    /// record (the CLI restored but couldn't write the record).
+    public static func groups(_ records: [HistoryRecord], restoredLocally: Set<String> = [],
+                              gap: TimeInterval = 10 * 60) -> [HistoryGroup] {
         let removals = records.filter { $0.event == .removed }.sorted { $0.time > $1.time }
-        let later = records.filter { $0.event == .restored || $0.event == .recreated }.sorted { $0.time > $1.time }
+        let restored = records.filter { $0.event == .restored }
+        let recreated = records.filter { $0.event == .recreated }
+        func back(_ r: HistoryRecord) -> Bool {
+            if restoredLocally.contains(r.id) { return true }
+            if r.device != nil { return recreated.contains { $0.time > r.time && $0.name == r.name } }
+            if let ref = r.backupRef { return restored.contains { $0.backupRef == ref } }
+            return restored.contains { $0.time > r.time && $0.name == r.name }
+        }
         var groups: [HistoryGroup] = []
         for r in removals {
+            let isBack = back(r)
             if let last = groups.last, let oldest = last.removed.last, oldest.time.timeIntervalSince(r.time) <= gap {
                 groups[groups.count - 1].removed.append(r)
+                if isBack { groups[groups.count - 1].broughtBack.insert(r.id) }
             } else {
-                groups.append(HistoryGroup(time: r.time, removed: [r], later: later))
+                groups.append(HistoryGroup(time: r.time, removed: [r], broughtBack: isBack ? [r.id] : []))
             }
         }
         return groups
@@ -61,43 +67,41 @@ public enum HistoryAction: Hashable, Sendable {
     case recreateFailed(HistoryRecord, message: String)
 }
 
-/// Why a restore was refused, read from the CLI's message (docs/cli-json.md, restore).
+/// Why a restore was refused, read from the advice the CLI's message ends with
+/// (internal/scan/restore.go): "--branch" for a new branch, "--path" for another folder.
 public struct RestoreFailure: Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
-        /// The branch is open in another worktree: restore onto a new branch.
-        case branchInUse
+        /// Restore onto a new branch: the branch is open in another worktree, the saved
+        /// work no longer applies, the history has no branch, or the name was refused.
+        case needsNewBranch
         /// The folder exists: pick another.
         case folderExists
-        /// The saved work no longer applies on the branch: a new branch at the old commit.
-        case doesNotApply
         case other
     }
 
     public var kind: Kind
     public var message: String
     public var log: String
+    /// The folder the failed attempt used, so a retry keeps it.
+    public var path: String?
 
-    public init(message: String, log: String = "") {
+    public init(message: String, log: String = "", path: String? = nil) {
         self.message = message
         self.log = log
-        let m = message.lowercased()
-        if m.contains("checked out") || m.contains("another worktree") || m.contains("is already used by worktree") {
-            kind = .branchInUse
-        } else if m.contains("exists") {
+        self.path = path
+        if message.contains("--branch") || message.contains("is not a valid branch name") {
+            kind = .needsNewBranch
+        } else if message.contains("--path") {
             kind = .folderExists
-        } else if m.contains("appl") || m.contains("conflict") {
-            kind = .doesNotApply
         } else {
             kind = .other
         }
     }
 
-    /// A new branch is the way out.
-    public var suggestsNewBranch: Bool { kind != .folderExists && kind != .other }
+    public var suggestsNewBranch: Bool { kind == .needsNewBranch }
 }
 
 extension AppModel {
-    public var historyGroups: [HistoryGroup] { HistoryGroup.groups(history) }
 
     public func askToRestore(_ record: HistoryRecord) { historyAction = .confirmRestore(record) }
     public func askToRecreate(_ record: HistoryRecord) { historyAction = .confirmRecreate(record) }
@@ -111,11 +115,14 @@ extension AppModel {
     /// Restores a removed worktree, by its history id.
     public func restore(_ record: HistoryRecord, path: String? = nil, branch: String? = nil) async {
         historyAction = .restoring(record)
+        let branch = branch?.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             let r = try await scanner.restore(id: record.itemID, path: path, branch: branch)
+            // Restored but not recorded: the history won't say so, the app remembers.
+            if r.warning != nil { restoredLocally.insert(record.id) }
             historyAction = .restored(record, r)
         } catch {
-            historyAction = .restoreFailed(record, RestoreFailure(message: Self.message(error), log: Self.log(error)))
+            historyAction = .restoreFailed(record, RestoreFailure(message: Self.message(error), log: Self.log(error), path: path))
         }
         await refreshDiskAndHistory()
     }
@@ -160,27 +167,49 @@ public struct ReleaseNotes: Hashable, Sendable {
         self.notesURL = notesURL
     }
 
-    /// Reads release notes written as Markdown: "- **Title**: text" lines are the
-    /// highlights, a line starting with "Also:" is the footnote. Any HTML tags (the
-    /// appcast may carry HTML) are left out.
+    /// Reads release notes: the appcast's HTML (`<ul><li>Title: text</li></ul>`, from
+    /// packaging/scripts/appcast.py) or Markdown (`- **Title**: text`). Each item is a
+    /// highlight, its title before the first ": "; a line starting with "Also:" is the
+    /// footnote.
     public static func parse(_ text: String) -> (highlights: [Highlight], footnote: String?) {
-        let plain = text.replacingOccurrences(of: "<[^>]+>", with: "\n", options: .regularExpression)
+        var lines: [String] = []
+        if text.contains("<li") {
+            let items = text.components(separatedBy: "<li")
+            for item in items.dropFirst() {
+                guard let start = item.firstIndex(of: ">") else { continue }
+                let body = item[item.index(after: start)...].components(separatedBy: "</li>")[0]
+                lines.append("- " + unescape(body.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)))
+            }
+            let rest = (items.last ?? "").components(separatedBy: "</ul>").dropFirst().joined()
+                .replacingOccurrences(of: "<[^>]+>", with: "\n", options: .regularExpression)
+            lines += rest.split(separator: "\n").map { unescape(String($0)) }
+        } else {
+            lines = text.split(separator: "\n").map(String.init)
+        }
         var highlights: [Highlight] = []
         var footnote: String?
-        for raw in plain.split(separator: "\n") {
+        for raw in lines {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.hasPrefix("Also:") { footnote = line; continue }
             guard line.hasPrefix("- ") || line.hasPrefix("* ") else { continue }
-            let body = line.dropFirst(2)
+            let body = String(line.dropFirst(2)).trimmingCharacters(in: .whitespaces)
             if body.hasPrefix("**"), let end = body.dropFirst(2).range(of: "**") {
                 let title = String(body.dropFirst(2)[..<end.lowerBound])
                 var rest = String(body[end.upperBound...]).trimmingCharacters(in: .whitespaces)
                 if rest.hasPrefix(":") { rest = String(rest.dropFirst()).trimmingCharacters(in: .whitespaces) }
                 highlights.append(Highlight(title: title, text: rest))
-            } else {
-                highlights.append(Highlight(title: String(body), text: ""))
+            } else if let colon = body.range(of: ": ") {
+                highlights.append(Highlight(title: String(body[..<colon.lowerBound]), text: String(body[colon.upperBound...])))
+            } else if !body.isEmpty {
+                highlights.append(Highlight(title: body, text: ""))
             }
         }
         return (highlights, footnote)
+    }
+
+    static func unescape(_ s: String) -> String {
+        s.replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&#x27;", with: "'")
+            .replacingOccurrences(of: "&#39;", with: "'").replacingOccurrences(of: "&amp;", with: "&")
     }
 }
