@@ -11,6 +11,9 @@ import (
 )
 
 func TestE2ECleanSkipsWhatChangedSinceTheApproval(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds and runs the command")
+	}
 	e := newE2E(t)
 	flags := []string{"--no-fetch", "--min-idle", "0s"}
 	// approved is each item's --id value, as a program builds it from a scan.
@@ -81,7 +84,15 @@ func TestE2ECleanSkipsWhatChangedSinceTheApproval(t *testing.T) {
 			t.Errorf("%v: got %+v", args, res)
 		}
 	}
-	e.run(2, nil, "scan", "--agent", "claude-code")
+	// Another command says the real cause first, whatever the values are.
+	for want, args := range map[string][]string{
+		"--agent only goes with clean": {"scan", "--agent", "", "--id", "a=REMOVE:pr_merged"},
+		"--id only goes with clean":    {"scan", "--id", "a=nonsense"},
+	} {
+		if out := e.run(2, nil, args...); !strings.Contains(out, want) {
+			t.Errorf("%v: got %s", args, out)
+		}
+	}
 
 	// Approved as it is now, or with no approval stated as before, it goes.
 	if res := clean(0, "--id", id); len(res.Removed) != 1 || res.Removed[0].BackupRef == "" {

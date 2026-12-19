@@ -14,26 +14,27 @@ const fullHead = "b0edce0f2a6d0c1b7f4f5d6c7a8b9c0d1e2f3a4b"
 func TestParseTarget(t *testing.T) {
 	merged := &Approval{Verdict: "REMOVE", ReasonCode: CodePRMerged}
 	for arg, want := range map[string]Target{
-		"a1":                           {ID: "a1"},
-		"a1@B0EDCE0":                   {ID: "a1", Commit: "b0edce0"},
-		"a1=REMOVE:pr_merged":          {ID: "a1", Approved: merged},
-		"a1@b0edce0=REMOVE:pr_merged":  {ID: "a1", Commit: "b0edce0", Approved: merged},
-		"a1=KEEP:recreated":            {ID: "a1", Approved: &Approval{"KEEP", CodeRecreated}},
-		"a1=REVIEW:code_not_known_yet": {ID: "a1", Approved: &Approval{"REVIEW", "code_not_known_yet"}},
+		"a1":                          {ID: "a1"},
+		"a1@B0EDCE0":                  {ID: "a1", Commit: "b0edce0"},
+		"a1=REMOVE:pr_merged":         {ID: "a1", Approved: merged},
+		"a1@b0edce0=REMOVE:pr_merged": {ID: "a1", Commit: "b0edce0", Approved: merged},
+		"a1=KEEP:recreated":           {ID: "a1", Approved: &Approval{"KEEP", CodeRecreated}},
+		"a1=REVIEW:api_34_unused":     {ID: "a1", Approved: &Approval{"REVIEW", "api_34_unused"}},
+		"a1=LATER_ON:pr_merged":       {ID: "a1", Approved: &Approval{"LATER_ON", CodePRMerged}},
 	} {
 		if got, err := ParseTarget(arg); err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %+v, %v", arg, got, err)
 		}
 	}
 	for _, arg := range []string{"a1@", "a1@xyz", "a1@b0edce", "a1=", "a1=REMOVE", "a1=REMOVE:", "a1=:pr_merged", "a1=remove:pr_merged",
-		"a1=GONE:pr_merged", "a1=REMOVE:PR #8 merged", "=REMOVE:pr_merged", "a1=REMOVE:pr_merged=x", "a1@=REMOVE:pr_merged", "a1=REMOVE:pr_merged@b0edce0"} {
+		"a1=REMOVE:pr-merged", "a1=REMOVE:PR #8 merged", "=REMOVE:pr_merged", "a1=REMOVE:pr_merged=x", "a1@=REMOVE:pr_merged", "a1=REMOVE:pr_merged@b0edce0"} {
 		if got, err := ParseTarget(arg); err == nil {
 			t.Errorf("%s: taken as %+v", arg, got)
 		}
 	}
 }
 
-func TestCheckTargets(t *testing.T) {
+func TestParseTargets(t *testing.T) {
 	claude, empty, long, newline, spaced := "claude-code", "", strings.Repeat("a", 101), "a\nb", " a"
 	for _, c := range []struct {
 		name  string
@@ -45,6 +46,9 @@ func TestCheckTargets(t *testing.T) {
 		{"plain ids, one repeated", []string{"a", "b", "a"}, nil, ""},
 		{"the same approval twice", []string{"a=REMOVE:pr_merged", "a=REMOVE:pr_merged"}, nil, ""},
 		{"an approval lost behind a plain id", []string{"a", "a=REMOVE:pr_merged"}, nil, "given twice"},
+		{"the same commit and approval, written otherwise", []string{"a@B0EDCE0=REMOVE:pr_merged", "a@b0edce0=REMOVE:pr_merged"}, nil, ""},
+		{"one approval at two commits", []string{"a@b0edce0=REMOVE:pr_merged", "a@1234567=REMOVE:pr_merged"}, nil, "given twice"},
+		{"one branch at two commits, no approval", []string{"a@b0edce0", "a@1234567"}, nil, ""},
 		{"two approvals of one id", []string{"a=REVIEW:pr_closed", "a=REMOVE:pr_merged"}, nil, "given twice"},
 		{"an agent and what was approved", []string{"a=REMOVE:pr_merged"}, &claude, ""},
 		{"an agent, with an id not said to be approved", []string{"a=REMOVE:pr_merged", "b"}, &claude, "--id b"},
@@ -54,9 +58,12 @@ func TestCheckTargets(t *testing.T) {
 		{"an agent of two lines", []string{"a=REMOVE:pr_merged"}, &newline, "connection's name"},
 		{"an agent with a space around", []string{"a=REMOVE:pr_merged"}, &spaced, "connection's name"},
 	} {
-		err := CheckTargets(c.args, c.agent)
+		targets, err := ParseTargets(c.args, c.agent)
 		if (err == nil) != (c.err == "") || (err != nil && !strings.Contains(err.Error(), c.err)) {
 			t.Errorf("%s: got %v, want %q", c.name, err, c.err)
+		}
+		if err == nil && len(targets) != len(c.args) {
+			t.Errorf("%s: got %+v", c.name, targets)
 		}
 	}
 }
@@ -100,6 +107,9 @@ func TestSelectSkipsWhatChangedSinceItWasApproved(t *testing.T) {
 		{"recreated since the approval", "device=REMOVE:task_pr_merged", CodeChanged, "KEEP:recreated"},
 		{"gone, or an unknown id", "nope=REMOVE:pr_merged", CodeNotFound, ""},
 		{"a code of another version", "merged=REMOVE:not_a_code", CodeChanged, "REMOVE:pr_merged"},
+		{"a code with a digit, of another version", "merged=REMOVE:api_34_unused", CodeChanged, "REMOVE:pr_merged"},
+		{"a verdict of another version", "merged=ARCHIVE:pr_merged", CodeChanged, "REMOVE:pr_merged"},
+		{"a verdict of another version, on a kept item", "used=ARCHIVE:in_use", CodeChanged, "KEEP:in_use"},
 		{"a branch at its commit, unchanged", "branch@b0edce0=REMOVE:pr_merged", "", ""},
 		{"a branch at its commit, changed", "branch@b0edce0=REVIEW:pr_closed", CodeChanged, "REMOVE:pr_merged"},
 		{"a branch at another commit, unchanged", "branch@1234567=REMOVE:pr_merged", CodeNewCommit, "REMOVE:pr_merged"},
@@ -113,7 +123,7 @@ func TestSelectSkipsWhatChangedSinceItWasApproved(t *testing.T) {
 			if !strings.HasPrefix(c.arg, "closed") {
 				ids = append(ids, "closed")
 			}
-			targets, skipped := Select(items, ids, false)
+			targets, skipped := Select(items, named(t, ids...), false)
 			if c.skip == "" {
 				if len(skipped) != 0 || len(targets) != 2 {
 					t.Fatalf("targets %v, skipped %+v", names(targets), skipped)
@@ -128,6 +138,9 @@ func TestSelectSkipsWhatChangedSinceItWasApproved(t *testing.T) {
 			if s.ReasonCode != c.skip || now != c.now || (now != "") != (s.ItemReason != "") {
 				t.Fatalf("got %+v, want %s with %q", s, c.skip, c.now)
 			}
+			if c.skip == CodeChanged && !strings.Contains(s.Reason, "now it is "+s.ItemVerdict+" ("+string(s.ItemReasonCode)+": "+s.ItemReason+")") {
+				t.Errorf("the reason must name both codes, got %q", s.Reason)
+			}
 		})
 	}
 }
@@ -136,7 +149,7 @@ func TestSelectSkipsWhatChangedSinceItWasApproved(t *testing.T) {
 func TestSelectWithoutAnApprovalAddsNothingToASkip(t *testing.T) {
 	kept := removable("kp", Keep)
 	kept.ReasonCode = CodeInUse
-	_, skipped := Select([]*Item{kept}, []string{"kp"}, false)
+	_, skipped := Select([]*Item{kept}, named(t, "kp"), false)
 	want := []Skip{{ID: "kp", Name: "item-kp", Reason: "kept: its reason", ReasonCode: CodeKept, ItemReasonCode: CodeInUse}}
 	if !reflect.DeepEqual(skipped, want) {
 		t.Fatalf("got %+v, want %+v", skipped, want)
@@ -153,9 +166,9 @@ func TestHistoryRecordsTheAgentAndWhatWasApproved(t *testing.T) {
 	}
 	items := []*Item{removable("asked", Review), removable("approved", Remove), removable("plain", Remove)}
 	items[0].ReasonCode, items[1].ReasonCode = CodePRClosed, CodePRMerged
-	asked, _ := Select(items, []string{"asked=REVIEW:pr_closed"}, false)
+	asked, _ := Select(items, named(t, "asked=REVIEW:pr_closed"), false)
 	SetAgent(asked, "claude-code")
-	rest, _ := Select(items, []string{"approved=REMOVE:pr_merged", "plain"}, false)
+	rest, _ := Select(items, named(t, "approved=REMOVE:pr_merged", "plain"), false)
 	for i, it := range append(asked, rest...) {
 		if err := AppendHistory(it, time.Date(2026, 12, 19, 10, i, 0, 0, time.UTC)); err != nil {
 			t.Fatal(err)

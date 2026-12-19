@@ -120,12 +120,12 @@ struct DecodingTests {
     }
 
     @Test func historySaysWhichAgentAskedAndWhatWasApproved() throws {
-        let json = #"[{"time":"2026-12-19T10:00:00Z","id":"a","agent":"claude-code","approved":{"verdict":"REVIEW","reason_code":"pr_closed"}},{"time":"2026-12-19T09:00:00Z","id":"b"},{"time":"2026-12-19T08:00:00Z","id":"c","approved":"yes"}]"#
+        let json = #"[{"time":"2026-12-19T10:00:00Z","id":"a","agent":"claude-code","approved":{"verdict":"REVIEW","reason_code":"pr_closed"}},{"time":"2026-12-19T09:00:00Z","id":"b"},{"time":"2026-12-19T08:00:00Z","id":"c","agent":1,"approved":"yes"}]"#
         let recs = try HistoryRecord.decodeList(Data(json.utf8))
         #expect(recs[0].agent == "claude-code")
         #expect(recs[0].approved == .init(verdict: .review, reasonCode: "pr_closed"))
         #expect(recs[1].agent == nil && recs[1].approved == nil)
-        #expect(recs[2].itemID == "c" && recs[2].approved == nil)
+        #expect(recs[2].itemID == "c" && recs[2].agent == nil && recs[2].approved == nil)
     }
 
     @Test func historyBeforeEventsAndFractionalTimes() throws {

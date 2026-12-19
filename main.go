@@ -162,14 +162,17 @@ func main() {
 	if opts.AlwaysKeep == nil {
 		opts.AlwaysKeep = scan.DefaultAlwaysKeep
 	}
-	if err := scan.CheckTargets(ids, agent); err != nil && (cmd == "clean" || len(ids) > 0) {
-		usageError(wantsJSON, err.Error())
-	}
 	switch {
 	case agent != nil && cmd != "clean":
 		usageError(false, "--agent only goes with clean")
 	case len(ids) > 0 && cmd != "clean":
 		usageError(false, "--id only goes with clean")
+	}
+	named, err := scan.ParseTargets(ids, agent)
+	if err != nil {
+		usageError(wantsJSON, err.Error())
+	}
+	switch {
 	case len(ids) > 0 && match != "":
 		usageError(wantsJSON, "--id and --match can't be combined: the ids already name the items")
 	case len(ids) > 0:
@@ -201,7 +204,7 @@ func main() {
 	}
 	if cmd == "clean" && len(ids) > 0 {
 		// Why: only the named items are shown and removed, so only they are measured.
-		targets, skipped := scan.Select(items, ids, includeReview)
+		targets, skipped := scan.Select(items, named, includeReview)
 		if agent != nil {
 			scan.SetAgent(targets, *agent)
 		}

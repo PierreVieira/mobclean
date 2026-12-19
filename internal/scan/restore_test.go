@@ -217,7 +217,7 @@ func TestARestoredWorktreeIsKeptUntilNamedByID(t *testing.T) {
 	if targets, _ := Select(items, nil, true); len(targets) != 0 {
 		t.Fatal("a plain clean must not remove a restored worktree")
 	}
-	if targets, _ := Select(items, []string{it.ID}, false); len(targets) != 1 {
+	if targets, _ := Select(items, named(t, it.ID), false); len(targets) != 1 {
 		t.Fatal("clean --id removes it")
 	}
 }

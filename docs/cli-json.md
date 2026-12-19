@@ -312,9 +312,10 @@ decision too, and so skips the item.
 
 - The check is made by the scan `clean` starts with, once for all items, not again before each one
   (a branch's commit and worktrees are). Run `clean` right after the approval.
-- Each id can have it or not. A code this version doesn't know matches no item, so its item is
-  skipped. A value that is not `VERDICT:REASON_CODE`, or the same id given twice with different
-  values, one of them with an approval, is a usage error.
+- Each id can have it or not. A verdict or code this version doesn't know matches no item, so its item
+  is skipped. A value not written as `VERDICT:REASON_CODE` (capitals, then snake_case, digits
+  allowed), or the same id given twice with a different commit or approval, at least one of them with
+  an approval, is a usage error.
 - For a branch, `@COMMIT` comes first: at another commit it is `new_commit`, and checked out it is
   `checked_out`, whatever its decision is.
 - Versions before 1.0.0 remove nothing for an id written this way.

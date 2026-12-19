@@ -76,7 +76,8 @@ public struct CleanResult: Codable, Hashable, Sendable {
         /// `not_found`, `kept` or `not_removable`; for a branch also `new_commit` or `checked_out`;
         /// `changed` when the verdict or reason is no longer the approved one.
         public var reasonCode: String?
-        /// For `kept`, the item's own reason code.
+        /// The item's own reason code: for `kept`, and for any skip of an item whose approval
+        /// the clean stated.
         public var itemReasonCode: String?
         /// The rest of the item's decision now, when the clean stated what was approved.
         public var itemVerdict: Verdict?
@@ -298,7 +299,7 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         reasonCode = try c.decodeIfPresent(String.self, forKey: .reasonCode)
         details = try? c.decodeIfPresent([String: JSONValue].self, forKey: .details)
         restorable = try c.decodeIfPresent(Bool.self, forKey: .restorable)
-        agent = try c.decodeIfPresent(String.self, forKey: .agent)
+        agent = try? c.decodeIfPresent(String.self, forKey: .agent)
         approved = try? c.decodeIfPresent(Approval.self, forKey: .approved)
     }
 

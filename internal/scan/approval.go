@@ -13,7 +13,8 @@ import (
 // It holds the reason's code, never its text: the text counts days and
 // commits, so it changes while the decision does not.
 type Approval struct {
-	// Verdict is REMOVE, REVIEW or KEEP (a device the user recreated).
+	// Verdict is REMOVE, REVIEW or KEEP (a device the user recreated); one this
+	// version doesn't know matches no item.
 	Verdict    string     `json:"verdict"`
 	ReasonCode ReasonCode `json:"reason_code"`
 }
@@ -27,9 +28,10 @@ type Target struct {
 	Approved *Approval
 }
 
-// Why: any code is taken, known or not. One of another version matches no
-// item, so its item is skipped, and the rest of the clean goes on.
-var codeFormat = regexp.MustCompile(`^[a-z]+(_[a-z]+)*$`)
+// Why: any verdict and code of this shape are taken, known or not. One of
+// another version matches no item, so its item is skipped, and the rest of the
+// clean goes on.
+var approvalFormat = regexp.MustCompile(`^([A-Z]+(?:_[A-Z]+)*):([a-z0-9]+(?:_[a-z0-9]+)*)$`)
 
 // ParseTarget reads one value of --id.
 func ParseTarget(arg string) (Target, error) {
@@ -42,12 +44,11 @@ func ParseTarget(arg string) (Target, error) {
 	if !approved {
 		return t, nil
 	}
-	verdict, code, _ := strings.Cut(approval, ":")
-	known := verdict == Remove.String() || verdict == Review.String() || verdict == Keep.String()
-	if id == "" || !known || !codeFormat.MatchString(code) {
+	parts := approvalFormat.FindStringSubmatch(approval)
+	if id == "" || parts == nil {
 		return t, fmt.Errorf("--id %s: what follows = must be the verdict and reason_code the scan printed, such as REMOVE:pr_merged", arg)
 	}
-	t.Approved = &Approval{Verdict: verdict, ReasonCode: ReasonCode(code)}
+	t.Approved = &Approval{Verdict: parts[1], ReasonCode: ReasonCode(parts[2])}
 	return t, nil
 }
 
@@ -59,37 +60,61 @@ func isCommit(s string) bool {
 	return strings.Trim(strings.ToLower(s), "0123456789abcdef") == ""
 }
 
-// CheckTargets is the usage error in clean's --id and --agent values, nil when
-// there is none. agent is nil when --agent was not given.
-func CheckTargets(args []string, agent *string) error {
-	seen := map[string]string{}
+// same tells whether both name one item, at one commit, with one approval.
+func (t Target) same(o Target) bool {
+	if t.ID != o.ID || t.Commit != o.Commit || (t.Approved == nil) != (o.Approved == nil) {
+		return false
+	}
+	return t.Approved == nil || *t.Approved == *o.Approved
+}
+
+// skip completes the skip of the item t names. When t states an approval, it
+// says the item's decision now too.
+func (t Target) skip(it *Item, s Skip) Skip {
+	s.ID, s.Name = t.ID, it.Name
+	if t.Approved != nil {
+		s.ItemVerdict, s.ItemReason, s.ItemReasonCode, s.ItemDowngrade = it.Verdict.String(), it.Reason, it.ReasonCode, it.Downgrade
+	}
+	return s
+}
+
+// ParseTargets reads the values of clean's --id, and checks them and --agent.
+// agent is nil when --agent was not given. An error is a usage error.
+func ParseTargets(args []string, agent *string) ([]Target, error) {
+	var targets []Target
+	type given struct {
+		Target
+		arg string
+	}
+	seen := map[string]given{}
 	for _, arg := range args {
 		t, err := ParseTarget(arg)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		// Why: Select takes the first of a repeated id; an approval in the
 		// other one must not be lost.
-		if first, ok := seen[t.ID]; ok && first != arg && strings.Contains(first+arg, "=") {
-			return fmt.Errorf("--id %s is given twice, as %s and as %s", t.ID, first, arg)
+		if first, ok := seen[t.ID]; ok && !first.same(t) && (first.Approved != nil || t.Approved != nil) {
+			return nil, fmt.Errorf("--id %s is given twice, as %s and as %s", t.ID, first.arg, arg)
 		}
-		seen[t.ID] = arg
+		seen[t.ID] = given{t, arg}
 		if agent != nil && t.Approved == nil {
-			return fmt.Errorf("--id %s: with --agent, every id needs what was approved: ID=VERDICT:REASON_CODE", arg)
+			return nil, fmt.Errorf("--id %s: with --agent, every id needs what was approved: ID=VERDICT:REASON_CODE", arg)
 		}
+		targets = append(targets, t)
 	}
 	if agent == nil {
-		return nil
+		return targets, nil
 	}
 	if len(args) == 0 {
-		return errors.New("--agent needs --id: an agent's clean removes only the items approved")
+		return nil, errors.New("--agent needs --id: an agent's clean removes only the items approved")
 	}
 	// Why: the name is printed on terminals, one record per line.
 	if *agent == "" || len(*agent) > 100 || !utf8.ValidString(*agent) || strings.TrimSpace(*agent) != *agent ||
 		strings.ContainsFunc(*agent, func(r rune) bool { return !unicode.IsPrint(r) }) {
-		return errors.New("--agent must be a connection's name, such as claude-code: up to 100 bytes, with no control characters")
+		return nil, errors.New("--agent must be a connection's name, such as claude-code: up to 100 bytes, with no control characters")
 	}
-	return nil
+	return targets, nil
 }
 
 // SetAgent notes which agent connection asked for the items, for the history.

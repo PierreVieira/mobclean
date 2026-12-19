@@ -265,7 +265,7 @@ func TestSelectNeverTakesABranchWithoutItsID(t *testing.T) {
 	if targets, _ := Select(items, nil, true); len(targets) != 1 || targets[0] != folder {
 		t.Fatalf("a clean without ids takes %v", names(targets))
 	}
-	targets, skipped := Select(items, []string{"rm@ABCDEF1", "rv@1234567", "held@abcdef1", "act@fffffff", "act", "wt@abcdef1"}, false)
+	targets, skipped := Select(items, named(t, "rm@ABCDEF1", "rv@1234567", "held@abcdef1", "act@fffffff", "act", "wt@abcdef1"), false)
 	if len(targets) != 1 || targets[0] != rm {
 		t.Fatalf("targets %v", names(targets))
 	}
@@ -433,7 +433,7 @@ func TestDeleteAndRestoreABranch(t *testing.T) {
 	if it.Verdict != Keep || it.ReasonCode != CodeRestored {
 		t.Fatalf("after a restore: %s %s", it.Verdict, it.ReasonCode)
 	}
-	if targets, _ := Select([]*Item{it}, []string{it.ID + "@" + head}, false); len(targets) != 1 {
+	if targets, _ := Select([]*Item{it}, named(t, it.ID+"@"+head), false); len(targets) != 1 {
 		t.Fatal("its own id must still delete a restored branch")
 	}
 	deletedBranch(t, repo, "feature/task", prs)
