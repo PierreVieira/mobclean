@@ -117,6 +117,11 @@ type HistoryRecord struct {
 	// GitConfig is a deleted branch's settings (its upstream), as key=value,
 	// which restore puts back.
 	GitConfig []string `json:"git_config,omitempty"`
+	// Agent is the connection, as set up in mobclean, of the AI agent that asked
+	// for this; empty when none did. Approved is the decision the user approved,
+	// when the caller of clean stated it.
+	Agent    string    `json:"agent,omitempty"`
+	Approved *Approval `json:"approved,omitempty"`
 	// Restorable is whether a deleted branch's saved commit is still there.
 	// Nil when its repository could not be read. Read from git when the history is shown (MarkRestorable), never stored.
 	Restorable *bool `json:"restorable,omitempty"`
@@ -152,7 +157,7 @@ func appendRecord(it *Item, event string, now time.Time) error {
 		return err
 	}
 	rec := HistoryRecord{Time: JSONTime(now), Event: event, ID: it.ID, Category: it.Category, Name: it.Name, Path: it.Path,
-		Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device}
+		Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device, Agent: it.agent, Approved: it.approved}
 	if it.Category == CatWorktree {
 		rec.Repo, rec.Branch, rec.Head = it.repo, it.Details.Branch, it.head
 	}

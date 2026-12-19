@@ -278,7 +278,7 @@ line on stderr).
 ## clean --yes --json
 
 ```bash
-mobclean clean --yes --json [--id ID]... [--include-review] [the scan's flags]
+mobclean clean --yes --json [--id ID[@COMMIT][=VERDICT:REASON_CODE]]... [--agent NAME] [--include-review] [the scan's flags]
 ```
 
 Removes what the scan would and prints one object. `--json` needs `--yes`: a program can't answer
@@ -292,6 +292,39 @@ another commit by then is skipped as `new_commit`. Without `@COMMIT`, whatever c
 Its commit and its worktrees are checked once more right before it is deleted, and git itself refuses
 if it moved in between, so a commit made meanwhile is never lost. Its commit is saved first, at
 `backup_ref`, for [restore](#restore-idname---json).
+
+### Stating what was approved
+
+Naming a REVIEW item by `--id` removes it, so an item the user approved as REMOVE that became REVIEW
+since would go too. To prevent that, add the `verdict` and `reason_code` the user saw:
+
+```bash
+mobclean clean --yes --json --id 7f263ec25c13=REMOVE:pr_merged
+mobclean clean --yes --json --id 76e3f6c8e293@b0edce0=REMOVE:pr_merged   # a branch, with its commit
+```
+
+`clean` scans again. An item whose verdict or `reason_code` is another one by then, in either
+direction, is skipped as `changed`, with its decision now in `item_verdict`, `item_reason_code`,
+`item_reason` and `item_downgrade`; show it and ask again. The English `reason` is not compared, as
+it counts days and commits: an item with two uncommitted files that has three by then is still
+`uncommitted_changes`, and goes. A new problem reading PRs (`gh` signed out, say) can change a
+decision too, and so skips the item.
+
+- The check is made by the scan `clean` starts with, once for all items, not again before each one
+  (a branch's commit and worktrees are). Run `clean` right after the approval.
+- Each id can have it or not. A code this version doesn't know matches no item, so its item is
+  skipped. A value that is not `VERDICT:REASON_CODE`, or the same id given twice with different
+  values, one of them with an approval, is a usage error.
+- For a branch, `@COMMIT` comes first: at another commit it is `new_commit`, and checked out it is
+  `checked_out`, whatever its decision is.
+- Versions before 1.1 remove nothing for an id written this way.
+
+`--agent NAME` records in the [history](#history---json) which AI agent asked: the name of its
+connection in mobclean, such as `claude-code` (up to 100 bytes, with no control characters). It decides
+nothing. With it, every `--id` must state what was approved, and there must be at least one;
+otherwise it is a usage error.
+
+### What clean prints
 
 ```json
 {
@@ -327,9 +360,12 @@ if it moved in between, so a commit made meanwhile is never lost. Its commit is 
 | `removed[].backup_ref` | string | *omitempty.* A worktree's uncommitted work, saved as a commit under `refs/mobclean/` before it went. A branch's commit, always, under `refs/mobclean/branches/`. |
 | `removed[].device` | object | *omitempty.* How to make a removed emulator or simulator again; see [device](#device). |
 | `failed` | array | Items that could not be removed: `id`, `name`, `error` (English text). |
-| `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text), `reason_code`, and `item_reason_code`, `worktree`, `head`, `head_date` (*omitempty*). |
-| `skipped[].reason_code` | string | `not_found` (gone, made again, or other scan flags), `kept` (its verdict is KEEP), `not_removable` (mobclean can't delete it, or `@COMMIT` on something that is not a branch), and for branches `new_commit` (it is at another commit than the one scanned or named) and `checked_out` (a worktree has it). The rest of the batch is still removed. |
-| `skipped[].item_reason_code` | string | *omitempty.* For `kept`: the item's own `reason_code`, such as `pr_open`. |
+| `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text), `reason_code`, and `item_verdict`, `item_reason_code`, `item_reason`, `item_downgrade`, `worktree`, `head`, `head_date` (*omitempty*). |
+| `skipped[].reason_code` | string | `not_found` (gone, made again, or other scan flags), `kept` (its verdict is KEEP), `not_removable` (mobclean can't delete it, or `@COMMIT` on something that is not a branch), `changed` (its verdict or reason is not the [approved](#stating-what-was-approved) one), and for branches `new_commit` (it is at another commit than the one scanned or named) and `checked_out` (a worktree has it). The rest of the batch is still removed. |
+| `skipped[].item_reason_code` | string | *omitempty.* For `kept`: the item's own `reason_code`, such as `pr_open`. Also set, as the three below, on every skipped item found by the scan whose `--id` stated an approval; missing when it was skipped only as it was being removed. |
+| `skipped[].item_verdict` | string | *omitempty.* With an approval stated: the item's verdict now, `REMOVE`, `REVIEW` or `KEEP`. |
+| `skipped[].item_reason` | string | *omitempty.* With an approval stated: the item's `reason` now, in English. |
+| `skipped[].item_downgrade` | string | *omitempty.* With an approval stated: the item's [downgrade](#downgrades) now. With it, `item_reason_code` can be the approved one while the verdict is not. |
 | `skipped[].worktree` | string | *omitempty.* For `checked_out`: the worktree's path. |
 | `skipped[].head` | string | *omitempty.* For `new_commit`: the commit the branch is at now. |
 | `skipped[].head_date` | string | *omitempty.* For `new_commit`: when that commit was made. |
@@ -454,6 +490,9 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 | `reason_code` | string | *omitempty.* A deleted branch's, as in the scan. |
 | `details` | object | *omitempty.* A deleted branch's [details](#details) at that time: its `pr`, `only_local` and the rest. |
 | `git_config` | array of string | *omitempty.* A deleted branch's own git settings (its upstream), as `key=value`. `clean` removes them with the branch, as `git branch -d` does, and `restore` puts them back. |
+| `agent` | string | *omitempty.* The agent connection that asked for it, from `clean --agent` (records from 1.1 on). Missing when no agent did. |
+| `approved` | object | *omitempty.* What the user approved, when `clean --id` [stated it](#stating-what-was-approved) (records from 1.1 on). |
+| `approved.verdict`, `approved.reason_code` | string | The item's verdict and reason code then, which were still so when it went. |
 | `restorable` | bool | *omitempty.* Set on every deleted branch's record: whether its saved commit is still there. `false` once `delete-copies` deleted it; missing while its repository can't be read (moved, or on a disk that is not mounted), which says nothing about the copy. Offer a restore only when `true`. Read from git each time, not stored. |
 
 Exit codes: 0 when the history was read (missing file: `[]`); 1 when it can't be read, with the

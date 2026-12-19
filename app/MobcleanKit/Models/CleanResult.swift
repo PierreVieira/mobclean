@@ -73,10 +73,15 @@ public struct CleanResult: Codable, Hashable, Sendable {
         public var id: String
         public var name: String?
         public var reason: String
-        /// `not_found`, `kept` or `not_removable`; for a branch also `new_commit` or `checked_out`.
+        /// `not_found`, `kept` or `not_removable`; for a branch also `new_commit` or `checked_out`;
+        /// `changed` when the verdict or reason is no longer the approved one.
         public var reasonCode: String?
         /// For `kept`, the item's own reason code.
         public var itemReasonCode: String?
+        /// The rest of the item's decision now, when the clean stated what was approved.
+        public var itemVerdict: Verdict?
+        public var itemReason: String?
+        public var itemDowngrade: String?
         /// For `checked_out`, the worktree that has the branch.
         public var worktree: String?
         /// For `new_commit`, the commit the branch is at now, and when it was made.
@@ -84,12 +89,16 @@ public struct CleanResult: Codable, Hashable, Sendable {
         public var headDate: String?
 
         public init(id: String, name: String? = nil, reason: String, reasonCode: String? = nil, itemReasonCode: String? = nil,
+                    itemVerdict: Verdict? = nil, itemReason: String? = nil, itemDowngrade: String? = nil,
                     worktree: String? = nil, head: String? = nil, headDate: String? = nil) {
             self.id = id
             self.name = name
             self.reason = reason
             self.reasonCode = reasonCode
             self.itemReasonCode = itemReasonCode
+            self.itemVerdict = itemVerdict
+            self.itemReason = itemReason
+            self.itemDowngrade = itemDowngrade
             self.worktree = worktree
             self.head = head
             self.headDate = headDate
@@ -103,6 +112,9 @@ public struct CleanResult: Codable, Hashable, Sendable {
             case id, name, reason, worktree, head
             case reasonCode = "reason_code"
             case itemReasonCode = "item_reason_code"
+            case itemVerdict = "item_verdict"
+            case itemReason = "item_reason"
+            case itemDowngrade = "item_downgrade"
             case headDate = "head_date"
         }
     }
@@ -175,6 +187,22 @@ public struct CleanResult: Codable, Hashable, Sendable {
 
 /// One record of `history --json`: an item clean removed, or a device made again.
 public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
+    /// The decision the user approved.
+    public struct Approval: Codable, Hashable, Sendable {
+        public var verdict: Verdict
+        public var reasonCode: String
+
+        public init(verdict: Verdict, reasonCode: String) {
+            self.verdict = verdict
+            self.reasonCode = reasonCode
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case verdict
+            case reasonCode = "reason_code"
+        }
+    }
+
     public enum Event: String, Codable, Sendable {
         case removed, recreated, restored
         /// An event of a newer CLI: shown, with no action on it.
@@ -207,6 +235,10 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     public var details: [String: JSONValue]?
     /// A deleted branch's saved commit is still there.
     public var restorable: Bool?
+    /// The agent connection that asked for it; nil when none did.
+    public var agent: String?
+    /// What was approved, when the clean stated it.
+    public var approved: Approval?
 
     public var isBranch: Bool { SidebarSection.isBranch(category) }
     /// What `restore` is told: a branch can be deleted more than once, so its saved
@@ -221,7 +253,7 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     public init(time: Date, event: Event = .removed, itemID: String, category: String, name: String, path: String = "",
                 bytes: Int64 = 0, backupRef: String? = nil, device: DeviceConfig? = nil, branch: String? = nil,
                 repo: String? = nil, head: String? = nil, reasonCode: String? = nil, details: [String: JSONValue]? = nil,
-                restorable: Bool? = nil) {
+                restorable: Bool? = nil, agent: String? = nil, approved: Approval? = nil) {
         self.time = time
         self.event = event
         self.itemID = itemID
@@ -237,10 +269,12 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         self.reasonCode = reasonCode
         self.details = details
         self.restorable = restorable
+        self.agent = agent
+        self.approved = approved
     }
 
     enum CodingKeys: String, CodingKey {
-        case time, event, category, name, path, bytes, device, branch, repo, head, details, restorable
+        case time, event, category, name, path, bytes, device, branch, repo, head, details, restorable, agent, approved
         case reasonCode = "reason_code"
         case itemID = "id"
         case backupRef = "backup_ref"
@@ -264,6 +298,8 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         reasonCode = try c.decodeIfPresent(String.self, forKey: .reasonCode)
         details = try? c.decodeIfPresent([String: JSONValue].self, forKey: .details)
         restorable = try c.decodeIfPresent(Bool.self, forKey: .restorable)
+        agent = try c.decodeIfPresent(String.self, forKey: .agent)
+        approved = try? c.decodeIfPresent(Approval.self, forKey: .approved)
     }
 
     public static func decodeList(_ data: Data) throws -> [HistoryRecord] {

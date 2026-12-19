@@ -78,6 +78,10 @@ type Item struct {
 	// recreated marks a KEEP that an explicit --id may still remove: the user
 	// asked for the device or worktree back, and can let it go again.
 	recreated bool
+	// approved is the decision the user approved, and agent the connection that
+	// asked, both kept in the history. Empty when clean was not told.
+	approved *Approval
+	agent    string
 	// usage is what removing it frees, kept to add up items that share APFS
 	// clones. Nil when the size came from elsewhere (simctl).
 	usage *usage
