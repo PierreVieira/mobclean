@@ -3,6 +3,7 @@
 package scan
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -69,6 +70,18 @@ type Options struct {
 	FetchTimeout time.Duration
 	// Progress, when not nil, receives what the scan is doing as it goes.
 	Progress *progress.Reporter
+	// Context, when not nil, stops the scan between two steps once it is done;
+	// All then returns what it had, which is not a whole scan.
+	Context context.Context
+}
+
+// stopped tells whether the scan's context is done.
+func (o Options) stopped() bool { return o.Context != nil && o.Context.Err() != nil }
+
+// DefaultOptions are the defaults of the command line's flags, for callers that have none.
+func DefaultOptions() Options {
+	return Options{MinIdle: 24 * time.Hour, SimIdle: 30 * 24 * time.Hour, FetchTimeout: 60 * time.Second,
+		PRLimit: 500, BranchIdle: DefaultBranchIdle, AlwaysKeep: DefaultAlwaysKeep}
 }
 
 // repoRoot is the main folder of the repository dir is in (for a linked
@@ -127,6 +140,9 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 	var items []*Item
 	// step runs one phase and adds what it found.
 	step := func(phase, repo string, find func() []*Item) {
+		if opts.stopped() {
+			return
+		}
 		end := rep.Phase(phase, repo, nil)
 		found := find()
 		items = append(items, found...)
@@ -141,7 +157,7 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 		return append(cats, CatBranch)
 	}
 	if !opts.NoFetch {
-		for _, p := range fetchAll(repos, opts.FetchTimeout, rep) {
+		for _, p := range fetchAll(repos, opts) {
 			p.Categories = withBranches(p.Categories...)
 			probs.add(p)
 		}
@@ -152,6 +168,9 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 			Message: "no pull requests read: gh is not installed (brew install gh, then gh auth login); squash-merged worktrees and branches show as REVIEW"})
 	}
 	for _, repo := range repos {
+		if opts.stopped() {
+			break
+		}
 		end := rep.Phase(PhasePullRequests, repo, nil)
 		prs := loadPRs(repo, opts.PRLimit)
 		end(0)
@@ -204,6 +223,9 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 	step(PhaseXcode, "", func() []*Item { return scanXcode(procs, sims, now) })
 	step(PhaseToolchain, "", func() []*Item { return scanToolchain(repos, procs, opts, now, probs.add) })
 	step(PhaseAgentData, "", scanAgentData)
+	if opts.stopped() {
+		return items, probs.list
+	}
 	end = rep.Phase(PhaseHistory, "", nil)
 	defer func() { end(len(items)) }()
 	for _, it := range items {
@@ -230,7 +252,7 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 // fetchAll fetches the repositories a few at a time, so unreachable remotes
 // cost about one timeout, not one each. It returns their problems in the
 // order of repos.
-func fetchAll(repos []string, timeout time.Duration, rep *progress.Reporter) []Problem {
+func fetchAll(repos []string, opts Options) []Problem {
 	found := make([]*Problem, len(repos))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 4)
@@ -240,8 +262,11 @@ func fetchAll(repos []string, timeout time.Duration, rep *progress.Reporter) []P
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			end := rep.Phase(PhaseFetch, repo, nil)
-			found[i] = fetch(repo, timeout)
+			if opts.stopped() {
+				return
+			}
+			end := opts.Progress.Phase(PhaseFetch, repo, nil)
+			found[i] = fetch(repo, opts.FetchTimeout)
 			end(0)
 		}(i, repo)
 	}
@@ -327,7 +352,10 @@ func Filter(items []*Item, match string) []*Item {
 // Unlike du, blocks shared with an APFS clone outside the item do not count.
 // Items whose size is already known (simulators and runtimes, from simctl)
 // keep it, and branches take none. rep, when not nil, gets a measured event per item.
-func Measure(items []*Item, rep *progress.Reporter) {
+func Measure(items []*Item, rep *progress.Reporter) { MeasureUntil(context.Background(), items, rep) }
+
+// MeasureUntil is Measure that starts on no other item once ctx is done.
+func MeasureUntil(ctx context.Context, items []*Item, rep *progress.Reporter) {
 	var todo []*Item
 	for _, it := range items {
 		// Why: a branch's path is its whole repository.
@@ -346,6 +374,9 @@ func Measure(items []*Item, rep *progress.Reporter) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
+			if ctx.Err() != nil {
+				return
+			}
 			u := measureUsage(it.Path)
 			it.Bytes = freedTogether(u)
 			if it.Verdict != Keep {

@@ -47,7 +47,7 @@ func TestFetchSkipsARepositoryWithoutOrigin(t *testing.T) {
 	if p := fetch(repo, time.Minute); p != nil {
 		t.Fatalf("problem %+v, want none: only origin is fetched", p)
 	}
-	if probs := fetchAll([]string{repo}, time.Minute, nil); len(probs) != 0 {
+	if probs := fetchAll([]string{repo}, Options{FetchTimeout: time.Minute}); len(probs) != 0 {
 		t.Fatalf("problems %+v, want none", probs)
 	}
 }
@@ -82,7 +82,7 @@ func TestFetchAllRunsTogetherAndKeepsTheOrder(t *testing.T) {
 		repos = append(repos, repo)
 	}
 	start := time.Now()
-	probs := fetchAll(repos, time.Second, nil)
+	probs := fetchAll(repos, Options{FetchTimeout: time.Second})
 	if took := time.Since(start); took > 2500*time.Millisecond {
 		t.Fatalf("took %s: three timeouts one after the other, not together", took)
 	}

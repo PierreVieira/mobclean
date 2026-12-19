@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/PierreVieira/mobclean/internal/legal"
+	"github.com/PierreVieira/mobclean/internal/mcpserver"
 	"github.com/PierreVieira/mobclean/internal/progress"
 	"github.com/PierreVieira/mobclean/internal/report"
 	"github.com/PierreVieira/mobclean/internal/scan"
@@ -41,6 +42,7 @@ Usage:
   mobclean restore ID       bring a removed worktree back, with its uncommitted work,
                             or a deleted branch, at its commit
   mobclean delete-copies    delete the saved commits of deleted branches (ID, or --all)
+  mobclean mcp              serve AI agents over MCP, on stdin and stdout (reads only)
   mobclean privacy          the privacy policy, in your language (--lang en, pt-BR or es)
   mobclean terms            the terms of use
   mobclean version
@@ -96,6 +98,9 @@ func main() {
 			os.Exit(2)
 		}
 		os.Exit(history(*asJSON))
+	}
+	if cmd == "mcp" {
+		os.Exit(mcpserver.Main(args, version))
 	}
 	if cmd == "delete-copies" {
 		os.Exit(deleteCopies(args))

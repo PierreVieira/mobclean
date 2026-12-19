@@ -23,6 +23,7 @@ archives:
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
       - LICENSE
+      - THIRD_PARTY_LICENSES.md
       - README.md
 
 # Signed with the Developer ID certificate and notarized, so Gatekeeper lets it run.

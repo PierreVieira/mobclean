@@ -125,6 +125,7 @@ jobs:
           [ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION" ]
           [ -n "$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")" ]
           plutil -lint "$app/Contents/Resources/PrivacyInfo.xcprivacy"
+          [ -s "$app/Contents/Resources/THIRD_PARTY_LICENSES.md" ]
           # A release must update itself and run the CLI it carries: both are wired in Swift.
           grep -rqa SPUStandardUpdaterController "$app/Contents/MacOS" "$app/Contents/Frameworks/MobcleanKit.framework" \
             || { echo "::error::the app never starts Sparkle's updater"; exit 1; }
@@ -199,7 +200,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache-dependency-path: go.mod
+          cache-dependency-path: go.sum
       - name: Tag
         if: inputs.publish
         run: |

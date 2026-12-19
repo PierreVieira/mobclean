@@ -264,6 +264,20 @@ review instead. `clean --json` returns each removed device's `device`: `recreate
 command) and `manual` (the same without mobclean: `simctl create`, or `sdkmanager` and `avdmanager`
 for the image and profile only). `history --json` records carry `event`: `removed` or `recreated`.
 
+## MCP server
+
+`mobclean mcp` lets an AI agent see what mobclean would remove, over
+[MCP](https://modelcontextprotocol.io) on stdin and stdout. It opens no network port, needs no account,
+and only reads: the agent can't remove, restore or recreate anything with it.
+
+```bash
+claude mcp add --scope user mobclean -- mobclean mcp --agent claude-code
+```
+
+The agent gets four tools: `scan`, `scan_status` (a scan that takes over 45 seconds, or the next page of
+a long one), `explain_item` and `history`. What they return, names and paths of your projects included,
+goes to the agent, and so can go to the company that runs its model. See [`docs/mcp.md`](docs/mcp.md).
+
 ## Agent skill
 
 [`skills/mobclean/SKILL.md`](skills/mobclean/SKILL.md) teaches Claude Code (or any agent that reads
@@ -272,4 +286,5 @@ skills) to run the scan, show you the report and remove only what you approve. C
 
 ## License
 
-MIT
+MIT. The modules built into the command keep their own licenses, in
+[`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).

@@ -101,8 +101,11 @@ type ScanResult struct {
 	Problems []scan.Problem `json:"problems"`
 }
 
-// JSON prints a ScanResult.
-func JSON(w io.Writer, repos []string, items []*scan.Item, problems []scan.Problem) error {
+// NewScanRow is one item as scan --json prints it.
+func NewScanRow(it *scan.Item) ScanRow { return ScanRow{Item: it, Verdict: it.Verdict.String()} }
+
+// NewScanResult is the object scan --json prints, with empty lists, not nulls.
+func NewScanResult(repos []string, items []*scan.Item, problems []scan.Problem) ScanResult {
 	res := ScanResult{Repos: repos, Items: make([]ScanRow, 0, len(items)), Problems: problems}
 	if res.Repos == nil {
 		res.Repos = []string{}
@@ -111,9 +114,14 @@ func JSON(w io.Writer, repos []string, items []*scan.Item, problems []scan.Probl
 		res.Problems = []scan.Problem{}
 	}
 	for _, it := range items {
-		res.Items = append(res.Items, ScanRow{Item: it, Verdict: it.Verdict.String()})
+		res.Items = append(res.Items, NewScanRow(it))
 	}
-	return WriteJSON(w, res)
+	return res
+}
+
+// JSON prints a ScanResult.
+func JSON(w io.Writer, repos []string, items []*scan.Item, problems []scan.Problem) error {
+	return WriteJSON(w, NewScanResult(repos, items, problems))
 }
 
 // RestoreResult is what restore --json prints: the worktree or branch, or why not.

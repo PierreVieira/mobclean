@@ -49,6 +49,14 @@ func RunTimeout(dir string, timeout time.Duration, name string, args ...string) 
 	return run(runOpts{timeout: timeout}, dir, nil, name, args...)
 }
 
+// running is the context of every command that removes nothing; StopAll ends it.
+var running, stopRunning = context.WithCancel(context.Background())
+
+// StopAll stops the commands running now, except the shielded ones, and lets
+// no other start: for a long-lived process about to exit, so a git fetch does
+// not outlive it.
+func StopAll() { stopRunning() }
+
 type runOpts struct {
 	shielded bool
 	timeout  time.Duration
@@ -68,7 +76,10 @@ func SignalShielded(sig syscall.Signal) {
 }
 
 func run(o runOpts, dir string, env []string, name string, args ...string) (string, error) {
-	ctx := context.Background()
+	ctx := running
+	if o.shielded {
+		ctx = context.Background()
+	}
 	if o.timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, o.timeout)
@@ -80,6 +91,8 @@ func run(o runOpts, dir string, env []string, name string, args ...string) (stri
 	if ownGroup {
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	}
+	// Why: SIGTERM, not the default SIGKILL, so git can remove its lock files.
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	if o.timeout > 0 {
 		// With Setpgid, the group's id is the child's pid.
 		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
