@@ -7,7 +7,7 @@ out=build/screenshots
 rm -rf "$out" build/screenshots.xcresult build/attachments
 xcodegen generate --quiet
 # TEST_RUNNER_ variables reach the UI test runner without the prefix.
-TEST_RUNNER_MOBCLEAN_SCREENSHOTS=1 xcodebuild test -project Mobclean.xcodeproj -scheme Mobclean \
+TEST_RUNNER_MOBCLEAN_SCREENSHOTS=1 xcodebuild test -project Mobclean.xcodeproj -scheme MobcleanE2E \
   -only-testing:MobcleanUITests/ScreenshotTests -destination 'platform=macOS' \
   -derivedDataPath build/dd -resultBundlePath build/screenshots.xcresult -quiet
 xcrun xcresulttool export attachments --path build/screenshots.xcresult --output-path build/attachments

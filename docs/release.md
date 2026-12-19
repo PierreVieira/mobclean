@@ -80,9 +80,10 @@ xcodebuild build -project Mobclean.xcodeproj -scheme Mobclean -destination 'plat
 scripts/screenshots.sh   # build/screenshots/<language>-<n>-<screen>.png
 ```
 
-The screenshot tests need Screen Recording permission for the test runner (System Settings →
+`scripts/screenshots.sh` opens the app and takes over the mouse and the keyboard: leave the Mac alone
+while it runs. The screenshot tests need Screen Recording permission for the test runner (System Settings →
 Privacy & Security); without it XCUITest can't create the images.
 
 The README's opening image is the real app's window and the real command's table, on the app's example
 data (part of it, for the table). After a change to how either looks, draw it again with `scripts/readme-hero/generate.sh` and
-commit `docs/images`.
+commit `docs/images`. It also brings the app to the front: keep the mouse and the keyboard still.

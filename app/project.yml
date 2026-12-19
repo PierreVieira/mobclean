@@ -88,8 +88,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.pierrevieira.mobclean.kit-tests
         GENERATE_INFOPLIST_FILE: YES
-  # Renders views off-screen to PNG files, to compare them with the design canvas.
-  # Runs only when SCREENSHOT_DIR is set; it checks no behavior.
+  # Tests hosted in the app, so running them opens it: the plural strings and the app delegate,
+  # and off-screen renders of the views to PNG files (only when SCREENSHOT_DIR is set).
   MobcleanViewTests:
     type: bundle.unit-test
     platform: macOS
@@ -116,6 +116,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Mobclean
 schemes:
+  # Testing it (Cmd-U included) runs only the tests that don't open the app: the same ones as the
+  # MobcleanKit scheme, on purpose. Add a new test target that opens no window to both.
   Mobclean:
     build:
       targets:
@@ -127,10 +129,19 @@ schemes:
         - MobcleanKit
       targets:
         - MobcleanKitTests
-        - MobcleanUITests
-        - MobcleanViewTests
     run:
       config: Debug
+  # The tests that launch the app: the UI tests, which take over the mouse and the keyboard, and
+  # the ones hosted in the app. A scheme of their own, for CI (.github/workflows/app.yml).
+  MobcleanE2E:
+    build:
+      targets:
+        Mobclean: all
+        MobcleanKit: all
+    test:
+      targets:
+        - MobcleanUITests
+        - MobcleanViewTests
   MobcleanKit:
     build:
       targets:

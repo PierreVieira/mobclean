@@ -13,7 +13,7 @@ remove on its own.
 | `Mobclean/` | The app: SwiftUI views and assets. |
 | `MobcleanKitTests/` | Unit tests, with Swift Testing. |
 | `MobcleanUITests/` | End-to-end tests, with XCUITest, on fixtures. |
-| `MobcleanViewTests/` | Renders screens off-screen to PNG files, to compare them with the design canvas. |
+| `MobcleanViewTests/` | Tests hosted in the app: plural strings, the app delegate, and off-screen renders of the screens to PNG files, to compare them with the design canvas. |
 | `Fixtures/` | JSON shaped like the CLI's output (see `docs/cli-json.md`), one folder per scenario. |
 | `scripts/coverage-gate.sh` | Fails under 80% line coverage of `MobcleanKit`, measured with `xccov`. |
 
@@ -39,16 +39,20 @@ xcodebuild test -project Mobclean.xcodeproj -scheme MobcleanKit -destination 'pl
 scripts/coverage-gate.sh build/unit.xcresult 80
 ```
 
-End-to-end tests (they launch the app; the e2e harness points it at `Fixtures/`):
+The tests that open the app have a scheme of their own, `MobcleanE2E`, which CI runs on every pull
+request: the end-to-end tests (`MobcleanUITests`, on `Fixtures/`), which take over the mouse and the
+keyboard, and the ones hosted in the app (`MobcleanViewTests`: plural strings and the app delegate).
+Testing the `Mobclean` scheme runs only `MobcleanKitTests`, so a broken plural or app delegate shows
+up in CI, not there. To run some of them locally, name them:
 
 ```bash
-xcodebuild test -project Mobclean.xcodeproj -scheme Mobclean -only-testing:MobcleanUITests -destination 'platform=macOS'
+xcodebuild test -project Mobclean.xcodeproj -scheme MobcleanE2E -only-testing:MobcleanUITests/SmokeTests -destination 'platform=macOS'
 ```
 
 To look at the screens without a screen recording permission, render them off-screen into a folder:
 
 ```bash
-TEST_RUNNER_SCREENSHOT_DIR=/tmp/mobclean-shots xcodebuild test -project Mobclean.xcodeproj -scheme Mobclean -only-testing:MobcleanViewTests -destination 'platform=macOS'
+TEST_RUNNER_SCREENSHOT_DIR=/tmp/mobclean-shots xcodebuild test -project Mobclean.xcodeproj -scheme MobcleanE2E -only-testing:MobcleanViewTests -destination 'platform=macOS'
 ```
 
 The `app` workflow in `.github/workflows/app.yml` runs all of this on a macOS runner.
