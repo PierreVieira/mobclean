@@ -197,6 +197,8 @@ public struct CLIScanner: ScannerClient {
         }
         var args: [String] = []
         for dir in dirs { args += ["--scan-dir", dir] }
+        // No screens for branches yet (SidebarSection.branchCategory): don't spend time on them.
+        args.append("--no-branches")
         for prefix in options.devicePrefixes { args += ["--device-prefix", prefix] }
         if options.noFetch { args.append("--no-fetch") }
         if options.keepBranches { args.append("--keep-branches") }

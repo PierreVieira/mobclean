@@ -16,7 +16,9 @@ Rules a reader can rely on:
   which ISO 8601 decoders such as Swift's `.iso8601` read. (History records written before 1.0 are
   printed the same way.)
 - An `id` is 12 hex characters. It stays the same while the item stays where it is (same category,
-  path and inode); an item removed and made again at the same path gets a new id.
+  path and inode); an item removed and made again at the same path gets a new id. A branch's id
+  depends on its repository and name only, so it stays the same when the branch gets a commit, or is
+  deleted and made again; name the commit too (`ID@COMMIT`, see [clean](#clean---yes---json)).
 - Fields marked *omitempty* are left out when empty.
 
 Commands:
@@ -28,6 +30,7 @@ Commands:
 | `mobclean history --json` | array of history records | [history](#history---json) |
 | `mobclean recreate ID\|NAME --json` | one recreate result | [recreate](#recreate-idname---json) |
 | `mobclean restore ID\|NAME --json` | one restore result | [restore](#restore-idname---json) |
+| `mobclean delete-copies --yes --json` | one result: the saved copies of deleted branches that went | [delete-copies](#delete-copies---json) |
 | `mobclean privacy --json`, `mobclean terms --json` | a legal text | [privacy, terms](#privacyterms---json) |
 | | a removed device's record, in clean and history | [device](#device) |
 | | what a scan could not read, in scan and clean | [problems](#problems) |
@@ -39,6 +42,12 @@ Commands:
 ```bash
 mobclean scan --json [--repo DIR]... [--scan-dir DIR]... [--all] [other scan flags]
 ```
+
+Flags about [branches](#branches): `--no-branches` leaves them out; `--branch-idle 2160h` is how long
+a branch with no PR goes untouched before it is REVIEW (default 2160h, 90 days; `0`: never);
+`--always-keep PATTERN` (repeatable) names branches never to suggest. Patterns given replace the
+defaults, `main`, `develop` and `release/*`, so pass the whole list; `--always-keep ""` alone means
+none. `*` stands for any text, `/` included, and `?` for one character.
 
 Prints one object:
 
@@ -90,9 +99,9 @@ Each item:
 | --- | --- | --- |
 | `id` | string | Stable id; pass it to `clean --id`. |
 | `category` | string | One of the categories below. |
-| `name` | string | What to show: a worktree folder, a device name, a path relative to the home folder. Not unique. |
-| `path` | string | Absolute path of what removing the item deletes. For a worktree whose folder is already gone, the path it had. For a simulator runtime, its disk image. |
-| `bytes` | int64 | What removing this item alone frees (APFS clones and hard links shared with something outside it are not counted). `0` when unknown or empty. iOS simulators and simulator runtimes report the size `simctl` gives, which may count blocks shared with other items. |
+| `name` | string | What to show: a worktree folder, a branch, a device name, a path relative to the home folder. Not unique. |
+| `path` | string | Absolute path of what removing the item deletes. For a worktree whose folder is already gone, the path it had. For a simulator runtime, its disk image. For a branch, its repository: deleting the branch removes no file there, so never measure or show it as what goes. |
+| `bytes` | int64 | What removing this item alone frees (APFS clones and hard links shared with something outside it are not counted). `0` when unknown or empty, and for every branch. iOS simulators and simulator runtimes report the size `simctl` gives, which may count blocks shared with other items. |
 | `reason` | string | Why the verdict, in English, for people. Wording may change; don't parse it. |
 | `reason_code` | string | The same decision as a stable snake_case code; see [reason codes](#reason-codes). Translate and group by it. |
 | `downgrade` | string | *omitempty.* Set when a safety check lowered a REMOVE decision to REVIEW; `reason_code` still names the decision. See [downgrades](#downgrades). |
@@ -104,9 +113,9 @@ Verdicts:
 
 | Verdict | Meaning | Removed by `clean` |
 | --- | --- | --- |
-| `REMOVE` | The work is merged, pushed or rebuilt on demand. | Yes |
-| `REVIEW` | Removing it may lose something. | With `--include-review`, or when named by `--id` |
-| `KEEP` | In use, running, locked, or still needed. Devices not tied to a task, recreated devices whose task is gone, and DerivedData are listed only with `--all`; other KEEP items always are. | Never (except a recreated device named by `--id`) |
+| `REMOVE` | The work is merged, pushed or rebuilt on demand. | Yes; a branch only when named by `--id` |
+| `REVIEW` | Removing it may lose something. | With `--include-review`, or when named by `--id`; a branch only by `--id` |
+| `KEEP` | In use, running, locked, or still needed. Devices not tied to a task, recreated devices whose task is gone, DerivedData, and branches checked out in a linked worktree are listed only with `--all`; other KEEP items always are. | Never (except a recreated device, or a restored worktree or branch, named by `--id`) |
 
 ### details
 
@@ -116,17 +125,23 @@ not give is missing, and the worktree is `git_unreadable`).
 
 | Field | Type | Set for | Meaning |
 | --- | --- | --- | --- |
-| `pr` | object | Git worktrees, Android emulators, iOS simulators | The newest pull request of the worktree's branch, or of the device's task. Missing when there is none, or `gh` could not be read. |
+| `pr` | object | Git worktrees, Git branches, Android emulators, iOS simulators | The newest pull request of the worktree's branch, or of the device's task. For a branch, its open one if any, else the newest; a PR from another fork that only shares the name is ignored. Missing when there is none, or `gh` could not be read. |
 | `pr.number` | int | | PR number. |
 | `pr.url` | string | | *omitempty.* Its GitHub page. |
 | `pr.state` | string | | `OPEN`, `MERGED` or `CLOSED`. |
 | `pr.merged_at` | string | | *omitempty.* When it merged. |
-| `branch` | string | Git worktrees | The checked-out branch; missing when detached. |
-| `commits_ahead` | int | Git worktrees | Commits not in the default branch (`origin/HEAD`, else `origin/main`, `origin/master`, `main` or `master`). |
+| `repo` | string | Git branches | The branch's repository. |
+| `branch` | string | Git worktrees, Git branches | The checked-out branch, missing when detached; or the branch itself. |
+| `head` | string | Git branches | The branch's last commit, its whole hash. Pass it back to `clean --id ID@COMMIT`. |
+| `head_date` | string | Git branches | When that commit was made. |
+| `only_local` | int | Git branches | Commits that exist only on this Mac: on no remote branch, not in the branch's PR, not in the default branch. When the PR's last commit is not in this repository, its commits count here too. |
+| `on_remote` | bool | Git branches | Whether `origin` (GitHub) still has a branch of this name, as of the last `git fetch`. Missing when the repository has no `origin`. |
+| `worktree` | string | Git branches checked out | The worktree that has it. |
+| `commits_ahead` | int | Git worktrees, Git branches | Commits not in the default branch (`origin/HEAD`, else `origin/main`, `origin/master`, `main` or `master`). |
 | `unpushed` | int | Git worktrees | Commits on no remote branch. After a squash merge the branch is often deleted, so its commits count here; see `commits_after_merge`. |
 | `uncommitted` | int | Git worktrees | Changed and untracked files. |
-| `commits_after_merge` | int | Git worktrees whose PR merged | Commits on neither the merged PR's head nor a remote: work that would be lost. |
-| `last_active` | string | Git worktrees | Last commit, checkout or staging in it. |
+| `commits_after_merge` | int | Git worktrees and branches whose PR merged | Commits on neither the merged PR's head nor a remote: work that would be lost. For a branch, commits in neither the PR nor the default branch, pushed or not; missing when the PR's last commit is not in this repository. |
+| `last_active` | string | Git worktrees, Git branches | Last commit, checkout or staging in it; for a branch, its last commit or the last time it moved (its reflog), whichever is later. |
 | `last_used` | string | Android emulators, iOS simulators, Xcode DerivedData, Gradle versions | When it was last used: an emulator's newest file change, a simulator's `lastUsedAt` (Xcode 15+), DerivedData's last access, a Gradle version's newest cache or daemon change. |
 | `version` | string | Old toolchain versions, Xcode leftovers | Android Studio, app, Gradle, runtime or DeviceSupport version; a system image's API level (`android-36`). Missing for archives. |
 | `project` | string | Xcode DerivedData | The Xcode project or workspace it was built from. |
@@ -144,17 +159,25 @@ comes with the verdict in its row, except when a [downgrade](#downgrades) lowere
 | --- | --- | --- | --- |
 | `locked` | KEEP | Git worktrees | The worktree is locked (`git worktree lock`). |
 | `in_use` | KEEP | Git worktrees | A process works inside it. |
-| `pr_open` | KEEP | Git worktrees | Its branch's PR is open. |
-| `pr_merged` | REMOVE | Git worktrees | Its branch's PR merged (squash merges too). |
-| `pr_closed` | REVIEW | Git worktrees | Its PR was closed without merging. |
-| `commits_after_merge` | REVIEW | Git worktrees | The PR merged, but commits made after it were never pushed. |
+| `pr_open` | KEEP | Git worktrees, Git branches | Its branch's PR is open. |
+| `pr_merged` | REMOVE | Git worktrees, Git branches | Its branch's PR merged (squash merges too). |
+| `pr_closed` | REVIEW | Git worktrees, Git branches | Its PR was closed without merging. |
+| `commits_after_merge` | REVIEW | Git worktrees, Git branches | The PR merged, but commits made after it were never pushed (for a branch: pushed or not). |
 | `uncommitted_changes` | REVIEW | Git worktrees | It would go (PR merged, or no commits), but has uncommitted changes. |
 | `unpushed_commits` | REVIEW | Git worktrees | Commits on no remote, and no PR. |
 | `pushed_no_pr` | REVIEW | Git worktrees | Its branch is pushed, but has no PR. |
-| `no_commits_idle` | REMOVE | Git worktrees | No commits beyond the default branch, idle for `--min-idle`. |
-| `no_commits_active` | KEEP | Git worktrees | No commits yet, but active within `--min-idle`. |
+| `no_commits_idle` | REMOVE | Git worktrees, Git branches | No commits beyond the default branch, idle for `--min-idle`. |
+| `no_commits_active` | KEEP | Git worktrees, Git branches | No commits yet, but active within `--min-idle`. |
 | `worktree_gone` | REMOVE | Git worktrees | Its folder is already gone; only git's record is left. |
-| `git_unreadable` | REVIEW | Git worktrees | git could not count its changes or commits (a command failed, or there is no default branch to count from: no `origin/HEAD`, `main` or `master`). |
+| `git_unreadable` | REVIEW | Git worktrees, Git branches | git could not count its changes or commits, or tell whether a branch is checked out (a command failed, or there is no default branch to count from: no `origin/HEAD`, `main` or `master`). |
+| `default_branch` | KEEP | Git branches | The default branch. |
+| `always_keep` | KEEP | Git branches | It matches an `--always-keep` pattern. |
+| `checked_out` | KEEP | Git branches | Checked out, or being rebased or bisected, in the worktree `details.worktree`. In a linked worktree it is listed only with `--all`: the worktree's own item covers it. |
+| `branch_active` | KEEP | Git branches | It moved within `--min-idle`. |
+| `no_pr_recent` | KEEP | Git branches | No PR, and not untouched for `--branch-idle` yet (or `--branch-idle 0`). |
+| `no_pr_idle` | REVIEW | Git branches | No PR, untouched for `--branch-idle`. |
+| `merge_unknown` | REVIEW | Git branches | It has commits of its own and the repository's PRs could not be read, so a squash merge can't be told from unmerged work. At any age. |
+| `merge_unverified` | REVIEW | Git branches | Its PR merged, but the PR's last commit is not in this repository (pushed from elsewhere, or "Update branch" on GitHub), so commits made after it can't be ruled out. |
 | `leftover_empty` | REMOVE | Leftover worktree folders | An empty folder git no longer tracks. |
 | `leftover_files` | REVIEW | Leftover worktree folders | A folder with files that is not a worktree. |
 | `device_running` | KEEP | Android emulators, iOS simulators | The emulator runs, or the simulator is booted. A booted simulator not tied to a task is listed only with `--all`. |
@@ -168,7 +191,7 @@ comes with the verdict in its row, except when a [downgrade](#downgrades) lowere
 | `task_branch` | KEEP | Android emulators, iOS simulators | Its task's branch still exists. |
 | `task_unknown` | REVIEW | Android emulators, iOS simulators | Its task has no worktree and no PR. |
 | `recreated` | KEEP | Android emulators, iOS simulators | You recreated it with `mobclean recreate`; only `clean --id` removes it. |
-| `restored` | KEEP | Git worktrees | You restored it with `mobclean restore`; only `clean --id` removes it (a restored worktree in use or locked keeps that code). |
+| `restored` | KEEP | Git worktrees, Git branches | You restored it with `mobclean restore`; only `clean --id` removes it (a restored worktree in use or locked, or a restored branch with new commits, keeps the code it would have). |
 | `simulator_unavailable` | REVIEW | iOS simulators | `simctl` reports it unavailable: usually its runtime is not installed or its disk image is not mounted (the English `reason` quotes simctl's message). Reinstalling the runtime brings it back. |
 | `idle_simulator` | REVIEW | iOS simulators | Not booted for `--sim-idle`. |
 | `idle_no_record` | REVIEW | iOS simulators | Holds data but has no record of its last use. |
@@ -214,12 +237,33 @@ The values are fixed; the app may translate them.
 | --- | --- |
 | `Git worktrees` | Linked git worktrees of the scanned repositories. |
 | `Leftover worktree folders` | Folders in `.claude/worktrees`, `.worktrees` and `--worktree-dir` that git does not know. |
+| `Git branches` | Local branches with no worktree of their own. See [branches](#branches). |
 | `Android emulators` | AVDs. |
 | `iOS simulators` | Simulators (`simctl`). |
 | `Xcode DerivedData` | Folders of `~/Library/Developer/Xcode/DerivedData`. |
 | `Xcode leftovers` | Unused simulator runtimes, old DeviceSupport, archives over 90 days old. |
 | `Old toolchain versions` | Android Studio folders of versions you upgraded from, older Xcode and Android Studio apps, unused system images, Gradle versions no project uses. |
 | `Agent data` | Large agent leftovers, such as Antigravity's browser recordings. |
+
+### Branches
+
+Branches are about tidiness, not space: `bytes` is always `0`, they add nothing to any total, and no
+`clean` deletes one unless `--id` names it (not `clean`, not `clean --include-review`).
+
+What decides, in this order:
+
+1. KEEP: checked out, the default branch, an `--always-keep` pattern, an open PR.
+2. REMOVE: its PR merged and nothing was committed after it, at any age.
+3. KEEP: it moved within `--min-idle`.
+4. REVIEW: git could not read something about it (`git_unreadable`).
+5. REMOVE: no commits beyond the default branch.
+6. REVIEW: commits after the merge, a PR closed without merging, or no PRs to read
+   (`merge_unknown`).
+7. No PR: REVIEW once untouched for `--branch-idle`, else KEEP.
+
+Being old never makes one REMOVE, and neither does anything git could not tell. Only the newest
+`--pr-limit` PRs (500) are read: a branch whose PR is older than those shows as having none. The
+branch on GitHub is never deleted.
 
 Exit codes:
 
@@ -241,6 +285,13 @@ Removes what the scan would and prints one object. `--json` needs `--yes`: a pro
 the confirmation. With `--id` (repeatable, or comma-separated), exactly those items are removed,
 REVIEW ones too; pass the same scan flags (`--repo`, `--scan-dir`, ...) as the scan that printed
 the ids, or they may not be found. `--id` and `--match` can't be combined.
+
+A [branch](#branches) goes only by `--id`. `clean` scans again, so pass the commit the user saw,
+`--id ID@COMMIT` with the scan's `details.head` (or its first 7 characters or more): a branch at
+another commit by then is skipped as `new_commit`. Without `@COMMIT`, whatever commit it is at goes.
+Its commit and its worktrees are checked once more right before it is deleted, and git itself refuses
+if it moved in between, so a commit made meanwhile is never lost. Its commit is saved first, at
+`backup_ref`, for [restore](#restore-idname---json).
 
 ```json
 {
@@ -273,12 +324,14 @@ the ids, or they may not be found. `--id` and `--match` can't be combined.
 | --- | --- | --- |
 | `removed` | array | Items removed, in the order they went. |
 | `removed[].id`, `.name`, `.path`, `.bytes` | | As in the scan. |
-| `removed[].backup_ref` | string | *omitempty.* A worktree's uncommitted work, saved as a commit under `refs/mobclean/` before it went. |
+| `removed[].backup_ref` | string | *omitempty.* A worktree's uncommitted work, saved as a commit under `refs/mobclean/` before it went. A branch's commit, always, under `refs/mobclean/branches/`. |
 | `removed[].device` | object | *omitempty.* How to make a removed emulator or simulator again; see [device](#device). |
 | `failed` | array | Items that could not be removed: `id`, `name`, `error` (English text). |
-| `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text), `reason_code`, and `item_reason_code` (*omitempty*). |
-| `skipped[].reason_code` | string | `not_found` (gone, made again, or other scan flags), `kept` (its verdict is KEEP) or `not_removable` (mobclean can't delete it). |
+| `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text), `reason_code`, and `item_reason_code`, `worktree`, `head` (*omitempty*). |
+| `skipped[].reason_code` | string | `not_found` (gone, made again, or other scan flags), `kept` (its verdict is KEEP), `not_removable` (mobclean can't delete it, or `@COMMIT` on something that is not a branch), and for branches `new_commit` (it is at another commit than the one scanned or named) and `checked_out` (a worktree has it). The rest of the batch is still removed. |
 | `skipped[].item_reason_code` | string | *omitempty.* For `kept`: the item's own `reason_code`, such as `pr_open`. |
+| `skipped[].worktree` | string | *omitempty.* For `checked_out`: the worktree's path. |
+| `skipped[].head` | string | *omitempty.* For `new_commit`: the commit the branch is at now. |
 | `problems` | array | What the scan before the removal could not read; see [problems](#problems). |
 | `stopped` | bool | `true` when SIGINT or SIGTERM stopped the clean, even during the last item; see [stopping](#stopping-a-clean). |
 | `not_reached` | array | Items a stopped clean did not try: `id`, `name`, `bytes`. `[]` when it was not stopped. |
@@ -317,8 +370,8 @@ the items of the categories a problem names may be missing, or decided with less
 ```json
 {
   "code": "fetch_timeout",
-  "message": "git fetch of /Users/me/StudioProjects/app took more than 1m0s and was skipped: worktrees are decided from what was fetched before (--fetch-timeout)",
-  "categories": ["Git worktrees"],
+  "message": "git fetch of /Users/me/StudioProjects/app took more than 1m0s and was skipped: worktrees and branches are decided from what was fetched before (--fetch-timeout)",
+  "categories": ["Git worktrees", "Git branches"],
   "path": "/Users/me/StudioProjects/app"
 }
 ```
@@ -330,14 +383,17 @@ the items of the categories a problem names may be missing, or decided with less
 | `categories` | array of string | The [categories](#categories) it affects. |
 | `path` | string | *omitempty.* The repository, for a per-repository problem. |
 
+With `--no-branches`, or in a `clean` without `--id`, no problem names `Git branches`.
+
 Problem codes:
 
 | `code` | Categories | Meaning |
 | --- | --- | --- |
-| `fetch_timeout` | Git worktrees | `git fetch` of `path` took longer than `--fetch-timeout` (default 60s) and was stopped (SIGTERM, so git removes its lock files, then SIGKILL); worktrees are decided from the last fetch. |
-| `fetch_failed` | Git worktrees | `git fetch` of `path` failed (offline, no access); same consequence. A repository with no `origin` remote isn't fetched and reports no problem: it is decided from its local refs. |
-| `gh_missing` | Git worktrees, Android emulators, iOS simulators | `gh` is not installed (listed once, with no `path`): no PR is read, so squash-merged worktrees come out as REVIEW and task devices can't follow their PR. |
-| `gh_unavailable` | Git worktrees, Android emulators, iOS simulators | `gh` failed for `path`: signed out, offline, or no GitHub remote. Same consequence. |
+| `fetch_timeout` | Git worktrees, Git branches | `git fetch` of `path` took longer than `--fetch-timeout` (default 60s) and was stopped (SIGTERM, so git removes its lock files, then SIGKILL); worktrees and branches are decided from the last fetch. |
+| `fetch_failed` | Git worktrees, Git branches | `git fetch` of `path` failed (offline, no access); same consequence. A repository with no `origin` remote isn't fetched and reports no problem: it is decided from its local refs. |
+| `branches_failed` | Git branches | git could not list the branches of `path`: none of them is listed. |
+| `gh_missing` | Git worktrees, Git branches, Android emulators, iOS simulators | `gh` is not installed (listed once, with no `path`): no PR is read, so squash-merged worktrees and branches come out as REVIEW and task devices can't follow their PR. |
+| `gh_unavailable` | Git worktrees, Git branches, Android emulators, iOS simulators | `gh` failed for `path`: signed out, offline, or no GitHub remote. Same consequence. |
 | `simctl_failed` | iOS simulators, Xcode leftovers | Xcode is selected (`xcode-select -p`) but `xcrun simctl` failed, for example because the Xcode license is not accepted (`sudo xcodebuild -license`): no simulator and no simulator runtime is listed. |
 | `spotlight_off` | Old toolchain versions | Spotlight found no Gradle project and indexing is off on the Data volume, so only the scanned repositories count as using a Gradle version. |
 | `avds_not_found` | Old toolchain versions | The SDK has system images but no emulator was found (in `ANDROID_AVD_HOME`, `$ANDROID_USER_HOME/avd` or `~/.android/avd`): images are not checked, since every one would look unused. |
@@ -386,14 +442,18 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 | --- | --- | --- |
 | `time` | string | When it happened. |
 | `event` | string | `removed` (by `clean`), `recreated` (by `recreate`) or `restored` (by `restore`). |
-| `id` | string | The item's id when it was removed; for `recreated` and `restored`, the id of the new device or worktree. |
+| `id` | string | The item's id when it was removed; for `recreated` and `restored`, the id of the new device, worktree or branch. Every deletion of one branch has the same id; `backup_ref` tells them apart. |
 | `category`, `name`, `path` | string | As in the scan, at that time. |
 | `bytes` | int64 | What it freed; `0` for `recreated` and `restored`. |
-| `backup_ref` | string | *omitempty.* A removed worktree's saved uncommitted work; on a `restored` record, the saved work that was put back. |
+| `backup_ref` | string | *omitempty.* A removed worktree's saved uncommitted work; on a `restored` record, the saved work that was put back. For a branch, its saved commit. |
 | `device` | object | *omitempty.* A removed device's [device](#device) record. |
-| `repo` | string | *omitempty.* A worktree's repository (records from 1.0 on). |
-| `branch` | string | *omitempty.* The branch a worktree was on when removed, or was restored onto (records from 1.0 on). |
-| `head` | string | *omitempty.* The commit a worktree was on, so `restore` can make its branch again after `clean` deleted it (records from 1.0 on). |
+| `repo` | string | *omitempty.* A worktree's or branch's repository (records from 1.0 on). |
+| `branch` | string | *omitempty.* The branch a worktree was on when removed, or was restored onto; or the deleted or restored branch (records from 1.0 on). |
+| `head` | string | *omitempty.* The commit a worktree was on, so `restore` can make its branch again after `clean` deleted it (records from 1.0 on). A branch's commit. |
+| `reason_code` | string | *omitempty.* A deleted branch's, as in the scan. |
+| `details` | object | *omitempty.* A deleted branch's [details](#details) at that time: its `pr`, `only_local` and the rest. |
+| `git_config` | array of string | *omitempty.* A deleted branch's own git settings (its upstream), as `key=value`. `clean` removes them with the branch, as `git branch -d` does, and `restore` puts them back. |
+| `restorable` | bool | *omitempty.* Set on every deleted branch's record: whether its saved commit is still there. `false` once `delete-copies` deleted it; missing while its repository can't be read (moved, or on a disk that is not mounted), which says nothing about the copy. Offer a restore only when `true`. Read from git each time, not stored. |
 
 Exit codes: 0 when the history was read (missing file: `[]`); 1 when it can't be read, with the
 message on stderr and nothing on stdout; 2 on a usage error (text on stderr).
@@ -403,6 +463,8 @@ message on stderr and nothing on stdout; 2 on a usage error (text on stderr).
 ```bash
 mobclean restore --json [--path DIR] [--branch NEW] ID|NAME
 ```
+
+For a worktree, or a [deleted branch](#restoring-a-branch).
 
 Brings a worktree `clean` removed back, from its history record: by id, or by name when only one
 folder had that name. It makes the worktree again on its branch (or `--branch NEW`), in the folder it
@@ -416,11 +478,13 @@ finishes or undoes itself.
 
 ```json
 {
+  "category": "Git worktrees",
   "name": "bump-compose",
   "id": "5b0c8e1d2f3a",
   "path": "/Users/me/StudioProjects/app/.claude/worktrees/bump-compose",
   "repo": "/Users/me/StudioProjects/app",
   "branch": "feature/bump-compose",
+  "head": "3b18e512dba79e4c8300dd08aeb37f8e728b8dad",
   "backup_ref": "refs/mobclean/bump-compose-20261217-183012",
   "uncommitted": 3
 }
@@ -428,16 +492,21 @@ finishes or undoes itself.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `name` | string | The folder's name. |
-| `id` | string | The worktree's id, as a later scan lists it. |
-| `path` | string | Where it is. |
+| `category` | string | `Git worktrees` or `Git branches`. |
+| `name` | string | The folder's name, or the branch's. |
+| `id` | string | Its id, as a later scan lists it. |
+| `path` | string | Where it is; for a branch, its repository. |
 | `repo` | string | Its repository. |
-| `branch` | string | The branch it is on. |
-| `backup_ref` | string | *omitempty.* The saved work put back; missing when it had none (then only the worktree comes back, on its branch). |
-| `uncommitted` | int | Files changed, deleted or untracked in it now. |
+| `branch` | string | The branch it is on, or the branch restored. |
+| `head` | string | The commit it is at. |
+| `backup_ref` | string | *omitempty.* The saved work put back; missing when it had none (then only the worktree comes back, on its branch). For a branch, its saved commit; the copy stays. |
+| `uncommitted` | int | Files changed, deleted or untracked in it now; `0` for a branch. |
 | `error` | string | *omitempty.* Why it failed. |
+| `error_code` | string | *omitempty.* For a branch, a stable code of why it was refused: `branch_exists` or `saved_copy_gone`. |
+| `existing` | object | *omitempty.* For `branch_exists`, the branch that has the name. |
+| `existing.branch`, `existing.head`, `existing.head_date` | string | Its name, its commit, and when that was made. |
 
-It refuses, and changes nothing, when:
+For a worktree, it refuses, and changes nothing, when:
 
 - the branch is checked out in another worktree: restore it onto a new branch with `--branch NEW`;
 - the folder exists: pick another with `--path DIR`;
@@ -448,6 +517,32 @@ It refuses, and changes nothing, when:
 - the branch is gone, nothing was saved, and its commit is no longer in the repository (git prunes
   unreachable commits after about two weeks).
 
+### Restoring a branch
+
+A branch `clean` deleted comes back at the commit it was at, under its own name or `--branch NEW`. It
+is not checked out, nothing is pushed, and an existing branch is never moved. Its upstream comes back
+only under its own name. ID restores its newest
+deletion whose saved copy is still there; for an older one, pass that record's `backup_ref` in its
+place. Later scans keep the branch (`restored`) until it gets new commits or `clean --id` deletes it.
+`--path` is refused.
+
+When a branch has the name already, it exits 1 with that branch's commit, so a program can show it
+and ask for another name:
+
+```json
+{
+  "error": "a branch named feature/hero already exists, at 92e9194a7; restore it under another name with --branch NEW",
+  "error_code": "branch_exists",
+  "existing": {
+    "branch": "feature/hero",
+    "head": "92e9194a7bbf0d0224238a66a9f85621593864d7",
+    "head_date": "2026-12-18T09:12:40Z"
+  }
+}
+```
+
+`saved_copy_gone` means its saved commit was deleted (`restorable` was `false`).
+
 Exit codes:
 
 | Code | When | Object |
@@ -455,6 +550,45 @@ Exit codes:
 | 0 | Restored and recorded. | The fields above. |
 | 1 | Not found in the history, ambiguous name (`error` lists the ids), refused (above), or restored but not recorded. | Only `error`; or, when restored but not recorded, the fields above and `error`. |
 | 2 | Usage error (not exactly one ID or name, unknown flag). | Only `error`. |
+
+## delete-copies --json
+
+```bash
+mobclean delete-copies --yes --json ID|REF...
+mobclean delete-copies --yes --json --all
+```
+
+Deletes the saved commits of deleted branches, for good: such a branch can't be restored, and commits
+that were nowhere else go when git next cleans up. An ID names every copy of that branch, a REF (a
+record's `backup_ref`) just one, and `--all` the copies of every deleted branch in the history. It
+never touches a branch that exists, nor the saved uncommitted work of worktrees. `--json` needs
+`--yes`. The history keeps the records, with `restorable: false`.
+
+```json
+{
+  "deleted": [
+    {
+      "id": "76e3f6c8e293",
+      "repo": "/Users/me/StudioProjects/app",
+      "branch": "feature/hero",
+      "head": "b0edce0f2a6d0c1b7f4f5d6c7a8b9c0d1e2f3a4b",
+      "backup_ref": "refs/mobclean/branches/feature-hero-76e3f6c8e293-20261219-111634"
+    }
+  ],
+  "failed": [],
+  "not_found": []
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `deleted` | array | The copies deleted: `id`, `repo`, `branch`, `head` and `backup_ref`, as in the history. |
+| `failed` | array | The copies that could not be deleted: the same fields, and `error`. |
+| `not_found` | array of string | The ids and refs that name no saved copy (already deleted, say). |
+| `error` | string | *omitempty.* In a failed copy, why; in the object, a usage error or a history that can't be read. |
+
+Exit codes: 0 when everything named was deleted (with `--all`, also when there was nothing; `--all` leaves out repositories that can't be read); 1 when
+something is in `failed` or `not_found`, or the history can't be read; 2 on a usage error.
 
 ## recreate ID|NAME --json
 
@@ -580,7 +714,8 @@ they don't apply (a count of `0` is printed).
 | `item_started` | `phase` (`clean`), `id`, `name`, `bytes`, `done` (items finished before it), `total` | An item's removal begins. |
 | `item_removed` | `id`, `name`, `bytes`, `done`, `total` | It is gone. |
 | `item_failed` | `id`, `name`, `error`, `done`, `total` | It could not be removed. |
-| `clean_end` | `phase` (`clean`), `total`, `removed`, `failed`, `freed_bytes` (what was freed, clones shared between removed items counted once, so it can differ from the sum); when stopped, `stopped` and `not_reached` | Removal ended. |
+| `item_skipped` | `id`, `name`, `error`, `done`, `total` | A branch left alone: it got a commit, or was checked out, right before its deletion. `skipped` of the result says which. |
+| `clean_end` | `phase` (`clean`), `total`, `removed`, `failed`, `skipped`, `freed_bytes` (what was freed, clones shared between removed items counted once, so it can differ from the sum); when stopped, `stopped` and `not_reached` | Removal ended. |
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -594,10 +729,10 @@ they don't apply (a count of `0` is printed).
 | `id`, `name` | string | The item, as in the scan. |
 | `bytes` | int64 | The item's size; for `clean_start`, the sum of the items' sizes. |
 | `freed_bytes` | int64 | What the clean freed in all; only in `clean_end`. |
-| `removed`, `failed` | int | How many items went, and how many could not. |
+| `removed`, `failed`, `skipped` | int | How many items went, how many could not, and how many were left alone (`skipped` counts `item_skipped` events, not the ids skipped before removal began). |
 | `stopped` | bool | *omitempty.* `true` when a signal stopped the clean. |
 | `not_reached` | int | *omitempty.* How many items a stopped clean did not try. |
-| `error` | string | Why an item failed. |
+| `error` | string | Why an item failed or was skipped. |
 
 Phases, in the order they run (`fetch`, `pull_requests`, `branches`, `worktrees` and `leftovers`
 once per repository, with `repo`; `fetch` is skipped with `--no-fetch`):
@@ -607,7 +742,7 @@ once per repository, with `repo`; `fetch` is skipped with `--no-fetch`):
 | `processes` | scan, clean | Lists running processes, to keep what is in use. |
 | `fetch` | scan, clean | `git fetch --prune` of the repository. Runs for every repository first, up to four at once, so `fetch` events of several repositories interleave. |
 | `pull_requests` | scan, clean | Reads its pull requests with `gh`. |
-| `branches` | scan, clean | Reads its branches, to tie devices to tasks. |
+| `branches` | scan, clean | Decides its branches, and ties devices to tasks by them. |
 | `worktrees` | scan, clean | Decides its worktrees. |
 | `leftovers` | scan, clean | Looks for leftover folders. |
 | `emulators` | scan, clean | Android emulators. |
@@ -617,7 +752,7 @@ once per repository, with `repo`; `fetch` is skipped with `--no-fetch`):
 | `toolchain` | scan, clean | Android Studio, system images, Gradle (Spotlight). |
 | `agent_data` | scan, clean | Agent leftovers. |
 | `history` | scan, clean | Gives items their ids, keeps devices you recreated, links each task's items. |
-| `measure` | scan, clean | Sizes the items whose size is not known yet (`clean --id`: only the named ones). Simulators and runtimes are sized by `simctl` and get no `measured` event, so `total` can be less than the number of items. |
+| `measure` | scan, clean | Sizes the items whose size is not known yet (`clean --id`: only the named ones); branches have none. Simulators and runtimes are sized by `simctl` and get no `measured` event, so `total` can be less than the number of items. |
 | `clean` | clean | Removes the items: the phase of `clean_start`, `item_*` and `clean_end`, which have no `phase_start`/`phase_end` of their own. |
 | `settle` | clean | Waits for macOS to free the space, before reading `free_after`. |
 

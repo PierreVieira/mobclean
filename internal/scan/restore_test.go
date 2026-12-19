@@ -43,7 +43,7 @@ func removedDirtyWorktree(t *testing.T) (repo string, rec HistoryRecord) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec, err = FindRemovedWorktree(recs, "dirty"); err != nil {
+	if rec, err = FindRestorable(recs, "dirty"); err != nil {
 		t.Fatal(err)
 	}
 	if rec.Repo != repo || rec.Branch != "feature/dirty" || rec.BackupRef == "" {
@@ -134,19 +134,19 @@ func TestRestoreUndoesItselfWhenTheWorkNoLongerApplies(t *testing.T) {
 	}
 }
 
-func TestFindRemovedWorktree(t *testing.T) {
+func TestFindRestorable(t *testing.T) {
 	recs := []HistoryRecord{
 		{Event: EventRemoved, Category: CatWorktree, ID: "a1", Name: "x", Path: "/r1/x"},
 		{Event: EventRemoved, Category: CatAVD, ID: "d1", Name: "y", Path: "/avd/y"},
 		{Event: EventRemoved, Category: CatWorktree, ID: "b2", Name: "x", Path: "/r2/x"},
 	}
-	if r, err := FindRemovedWorktree(recs, "b2"); err != nil || r.ID != "b2" {
+	if r, err := FindRestorable(recs, "b2"); err != nil || r.ID != "b2" {
 		t.Fatalf("by id: %v %v", r.ID, err)
 	}
-	if _, err := FindRemovedWorktree(recs, "x"); err == nil || !strings.Contains(err.Error(), "a1") {
+	if _, err := FindRestorable(recs, "x"); err == nil || !strings.Contains(err.Error(), "a1") {
 		t.Fatalf("two worktrees named x: %v", err)
 	}
-	if _, err := FindRemovedWorktree(recs, "y"); err == nil {
+	if _, err := FindRestorable(recs, "y"); err == nil {
 		t.Fatal("an emulator is no worktree")
 	}
 }
@@ -163,7 +163,7 @@ func removedMergedWorktree(t *testing.T) (repo string, rec HistoryRecord) {
 	mustGit(t, wt, "add", ".")
 	mustGit(t, wt, "commit", "-q", "-m", "work")
 	head := mustGit(t, wt, "rev-parse", "HEAD")
-	prs := PRIndex{byBranch: map[string]PR{"feature/merged": {Number: 5, State: "MERGED", HeadRefOid: head}}}
+	prs := PRIndex{all: map[string][]PR{"feature/merged": {{Number: 5, State: "MERGED", HeadRefOid: head}}}}
 	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
 	it := itemAt(t, items, wt)
 	if it.Verdict != Remove {
@@ -180,7 +180,7 @@ func removedMergedWorktree(t *testing.T) (repo string, rec HistoryRecord) {
 		t.Fatal("clean keeps the branch of a merged worktree")
 	}
 	recs, _ := ReadHistory()
-	if rec, _ = FindRemovedWorktree(recs, "m1"); rec.Head != head {
+	if rec, _ = FindRestorable(recs, "m1"); rec.Head != head {
 		t.Fatalf("record %+v, want head %s", rec, head)
 	}
 	return repo, rec
@@ -205,7 +205,7 @@ func TestARestoredWorktreeIsKeptUntilNamedByID(t *testing.T) {
 	}
 	// Its PR merged, so a scan would say REMOVE; the user asked for it back.
 	head := mustGit(t, out.Path, "rev-parse", "HEAD")
-	prs := PRIndex{byBranch: map[string]PR{"feature/merged": {Number: 5, State: "MERGED", HeadRefOid: head}}}
+	prs := PRIndex{all: map[string][]PR{"feature/merged": {{Number: 5, State: "MERGED", HeadRefOid: head}}}}
 	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
 	it := itemAt(t, items, out.Path)
 	it.ID = itemID(CatWorktree, it.Path, inodeOf(it.Path))

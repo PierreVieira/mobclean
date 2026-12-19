@@ -4,12 +4,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"strconv"
+	"strings"
 	"syscall"
 )
 
 // categoryKeys are fixed, so rewording a category's heading keeps its IDs.
 var categoryKeys = map[Category]string{
-	CatWorktree: "worktree", CatLeftover: "leftover", CatAVD: "avd", CatSimulator: "simulator",
+	CatWorktree: "worktree", CatLeftover: "leftover", CatBranch: "branch", CatAVD: "avd", CatSimulator: "simulator",
 	CatDerivedData: "deriveddata", CatXcode: "xcode", CatToolchain: "toolchain", CatAgentData: "agentdata",
 }
 
@@ -39,19 +40,26 @@ type Skip struct {
 	ID     string `json:"id"`
 	Name   string `json:"name,omitempty"`
 	Reason string `json:"reason"`
-	// ReasonCode is Reason as a stable code: not_found, kept or not_removable.
+	// ReasonCode is Reason as a stable code: not_found, kept,
+	// not_removable, new_commit or checked_out.
 	ReasonCode ReasonCode `json:"reason_code"`
 	// ItemReasonCode is, for a kept item, the reason_code of its verdict.
 	ItemReasonCode ReasonCode `json:"item_reason_code,omitempty"`
+	// Worktree is, for checked_out, the worktree that has the branch.
+	Worktree string `json:"worktree,omitempty"`
+	// Head is, for new_commit, the commit the branch is at now.
+	Head string `json:"head,omitempty"`
 }
 
 // Select picks what clean removes. With no IDs: the REMOVE items, and the
 // REVIEW ones when includeReview. With IDs: exactly those items, REVIEW ones
 // included, since naming an item is the decision; KEEP items never go.
+// Branches go only by id. ID@COMMIT names a branch as it was when the caller
+// saw it: at another commit, it is skipped.
 func Select(items []*Item, ids []string, includeReview bool) (targets []*Item, skipped []Skip) {
 	if len(ids) == 0 {
 		for _, it := range items {
-			if it.CanRemove() && (it.Verdict == Remove || (includeReview && it.Verdict == Review)) {
+			if it.Category != CatBranch && it.CanRemove() && (it.Verdict == Remove || (includeReview && it.Verdict == Review)) {
 				targets = append(targets, it)
 			}
 		}
@@ -62,13 +70,24 @@ func Select(items []*Item, ids []string, includeReview bool) (targets []*Item, s
 		byID[it.ID] = it
 	}
 	picked := map[string]bool{}
-	for _, id := range ids {
+	for _, arg := range ids {
+		id, commit, _ := strings.Cut(arg, "@")
 		it := byID[id]
 		switch {
 		case picked[id]:
 			continue
 		case it == nil:
 			skipped = append(skipped, Skip{ID: id, ReasonCode: CodeNotFound, Reason: "not found: the item is gone or was made again, or the scan options (--repo, --scan-dir) differ from the scan that listed it"})
+		case commit != "" && it.Category != CatBranch:
+			skipped = append(skipped, Skip{ID: id, Name: it.Name, ReasonCode: CodeNotRemovable, Reason: "only a branch can be named with its commit (ID@COMMIT)"})
+		case it.ReasonCode == CodeCheckedOut:
+			s := checkedOutSkip(it.Details.Worktree)
+			s.ID, s.Name = id, it.Name
+			skipped = append(skipped, s)
+		case commit != "" && !strings.HasPrefix(it.head, strings.ToLower(commit)):
+			s := newCommitSkip(it.head)
+			s.ID, s.Name = id, it.Name
+			skipped = append(skipped, s)
 		case it.Verdict == Keep && !it.recreated:
 			skipped = append(skipped, Skip{ID: id, Name: it.Name, ReasonCode: CodeKept, ItemReasonCode: it.ReasonCode, Reason: "kept: " + it.Reason})
 		case !it.CanRemove():

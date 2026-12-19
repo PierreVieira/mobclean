@@ -25,6 +25,7 @@ type Problem struct {
 const (
 	ProblemFetchTimeout      = "fetch_timeout"
 	ProblemFetchFailed       = "fetch_failed"
+	ProblemBranchesFailed    = "branches_failed"
 	ProblemGHMissing         = "gh_missing"
 	ProblemGHUnavailable     = "gh_unavailable"
 	ProblemSimctlFailed      = "simctl_failed"
@@ -34,7 +35,7 @@ const (
 )
 
 // ProblemCodes lists every code, for the docs test.
-var ProblemCodes = []string{ProblemFetchTimeout, ProblemFetchFailed, ProblemGHMissing, ProblemGHUnavailable,
+var ProblemCodes = []string{ProblemFetchTimeout, ProblemFetchFailed, ProblemBranchesFailed, ProblemGHMissing, ProblemGHUnavailable,
 	ProblemSimctlFailed, ProblemSpotlightOff, ProblemHistoryUnreadable, ProblemAVDsNotFound}
 
 // problems collects what a scan could not read.

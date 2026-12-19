@@ -1,6 +1,6 @@
 ---
 name: mobclean
-description: Free disk space on a mobile developer's Mac with the mobclean CLI - worktrees whose PR merged, task emulators and simulators, DerivedData, Xcode leftovers, old Gradle and Android Studio versions. Use when the user asks to clean up disk space, worktrees, emulators, simulators, DerivedData or Gradle caches, or says the disk is full.
+description: Free disk space on a mobile developer's Mac with the mobclean CLI - worktrees whose PR merged, task emulators and simulators, DerivedData, Xcode leftovers, old Gradle and Android Studio versions - and delete finished git branches. Use when the user asks to clean up disk space, worktrees, branches, emulators, simulators, DerivedData or Gradle caches, or says the disk is full.
 ---
 
 # mobclean
@@ -27,6 +27,10 @@ It removes nothing without being asked.
    `pr_merged` worktree together). Use `details` for the facts (`details.pr.url`, `details.unpushed`,
    `details.uncommitted`), and show items in `details.linked` together: they belong to one task. Say how much REMOVE frees. Don't list KEEP items unless asked.
 
+   Report `Git branches` apart: they take no space, so they are tidiness, not disk. Give each
+   one's `details.repo`, PR and `head_date`, and say when `details.only_local` is above 0: those
+   commits exist only on this Mac.
+
 3. Ask which items to remove. Never remove REVIEW items the user did not name: they may hold
    uncommitted work, unpushed commits, settings, or a download.
 
@@ -35,6 +39,9 @@ It removes nothing without being asked.
    ```bash
    mobclean clean --json --yes --scan-dir ~/StudioProjects --id ID1 --id ID2
    ```
+
+   A branch goes only by id; pass the commit of the scan too, `--id ID@HEAD` with its
+   `details.head`, so one that got a new commit is skipped. Only the local branch goes.
 
    Exit 0: all removed. Exit 1: read `failed` and `skipped` and tell the user why. Exit 2: usage
    error in `error`.
@@ -52,6 +59,10 @@ lines if you want to follow it.
 - `mobclean recreate --json ID` makes a removed emulator or simulator again, empty.
 - `mobclean restore --json ID` brings a removed worktree back on its branch, with the
   uncommitted work it had. If its branch is checked out elsewhere, add `--branch NEW`.
+- The same command brings a deleted branch back at its commit, without checking it out. On
+  `error_code: branch_exists`, ask for another name and add `--branch NEW`.
+- `mobclean delete-copies` deletes the saved commits that makes possible. It can't be undone: run it
+  only when the user asks for it.
 
 ## Don't
 

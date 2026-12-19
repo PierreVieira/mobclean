@@ -60,8 +60,21 @@ func Table(w io.Writer, items []*scan.Item, repos []string) {
 			}
 			return list[i].Bytes > list[j].Bytes
 		})
-		fmt.Fprintf(w, "\n%s\n", cat)
+		if cat == scan.CatBranch {
+			fmt.Fprintf(w, "\n%s (deleted only by id: mobclean clean --id ID)\n", cat)
+		} else {
+			fmt.Fprintf(w, "\n%s\n", cat)
+		}
 		for _, it := range list {
+			if cat == scan.CatBranch {
+				// Why: a branch has no size, and goes only by the id.
+				day := ""
+				if it.Details.HeadDate != nil {
+					day = it.Details.HeadDate.Local().Format("2006-01-02")
+				}
+				fmt.Fprintf(w, "  %-6s %s  %s  %-40s %s\n", it.Verdict, it.ID, day, it.Name, it.Reason)
+				continue
+			}
 			fmt.Fprintf(w, "  %-6s %7s  %-40s %s\n", it.Verdict, HumanBytes(it.Bytes), it.Name, it.Reason)
 		}
 	}
@@ -103,10 +116,39 @@ func JSON(w io.Writer, repos []string, items []*scan.Item, problems []scan.Probl
 	return WriteJSON(w, res)
 }
 
-// RestoreResult is what restore --json prints: the worktree, or why not.
+// RestoreResult is what restore --json prints: the worktree or branch, or why not.
 type RestoreResult struct {
 	*scan.Restored
 	Error string `json:"error,omitempty"`
+	// ErrorCode is a refusal to restore a branch as a stable code, and
+	// Existing the branch that has its name.
+	ErrorCode string               `json:"error_code,omitempty"`
+	Existing  *scan.ExistingBranch `json:"existing,omitempty"`
+}
+
+// Copy is a deleted branch's saved commit.
+type Copy struct {
+	ID        string `json:"id"`
+	Repo      string `json:"repo"`
+	Branch    string `json:"branch"`
+	Head      string `json:"head"`
+	BackupRef string `json:"backup_ref"`
+	// Error is why it could not be deleted.
+	Error string `json:"error,omitempty"`
+}
+
+// CopiesResult is what delete-copies --json prints.
+type CopiesResult struct {
+	Deleted []Copy `json:"deleted"`
+	Failed  []Copy `json:"failed"`
+	// NotFound are the ids and refs given that name no saved copy.
+	NotFound []string `json:"not_found"`
+	Error    string   `json:"error,omitempty"`
+}
+
+// NewCopiesResult has empty lists, not nulls.
+func NewCopiesResult() *CopiesResult {
+	return &CopiesResult{Deleted: []Copy{}, Failed: []Copy{}, NotFound: []string{}}
 }
 
 // RecreateResult is what recreate --json prints: the new device, or why not.
@@ -132,7 +174,8 @@ type Removed struct {
 	Name  string `json:"name"`
 	Path  string `json:"path"`
 	Bytes int64  `json:"bytes"`
-	// BackupRef is where a worktree's uncommitted work was saved.
+	// BackupRef is where a worktree's uncommitted work, or a branch's commit,
+	// was saved.
 	BackupRef string `json:"backup_ref,omitempty"`
 	// Device is how to make a removed emulator or simulator again.
 	Device *scan.DeviceConfig `json:"device,omitempty"`

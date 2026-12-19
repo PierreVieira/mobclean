@@ -38,7 +38,9 @@ Usage:
   mobclean clean [flags]    remove it, after a confirmation
   mobclean history [--json] what clean removed: backups and how to recreate devices
   mobclean recreate ID      make a removed emulator or simulator again, empty
-  mobclean restore ID       bring a removed worktree back, with its uncommitted work
+  mobclean restore ID       bring a removed worktree back, with its uncommitted work,
+                            or a deleted branch, at its commit
+  mobclean delete-copies    delete the saved commits of deleted branches (ID, or --all)
   mobclean privacy          the privacy policy, in your language (--lang en, pt-BR or es)
   mobclean terms            the terms of use
   mobclean version
@@ -47,6 +49,9 @@ It looks at:
   Git worktrees        removed when their PR merged (squash merges too, via gh),
                        or when they hold no commits beyond the default branch
   Leftover folders     empty shells left in .claude/worktrees and similar
+  Git branches         local branches with no worktree whose PR merged, or with no
+                       commits beyond the default branch; deleted only by --id, never
+                       on GitHub, and restorable
   Android emulators    AVDs named after a task (MyApp_<task>) whose task is done
   iOS simulators       simulators named after a finished task, whose runtime is gone,
                        or not booted for --sim-idle
@@ -92,6 +97,9 @@ func main() {
 		}
 		os.Exit(history(*asJSON))
 	}
+	if cmd == "delete-copies" {
+		os.Exit(deleteCopies(args))
+	}
 	if cmd == "recreate" {
 		os.Exit(recreate(args))
 	}
@@ -122,13 +130,16 @@ func main() {
 	fs.BoolVar(&opts.All, "all", false, "also list devices and DerivedData that are kept")
 	fs.BoolVar(&includeReview, "include-review", false, "clean: also remove REVIEW items")
 	fs.BoolVar(&opts.KeepBranches, "keep-branches", false, "clean: keep the local branch of a removed merged worktree")
+	fs.BoolVar(&opts.NoBranches, "no-branches", false, "do not look at branches with no worktree")
+	fs.DurationVar(&opts.BranchIdle, "branch-idle", scan.DefaultBranchIdle, "list a branch with no PR for review when untouched this long (0: never)")
+	fs.Var((*listFlag)(&opts.AlwaysKeep), "always-keep", `branches never to suggest, e.g. release/* (repeatable; default: main, develop, release/*; "" for none)`)
 	fs.BoolVar(&yes, "yes", false, "clean: do not ask for confirmation")
 	fs.BoolVar(&asJSON, "json", false, "print the report as JSON; with clean, needs --yes and prints what was removed")
 	fs.BoolVar(&opts.NoFetch, "no-fetch", false, "do not run git fetch --prune first")
 	fs.BoolVar(&opts.NoDiscover, "no-discover", false, "count only the scanned repositories as Gradle users, not every project Spotlight finds")
 	fs.BoolVar(&withProgress, "progress", false, "write progress to stderr as JSON lines (NDJSON), for apps")
 	fs.StringVar(&match, "match", "", "only items whose name or path contains this text")
-	fs.Var((*listFlag)(&ids), "id", "clean: remove exactly this item, by the id a scan printed, REVIEW ones too (repeatable)")
+	fs.Var((*listFlag)(&ids), "id", "clean: remove exactly this item, by the id a scan printed, REVIEW ones too (repeatable); for a branch, ID@COMMIT skips it when it is no longer at that commit")
 	fs.Usage = func() {
 		fmt.Fprint(os.Stderr, usage)
 		fs.PrintDefaults()
@@ -145,6 +156,14 @@ func main() {
 		usageError(wantsJSON, err.Error())
 	}
 	ids = splitIDs(ids)
+	if opts.AlwaysKeep == nil {
+		opts.AlwaysKeep = scan.DefaultAlwaysKeep
+	}
+	for _, id := range ids {
+		if _, commit, ok := strings.Cut(id, "@"); ok && !isCommit(commit) {
+			usageError(wantsJSON, fmt.Sprintf("--id %s: what follows @ must be a commit hash, at least 7 characters of it", id))
+		}
+	}
 	switch {
 	case len(ids) > 0 && cmd != "clean":
 		usageError(false, "--id only goes with clean")
@@ -154,6 +173,9 @@ func main() {
 		// Why: an id may name an item only --all lists (a kept DerivedData, an
 		// idle simulator); listing every item lets Select say why it is kept.
 		opts.All = true
+	case cmd == "clean":
+		// Why: without ids clean never deletes a branch, so it shows none.
+		opts.NoBranches = true
 	}
 
 	if cmd == "clean" && asJSON && !yes {
@@ -223,6 +245,14 @@ func flagOn(args []string, name string) bool {
 	return on
 }
 
+// isCommit tells whether s is a commit hash, whole or at least 7 of its characters.
+func isCommit(s string) bool {
+	if len(s) < 7 || len(s) > 64 {
+		return false
+	}
+	return strings.Trim(strings.ToLower(s), "0123456789abcdef") == ""
+}
+
 // splitIDs accepts --id a,b as well as --id a --id b.
 func splitIDs(raw []string) []string {
 	var ids []string
@@ -248,13 +278,14 @@ func usageError(asJSON bool, msg string) {
 	os.Exit(2)
 }
 
-// removeAll deletes the targets and returns what went, how many failed, the
+// removeAll deletes the targets and returns what went, how many failed (one
+// Delete left alone with a scan.SkipError goes to onSkipped instead), the
 // items it did not reach, and whether stop said to stop (also when that came
 // during the last item, leaving none unreached): it asks before each item,
 // so the one being removed is always finished. rep, when not nil, gets
 // clean_start, item_* events for each item, and clean_end.
-func removeAll(targets []*scan.Item, rep *progress.Reporter, stop func() bool, onRemoved func(*scan.Item), onFailed func(*scan.Item, error)) (removed []*scan.Item, failed int, notReached []*scan.Item, stopped bool) {
-	total := len(targets)
+func removeAll(targets []*scan.Item, rep *progress.Reporter, stop func() bool, onRemoved func(*scan.Item), onFailed func(*scan.Item, error), onSkipped func(scan.Skip)) (removed []*scan.Item, failed int, notReached []*scan.Item, stopped bool) {
+	total, skipped := len(targets), 0
 	// emit writes an item event; nothing is built when progress is off.
 	emit := func(kind string, it *scan.Item, done int, err error) {
 		if rep == nil {
@@ -276,7 +307,7 @@ func removeAll(targets []*scan.Item, rep *progress.Reporter, stop func() bool, o
 		rep.Emit(progress.Event{Event: progress.CleanStart, Phase: scan.PhaseClean, Total: progress.Int(total), Bytes: progress.Int64(sum)})
 		defer func() {
 			e := progress.Event{Event: progress.CleanEnd, Phase: scan.PhaseClean, Total: progress.Int(total), Removed: progress.Int(len(removed)),
-				Failed: progress.Int(failed), FreedBytes: progress.Int64(scan.TotalBytes(removed))}
+				Failed: progress.Int(failed), Skipped: progress.Int(skipped), FreedBytes: progress.Int64(scan.TotalBytes(removed))}
 			if stopped {
 				e.Stopped, e.NotReached = true, progress.Int(len(notReached))
 			}
@@ -290,8 +321,23 @@ func removeAll(targets []*scan.Item, rep *progress.Reporter, stop func() bool, o
 		}
 		emit(progress.ItemStarted, it, i, nil)
 		if err := it.Delete(); err != nil {
+			var skip *scan.SkipError
+			if errors.As(err, &skip) {
+				skipped++
+				s := skip.Skip
+				s.ID, s.Name = it.ID, it.Name
+				emit(progress.ItemSkipped, it, i+1, err)
+				onSkipped(s)
+				continue
+			}
 			failed++
-			if _, statErr := os.Lstat(it.Path); os.IsNotExist(statErr) {
+			_, statErr := os.Lstat(it.Path)
+			went := os.IsNotExist(statErr)
+			if it.Category == scan.CatBranch {
+				// Its path is the repository; a saved commit says it went.
+				went = it.BackupRef != ""
+			}
+			if went {
 				// Why: it failed after its folder went (an AVD's .ini, say);
 				// without a record, how to recreate it would be lost.
 				if herr := scan.AppendHistory(it, time.Now()); herr != nil {
@@ -322,6 +368,7 @@ func history(asJSON bool) int {
 		fmt.Fprintln(os.Stderr, "mobclean:", err)
 		return 1
 	}
+	scan.MarkRestorable(recs)
 	if asJSON {
 		if recs == nil {
 			recs = []scan.HistoryRecord{}
@@ -338,12 +385,25 @@ func history(asJSON bool) int {
 			fmt.Printf("%s  %-8s %s  (%s, recreated)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category)
 			continue
 		}
+		if r.Event == scan.EventRestored && r.Category == scan.CatBranch {
+			fmt.Printf("%s  %-8s %s  (%s, restored at %s in %s)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category, scan.ShortHash(r.Head), r.Repo)
+			continue
+		}
 		if r.Event == scan.EventRestored {
 			fmt.Printf("%s  %-8s %s  (%s, restored at %s on %s)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category, r.Path, r.Branch)
 			continue
 		}
 		fmt.Printf("%s  %-8s %s  (%s, id %s)\n", r.Time.Local().Format("2006-01-02 15:04"), report.HumanBytes(r.Bytes), r.Name, r.Category, r.ID)
-		if r.BackupRef != "" {
+		if r.Category == scan.CatBranch {
+			at := fmt.Sprintf("    was at %s in %s", scan.ShortHash(r.Head), r.Repo)
+			if r.Restorable != nil && *r.Restorable {
+				fmt.Printf("%s (mobclean restore %s)\n", at, r.BackupRef)
+			} else if r.Restorable == nil {
+				fmt.Printf("%s; that repository can't be read now\n", at)
+			} else {
+				fmt.Printf("%s; its saved copy is gone\n", at)
+			}
+		} else if r.BackupRef != "" {
 			fmt.Printf("    uncommitted work saved: %s (mobclean restore %s)\n", r.BackupRef, r.ID)
 		} else if r.Category == scan.CatWorktree {
 			fmt.Printf("    bring it back: mobclean restore %s\n", r.ID)
@@ -375,7 +435,8 @@ func cleanJSON(targets []*scan.Item, skipped []scan.Skip, problems []scan.Proble
 		},
 		func(it *scan.Item, err error) {
 			res.Failed = append(res.Failed, report.Failed{ID: it.ID, Name: it.Name, Error: err.Error()})
-		})
+		},
+		func(s scan.Skip) { res.Skipped = append(res.Skipped, s) })
 	for _, it := range notReached {
 		res.NotReached = append(res.NotReached, report.NotReached{ID: it.ID, Name: it.Name, Bytes: it.Bytes})
 	}
@@ -391,7 +452,7 @@ func cleanJSON(targets []*scan.Item, skipped []scan.Skip, problems []scan.Proble
 	if res.Stopped {
 		return stop.exitCode()
 	}
-	if failed > 0 || len(skipped) > 0 {
+	if failed > 0 || len(res.Skipped) > 0 {
 		return 1
 	}
 	return 0
@@ -408,6 +469,14 @@ func freeAfter(rep *progress.Reporter, before, freed int64, stopped bool) int64 
 	return scan.SettledFreeBytes(before, freed, scan.FreeBytes, time.Sleep, scan.DefaultSettle())
 }
 
+// confirm asks a y/N question on the terminal.
+func confirm(question string) bool {
+	fmt.Printf("\n%s [y/N] ", question)
+	answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	a := strings.ToLower(strings.TrimSpace(answer))
+	return a == "y" || a == "yes"
+}
+
 // clean removes the targets after a confirmation.
 func clean(targets []*scan.Item, skipped []scan.Skip, yes bool, rep *progress.Reporter) int {
 	for _, s := range skipped {
@@ -422,9 +491,7 @@ func clean(targets []*scan.Item, skipped []scan.Skip, yes bool, rep *progress.Re
 		return 0
 	}
 	if !yes {
-		fmt.Printf("\nRemove %d item(s), %s? [y/N] ", len(targets), report.HumanBytes(size))
-		answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
+		if !confirm(fmt.Sprintf("Remove %d item(s), %s?", len(targets), report.HumanBytes(size))) {
 			fmt.Println("Nothing removed.")
 			return 1
 		}
@@ -434,12 +501,20 @@ func clean(targets []*scan.Item, skipped []scan.Skip, yes bool, rep *progress.Re
 	defer stop.release()
 	removed, failed, notReached, stopped := removeAll(targets, rep, stop.stopped,
 		func(it *scan.Item) {
+			if it.Category == scan.CatBranch {
+				fmt.Printf("  deleted branch %s; mobclean restore %s brings it back\n", it.Name, it.ID)
+				return
+			}
 			if it.BackupRef != "" {
 				fmt.Printf("  saved uncommitted work of %s to %s\n", it.Name, it.BackupRef)
 			}
 			fmt.Printf("  removed %s\n", it.Name)
 		},
-		func(it *scan.Item, err error) { fmt.Fprintf(os.Stderr, "  failed %s: %v\n", it.Name, err) })
+		func(it *scan.Item, err error) { fmt.Fprintf(os.Stderr, "  failed %s: %v\n", it.Name, err) },
+		func(s scan.Skip) {
+			skipped = append(skipped, s)
+			fmt.Fprintf(os.Stderr, "  skipped %s %s: %s\n", s.ID, s.Name, s.Reason)
+		})
 	stop.release()
 	freed := scan.TotalBytes(removed)
 	fmt.Printf("Removed %s.\n", report.HumanBytes(freed))

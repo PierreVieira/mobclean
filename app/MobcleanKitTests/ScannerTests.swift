@@ -33,7 +33,7 @@ struct CLIScannerTests {
         let report = try await scanner.scan(options: ScanOptions(scanDirs: ["~/S"], devicePrefixes: ["App_"])) { seen.add($0) }
         #expect(report.items.count == 21)
         #expect(runner.calls.first?.executable == "/fake/mobclean")
-        #expect(runner.calls.first?.arguments == ["scan", "--json", "--progress", "--scan-dir", "/nonexistent-home/S", "--device-prefix", "App_"])
+        #expect(runner.calls.first?.arguments == ["scan", "--json", "--progress", "--scan-dir", "/nonexistent-home/S", "--no-branches", "--device-prefix", "App_"])
         #expect(runner.calls.first?.directory == "/nonexistent-home")
         #expect(seen.values == [ScanProgress(phase: "worktrees", done: 1, total: 2)])
         let path = try #require(runner.environments.first?["PATH"])
@@ -44,7 +44,7 @@ struct CLIScannerTests {
     @Test func scanWithoutProgressFlag() async throws {
         let runner = FakeRunner(stdout: "[]")
         _ = try await CLIScanner(locator: .fake, runner: runner, reportsProgress: false).scan(options: ScanOptions()) { _ in }
-        #expect(runner.calls.first?.arguments == ["scan", "--json"])
+        #expect(runner.calls.first?.arguments == ["scan", "--json", "--no-branches"])
     }
 
     @Test func locatorIgnoresRelativePathEntries() {
@@ -60,7 +60,7 @@ struct CLIScannerTests {
         let locator = CLILocator(environment: ["MOBCLEAN_CLI": "/fake/mobclean", "HOME": home.path], isExecutable: { _ in true })
         _ = try await CLIScanner(locator: locator, runner: runner).scan(options: ScanOptions(noFetch: true)) { _ in }
         #expect(runner.calls.first?.arguments == ["scan", "--json", "--progress", "--scan-dir", home.path + "/StudioProjects",
-                                                  "--scan-dir", home.path + "/code", "--no-fetch"])
+                                                  "--scan-dir", home.path + "/code", "--no-branches", "--no-fetch"])
     }
 
     @Test func noFoldersChosenMeansNone() async throws {
@@ -68,7 +68,7 @@ struct CLIScannerTests {
         let locator = CLILocator(environment: ["MOBCLEAN_CLI": "/fake/mobclean", "HOME": NSHomeDirectory()], isExecutable: { _ in true })
         _ = try await CLIScanner(locator: locator, runner: runner, reportsProgress: false)
             .scan(options: ScanOptions(usesDefaultFolders: false)) { _ in }
-        #expect(runner.calls.first?.arguments == ["scan", "--json"])
+        #expect(runner.calls.first?.arguments == ["scan", "--json", "--no-branches"])
     }
 
     @Test func tilde() {
@@ -101,7 +101,7 @@ struct CLIScannerTests {
         let json = #"{"removed":[],"failed":[{"id":"a","name":"a","error":"it is running"}],"skipped":[]}"#
         let runner = FakeRunner(status: 1, stdout: json)
         let result = try await CLIScanner(locator: .fake, runner: runner).clean(ids: ["a", "b"], options: ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"]))
-        #expect(runner.calls.first?.arguments == ["clean", "--id", "a", "--id", "b", "--yes", "--json", "--progress", "--scan-dir", "/p", "--device-prefix", "App_"])
+        #expect(runner.calls.first?.arguments == ["clean", "--id", "a", "--id", "b", "--yes", "--json", "--progress", "--scan-dir", "/p", "--no-branches", "--device-prefix", "App_"])
         #expect(result.failed.count == 1)
     }
 

@@ -33,7 +33,8 @@ func TestEveryReasonCodeListed(t *testing.T) {
 	listed := map[ReasonCode]bool{}
 	for _, list := range [][]ReasonCode{ReasonCodes, SkipCodes, Downgrades} {
 		for _, c := range list {
-			if listed[c] {
+			// checked_out is both why a branch is kept and why clean skipped it.
+			if listed[c] && c != CodeCheckedOut {
 				t.Errorf("%s listed twice", c)
 			}
 			listed[c] = true

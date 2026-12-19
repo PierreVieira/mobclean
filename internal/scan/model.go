@@ -29,6 +29,7 @@ type Category string
 const (
 	CatWorktree    Category = "Git worktrees"
 	CatLeftover    Category = "Leftover worktree folders"
+	CatBranch      Category = "Git branches"
 	CatAVD         Category = "Android emulators"
 	CatSimulator   Category = "iOS simulators"
 	CatDerivedData Category = "Xcode DerivedData"
@@ -38,7 +39,7 @@ const (
 )
 
 // CategoryOrder is the order of the report.
-var CategoryOrder = []Category{CatWorktree, CatLeftover, CatAVD, CatSimulator, CatDerivedData, CatXcode, CatToolchain, CatAgentData}
+var CategoryOrder = []Category{CatWorktree, CatLeftover, CatBranch, CatAVD, CatSimulator, CatDerivedData, CatXcode, CatToolchain, CatAgentData}
 
 // Item is one thing mobclean can remove.
 type Item struct {
@@ -54,7 +55,8 @@ type Item struct {
 	ReasonCode ReasonCode `json:"reason_code"`
 	// Downgrade says why a REMOVE decision was lowered to REVIEW; empty when it was not.
 	Downgrade ReasonCode `json:"downgrade,omitempty"`
-	// BackupRef is where clean saved a worktree's uncommitted work.
+	// BackupRef is where clean saved a worktree's uncommitted work, or a
+	// deleted branch's commit.
 	BackupRef string `json:"backup_ref,omitempty"`
 	// Device is how to make a removed emulator or simulator again. Left out
 	// of scan output (an emulator's whole config.ini); clean and history carry it.
@@ -62,11 +64,13 @@ type Item struct {
 	// Details are the facts behind the verdict, by category.
 	Details Details `json:"details"`
 
-	// repo is a worktree's repository, kept in the history so restore finds it.
+	// repo is a worktree's or branch's repository, kept in the history so restore finds it.
 	repo string
-	// head is a worktree's commit, kept in the history so restore can make
-	// its branch again.
+	// head is a worktree's or branch's commit, kept in the history so restore
+	// can make the branch again.
 	head string
+	// gitConfig is a deleted branch's settings, kept in the history.
+	gitConfig []string
 	// taskKey groups the items of one task, for Details.Linked.
 	taskKey string
 	// remove deletes the item. Nil for items that are only reported.
