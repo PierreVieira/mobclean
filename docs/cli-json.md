@@ -317,7 +317,7 @@ decision too, and so skips the item.
   values, one of them with an approval, is a usage error.
 - For a branch, `@COMMIT` comes first: at another commit it is `new_commit`, and checked out it is
   `checked_out`, whatever its decision is.
-- Versions before 1.1 remove nothing for an id written this way.
+- Versions before 1.0.0 remove nothing for an id written this way.
 
 `--agent NAME` records in the [history](#history---json) which AI agent asked: the name of its
 connection in mobclean, such as `claude-code` (up to 100 bytes, with no control characters). It decides
@@ -490,8 +490,8 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 | `reason_code` | string | *omitempty.* A deleted branch's, as in the scan. |
 | `details` | object | *omitempty.* A deleted branch's [details](#details) at that time: its `pr`, `only_local` and the rest. |
 | `git_config` | array of string | *omitempty.* A deleted branch's own git settings (its upstream), as `key=value`. `clean` removes them with the branch, as `git branch -d` does, and `restore` puts them back. |
-| `agent` | string | *omitempty.* The agent connection that asked for it, from `clean --agent` (records from 1.1 on). Missing when no agent did. |
-| `approved` | object | *omitempty.* What the user approved, when `clean --id` [stated it](#stating-what-was-approved) (records from 1.1 on). |
+| `agent` | string | *omitempty.* The agent connection that asked for it, from `clean --agent` (records from 1.0 on). Missing when no agent did. |
+| `approved` | object | *omitempty.* What the user approved, when `clean --id` [stated it](#stating-what-was-approved) (records from 1.0 on). |
 | `approved.verdict`, `approved.reason_code` | string | The item's verdict and reason code then, which were still so when it went. |
 | `restorable` | bool | *omitempty.* Set on every deleted branch's record: whether its saved commit is still there. `false` once `delete-copies` deleted it; missing while its repository can't be read (moved, or on a disk that is not mounted), which says nothing about the copy. Offer a restore only when `true`. Read from git each time, not stored. |
 
