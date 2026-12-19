@@ -109,6 +109,25 @@ struct DecodingTests {
         #expect(recs[0].id != recs[1].id)
     }
 
+    @Test func skippedAsChangedSinceTheApproval() throws {
+        let json = #"{"skipped":[{"id":"a","name":"a","reason":"changed since it was approved","reason_code":"changed","item_verdict":"REVIEW","item_reason":"PR #8 merged (history unreadable)","item_reason_code":"task_pr_merged","item_downgrade":"history_unreadable"},{"id":"b","reason":"not found","reason_code":"not_found"}]}"#
+        let r = try JSONDecoder().decode(CleanResult.self, from: Data(json.utf8))
+        #expect(r.skipped[0] == .init(id: "a", name: "a", reason: "changed since it was approved", reasonCode: "changed",
+                                      itemReasonCode: "task_pr_merged", itemVerdict: .review,
+                                      itemReason: "PR #8 merged (history unreadable)", itemDowngrade: "history_unreadable"))
+        #expect(r.skipped[1].itemVerdict == nil && r.skipped[1].itemReason == nil && r.skipped[1].itemDowngrade == nil)
+        #expect(!r.isComplete)
+    }
+
+    @Test func historySaysWhichAgentAskedAndWhatWasApproved() throws {
+        let json = #"[{"time":"2026-12-19T10:00:00Z","id":"a","agent":"claude-code","approved":{"verdict":"REVIEW","reason_code":"pr_closed"}},{"time":"2026-12-19T09:00:00Z","id":"b"},{"time":"2026-12-19T08:00:00Z","id":"c","agent":1,"approved":"yes"}]"#
+        let recs = try HistoryRecord.decodeList(Data(json.utf8))
+        #expect(recs[0].agent == "claude-code")
+        #expect(recs[0].approved == .init(verdict: .review, reasonCode: "pr_closed"))
+        #expect(recs[1].agent == nil && recs[1].approved == nil)
+        #expect(recs[2].itemID == "c" && recs[2].agent == nil && recs[2].approved == nil)
+    }
+
     @Test func historyBeforeEventsAndFractionalTimes() throws {
         let json = #"[{"time":"2026-12-01T10:00:00.123456789Z","id":"a"},{"time":"2026-12-01T10:00:00Z","id":"b","event":"recreated"},{"time":"2026-12-01T10:00:00Z","id":"c","event":"teleported"}]"#
         let recs = try HistoryRecord.decodeList(Data(json.utf8))

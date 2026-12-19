@@ -3,6 +3,7 @@ package scan
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"strconv"
 	"strings"
 	"syscall"
@@ -42,10 +43,16 @@ type Skip struct {
 	Name   string `json:"name,omitempty"`
 	Reason string `json:"reason"`
 	// ReasonCode is Reason as a stable code: not_found, kept,
-	// not_removable, new_commit or checked_out.
+	// not_removable, changed, new_commit or checked_out.
 	ReasonCode ReasonCode `json:"reason_code"`
-	// ItemReasonCode is, for a kept item, the reason_code of its verdict.
+	// ItemReasonCode is the reason_code of the item's verdict: for a kept
+	// item, and for any the caller stated an approval of.
 	ItemReasonCode ReasonCode `json:"item_reason_code,omitempty"`
+	// ItemVerdict, ItemReason and ItemDowngrade are the rest of the item's
+	// decision now, when the caller stated an approval.
+	ItemVerdict   string     `json:"item_verdict,omitempty"`
+	ItemReason    string     `json:"item_reason,omitempty"`
+	ItemDowngrade ReasonCode `json:"item_downgrade,omitempty"`
 	// Worktree is, for checked_out, the worktree that has the branch.
 	Worktree string `json:"worktree,omitempty"`
 	// Head is, for new_commit, the commit the branch is at now.
@@ -58,8 +65,9 @@ type Skip struct {
 // REVIEW ones when includeReview. With IDs: exactly those items, REVIEW ones
 // included, since naming an item is the decision; KEEP items never go.
 // Branches go only by id. ID@COMMIT names a branch as it was when the caller
-// saw it: at another commit, it is skipped.
-func Select(items []*Item, ids []string, includeReview bool) (targets []*Item, skipped []Skip) {
+// saw it: at another commit, it is skipped. ID=VERDICT:REASON_CODE states the
+// decision that was approved: an item decided otherwise by now is skipped.
+func Select(items []*Item, ids []Target, includeReview bool) (targets []*Item, skipped []Skip) {
 	if len(ids) == 0 {
 		for _, it := range items {
 			if it.Category != CatBranch && it.CanRemove() && (it.Verdict == Remove || (includeReview && it.Verdict == Review)) {
@@ -73,32 +81,31 @@ func Select(items []*Item, ids []string, includeReview bool) (targets []*Item, s
 		byID[it.ID] = it
 	}
 	picked := map[string]bool{}
-	for _, arg := range ids {
-		id, commit, _ := strings.Cut(arg, "@")
-		it := byID[id]
+	for _, t := range ids {
+		it := byID[t.ID]
 		switch {
-		case picked[id]:
+		case picked[t.ID]:
 			continue
 		case it == nil:
-			skipped = append(skipped, Skip{ID: id, ReasonCode: CodeNotFound, Reason: "not found: the item is gone or was made again, or the scan options (--repo, --scan-dir) differ from the scan that listed it"})
-		case commit != "" && it.Category != CatBranch:
-			skipped = append(skipped, Skip{ID: id, Name: it.Name, ReasonCode: CodeNotRemovable, Reason: "only a branch can be named with its commit (ID@COMMIT)"})
+			skipped = append(skipped, Skip{ID: t.ID, ReasonCode: CodeNotFound, Reason: "not found: the item is gone or was made again, or the scan options (--repo, --scan-dir) differ from the scan that listed it"})
+		case t.Commit != "" && it.Category != CatBranch:
+			skipped = append(skipped, t.skip(it, Skip{ReasonCode: CodeNotRemovable, Reason: "only a branch can be named with its commit (ID@COMMIT)"}))
 		case it.ReasonCode == CodeCheckedOut:
-			s := checkedOutSkip(it.Details.Worktree)
-			s.ID, s.Name = id, it.Name
-			skipped = append(skipped, s)
-		case commit != "" && !strings.HasPrefix(it.head, strings.ToLower(commit)):
-			s := newCommitSkip(it.head, it.Details.HeadDate)
-			s.ID, s.Name = id, it.Name
-			skipped = append(skipped, s)
+			skipped = append(skipped, t.skip(it, checkedOutSkip(it.Details.Worktree)))
+		case t.Commit != "" && !strings.HasPrefix(it.head, t.Commit):
+			skipped = append(skipped, t.skip(it, newCommitSkip(it.head, it.Details.HeadDate)))
+		case t.Approved.changed(it):
+			skipped = append(skipped, t.skip(it, Skip{ReasonCode: CodeChanged, Reason: fmt.Sprintf("changed since it was approved: it was %s (%s), now it is %s (%s: %s)",
+				t.Approved.Verdict, t.Approved.ReasonCode, it.Verdict, it.ReasonCode, it.Reason)}))
 		case it.Verdict == Keep && !it.recreated:
-			skipped = append(skipped, Skip{ID: id, Name: it.Name, ReasonCode: CodeKept, ItemReasonCode: it.ReasonCode, Reason: "kept: " + it.Reason})
+			skipped = append(skipped, t.skip(it, Skip{ReasonCode: CodeKept, ItemReasonCode: it.ReasonCode, Reason: "kept: " + it.Reason}))
 		case !it.CanRemove():
-			skipped = append(skipped, Skip{ID: id, Name: it.Name, ReasonCode: CodeNotRemovable, Reason: "mobclean cannot remove it"})
+			skipped = append(skipped, t.skip(it, Skip{ReasonCode: CodeNotRemovable, Reason: "mobclean cannot remove it"}))
 		default:
+			it.approved = t.Approved
 			targets = append(targets, it)
 		}
-		picked[id] = true
+		picked[t.ID] = true
 	}
 	return targets, skipped
 }

@@ -118,6 +118,7 @@ func main() {
 	var includeReview, yes, asJSON, withProgress bool
 	var match string
 	var ids []string
+	var agent *string
 	fs := flag.NewFlagSet("mobclean", flag.ContinueOnError)
 	fs.Var((*listFlag)(&opts.Repos), "repo", "git repository to scan (repeatable; default: the one you are in)")
 	fs.Var((*listFlag)(&opts.ScanDirs), "scan-dir", "scan every git repository directly inside this folder (repeatable)")
@@ -139,7 +140,9 @@ func main() {
 	fs.BoolVar(&opts.NoDiscover, "no-discover", false, "count only the scanned repositories as Gradle users, not every project Spotlight finds")
 	fs.BoolVar(&withProgress, "progress", false, "write progress to stderr as JSON lines (NDJSON), for apps")
 	fs.StringVar(&match, "match", "", "only items whose name or path contains this text")
-	fs.Var((*listFlag)(&ids), "id", "clean: remove exactly this item, by the id a scan printed, REVIEW ones too (repeatable); for a branch, ID@COMMIT skips it when it is no longer at that commit")
+	fs.Var((*listFlag)(&ids), "id", "clean: remove exactly this item, by the id a scan printed, REVIEW ones too (repeatable); for a branch, ID@COMMIT skips it when it is no longer at that commit; ID=VERDICT:REASON_CODE (or ID@COMMIT=...) skips it when its verdict or reason is no longer that one")
+	fs.Func("agent", "clean: the agent connection that asked, such as claude-code, for the history; every --id must then say what was approved (ID=VERDICT:REASON_CODE)",
+		func(v string) error { agent = &v; return nil })
 	fs.Usage = func() {
 		fmt.Fprint(os.Stderr, usage)
 		fs.PrintDefaults()
@@ -159,14 +162,17 @@ func main() {
 	if opts.AlwaysKeep == nil {
 		opts.AlwaysKeep = scan.DefaultAlwaysKeep
 	}
-	for _, id := range ids {
-		if _, commit, ok := strings.Cut(id, "@"); ok && !isCommit(commit) {
-			usageError(wantsJSON, fmt.Sprintf("--id %s: what follows @ must be a commit hash, at least 7 characters of it", id))
-		}
-	}
 	switch {
+	case agent != nil && cmd != "clean":
+		usageError(false, "--agent only goes with clean")
 	case len(ids) > 0 && cmd != "clean":
 		usageError(false, "--id only goes with clean")
+	}
+	named, err := scan.ParseTargets(ids, agent)
+	if err != nil {
+		usageError(wantsJSON, err.Error())
+	}
+	switch {
 	case len(ids) > 0 && match != "":
 		usageError(wantsJSON, "--id and --match can't be combined: the ids already name the items")
 	case len(ids) > 0:
@@ -198,7 +204,10 @@ func main() {
 	}
 	if cmd == "clean" && len(ids) > 0 {
 		// Why: only the named items are shown and removed, so only they are measured.
-		targets, skipped := scan.Select(items, ids, includeReview)
+		targets, skipped := scan.Select(items, named, includeReview)
+		if agent != nil {
+			scan.SetAgent(targets, *agent)
+		}
 		scan.Measure(targets, opts.Progress)
 		if asJSON {
 			os.Exit(cleanJSON(targets, skipped, problems, opts.Progress))
@@ -243,14 +252,6 @@ func flagOn(args []string, name string) bool {
 		}
 	}
 	return on
-}
-
-// isCommit tells whether s is a commit hash, whole or at least 7 of its characters.
-func isCommit(s string) bool {
-	if len(s) < 7 || len(s) > 64 {
-		return false
-	}
-	return strings.Trim(strings.ToLower(s), "0123456789abcdef") == ""
 }
 
 // splitIDs accepts --id a,b as well as --id a --id b.
@@ -394,6 +395,9 @@ func history(asJSON bool) int {
 			continue
 		}
 		fmt.Printf("%s  %-8s %s  (%s, id %s)\n", r.Time.Local().Format("2006-01-02 15:04"), report.HumanBytes(r.Bytes), r.Name, r.Category, r.ID)
+		if r.Agent != "" {
+			fmt.Printf("    asked by %s\n", r.Agent)
+		}
 		if r.Category == scan.CatBranch {
 			at := fmt.Sprintf("    was at %s in %s", scan.ShortHash(r.Head), r.Repo)
 			if r.Restorable != nil && *r.Restorable {
