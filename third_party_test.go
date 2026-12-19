@@ -42,13 +42,18 @@ func TestThirdPartyLicenses(t *testing.T) {
 		}
 		fmt.Fprintf(&b, "\n## %s\n\n```text\n%s\n```\n", title, strings.TrimSpace(strings.ReplaceAll(string(text), "\r\n", "\n")))
 	}
+	goLicense := false
 	for _, m := range modules {
 		f := strings.Split(m, "\t")
 		if f[0] == "golang.org/x/sys" {
 			// Why: the Go project's own license, the same text; some Go installs leave the file out.
 			section("The Go standard library and runtime", f[2])
+			goLicense = true
 		}
 		section(f[0]+" "+f[1], f[2])
+	}
+	if !goLicense {
+		t.Fatal("golang.org/x/sys is no longer built in: take the Go license from somewhere else, as every binary holds Go's runtime")
 	}
 	if *update {
 		if err := os.WriteFile(thirdPartyFile, []byte(b.String()), 0o644); err != nil {

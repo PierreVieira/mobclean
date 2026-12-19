@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -17,21 +18,18 @@ import (
 	"github.com/PierreVieira/mobclean/internal/report"
 )
 
-// TestE2EMCP runs the built command as an agent does, with a client of the
-// current protocol, and compares its scan with scan --json.
-func TestE2EMCP(t *testing.T) {
-	e := newE2E(t)
-	e.branch("done")
-	e.git("worktree", "add", "-q", "-b", "wip", filepath.Join(e.repo, ".claude", "worktrees", "run this; now"))
-
+// connect starts the server with a client of the current protocol, and returns
+// it with a function that calls a tool and decodes its result.
+func connect(t *testing.T, e *e2e) (*mcp.ClientSession, func(tool string, args map[string]any, out any)) {
+	t.Helper()
 	cmd := exec.Command(e.bin, "mcp", "--agent", "claude-code")
 	cmd.Dir, cmd.Env = e.repo, e.env
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "codex", Version: "1"}, nil).Connect(t.Context(), &mcp.CommandTransport{Command: cmd}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer cs.Close()
-	call := func(tool string, args map[string]any, out any) {
+	t.Cleanup(func() { _ = cs.Close() })
+	return cs, func(tool string, args map[string]any, out any) {
 		t.Helper()
 		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: tool, Arguments: args})
 		if err != nil {
@@ -46,6 +44,31 @@ func TestE2EMCP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// TestE2EMCP runs the built command as an agent does and compares its scan with
+// scan --json --no-fetch, device prefixes in an order that matters included.
+func TestE2EMCP(t *testing.T) {
+	t.Parallel()
+	e := newE2E(t)
+	e.branch("done")
+	worktree := filepath.Join(e.repo, ".claude", "worktrees", "run this; now")
+	e.git("worktree", "add", "-q", "-b", "wip", worktree)
+	e.git("worktree", "add", "-q", "-b", "login", filepath.Join(e.repo, ".claude", "worktrees", "login"))
+	avds := filepath.Join(filepath.Dir(e.bin), "home", "avd")
+	if err := os.MkdirAll(filepath.Join(avds, "App_ios_login.avd"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ini := "path=" + filepath.Join(avds, "App_ios_login.avd") + "\n"
+	if err := os.WriteFile(filepath.Join(avds, "App_ios_login.ini"), []byte(ini), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A branch deleted on the remote: a git fetch --prune would drop its ref here.
+	e.git("push", "-q", "origin", "done")
+	e.gitIn(filepath.Join(filepath.Dir(e.bin), "remote.git"), "branch", "-D", "done")
+	refs := e.git("for-each-ref")
+
+	_, call := connect(t, e)
 	type result struct {
 		Repos    []string        `json:"repos"`
 		Items    []scanned       `json:"items"`
@@ -55,24 +78,100 @@ func TestE2EMCP(t *testing.T) {
 		Status string
 		Result result
 	}
-	call("scan", map[string]any{"repos": []string{e.repo}, "all": true}, &got)
+	call("scan", map[string]any{"repos": []string{e.repo}, "all": true, "device_prefixes": []string{"App_ios_", "App_"}}, &got)
+	if now := e.git("for-each-ref"); now != refs {
+		t.Errorf("a tool that only reads changed the repository's refs:\n%s\nwere\n%s", now, refs)
+	}
 	var want result
-	e.run(0, &want, "scan", "--json", "--all")
-	// Why: both are the same code; what could differ is the defaults, which
-	// the command keeps in its flags and the server takes from scan.DefaultOptions.
+	// Why: the server adds these folders to its PATH; the command gets the same ones.
+	e.env = append(e.env, e.env[0]+":/opt/homebrew/bin:/usr/local/bin")
+	e.run(0, &want, "scan", "--json", "--all", "--no-fetch", "--device-prefix", "App_ios_", "--device-prefix", "App_")
 	a, _ := json.Marshal(got.Result)
 	b, _ := json.Marshal(want)
-	if got.Status != "done" || len(want.Items) < 3 || !bytes.Equal(compact(t, a), compact(t, b)) {
+	if got.Status != "done" || !bytes.Equal(compact(t, a), compact(t, b)) {
 		t.Errorf("the tool says\n%s\nthe command says\n%s", a, b)
+	}
+	device := ""
+	for _, it := range got.Result.Items {
+		if it.Name == "App_ios_login" {
+			device = it.Verdict + " " + string(it.ReasonCode)
+		}
+	}
+	if device != "KEEP task_open" {
+		t.Errorf("the emulator of an open task: %q", device)
 	}
 	var explained struct{ Item report.ScanRow }
 	call("explain_item", map[string]any{"id": want.Items[0].ID}, &explained)
 	if explained.Item.Item == nil || explained.Item.ID != want.Items[0].ID {
 		t.Errorf("explained: %+v", explained)
 	}
-	if _, err := os.Stat(filepath.Join(e.repo, ".claude", "worktrees", "run this; now")); err != nil {
-		t.Error(err)
+}
+
+// hangingGH makes gh say which process it is and hang, until the file it
+// returns first is gone.
+func hangingGH(t *testing.T, e *e2e) (hang string, pid func() int) {
+	t.Helper()
+	dir := t.TempDir()
+	hang, pidFile := filepath.Join(dir, "hang"), filepath.Join(dir, "pid")
+	if err := os.WriteFile(hang, nil, 0o644); err != nil {
+		t.Fatal(err)
 	}
+	// Why: it leaves SIGTERM to a child that holds its output, as a helper would.
+	script := "#!/bin/sh\nif [ -e '" + hang + "' ]; then trap '' TERM; echo $$ > '" + pidFile + "'; /bin/sleep 60; fi\necho '[]'\n"
+	if err := os.WriteFile(filepath.Join(filepath.Dir(e.bin), "bin", "gh"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return hang, func() int {
+		t.Helper()
+		for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			var pid int
+			if b, err := os.ReadFile(pidFile); err == nil && json.Unmarshal(bytes.TrimSpace(b), &pid) == nil && pid > 0 {
+				return pid
+			}
+		}
+		t.Fatal("gh never ran")
+		return 0
+	}
+}
+
+func goes(t *testing.T, pid int) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); syscall.Kill(pid, 0) == nil; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			_ = syscall.Kill(-pid, syscall.SIGKILL)
+			t.Fatal("gh outlived its scan")
+		}
+	}
+}
+
+// TestE2EMCPCancelFreesTheNextScan cancels a scan whose gh hangs and ignores
+// SIGTERM: gh must go, and the next scan must not wait for it.
+func TestE2EMCPCancelFreesTheNextScan(t *testing.T) {
+	t.Parallel()
+	e := newE2E(t)
+	hang, pid := hangingGH(t, e)
+	cs, call := connect(t, e)
+	ctx, cancel := context.WithCancel(t.Context())
+	failed := make(chan error, 1)
+	go func() {
+		_, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "scan", Arguments: map[string]any{}})
+		failed <- err
+	}()
+	gh := pid()
+	if err := os.Remove(hang); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	if err := <-failed; err == nil {
+		t.Error("a canceled call succeeded")
+	}
+	start := time.Now()
+	var out struct{ Status string }
+	call("scan", map[string]any{}, &out)
+	if took := time.Since(start); out.Status != "done" || took > 15*time.Second {
+		t.Errorf("%q after %s", out.Status, took)
+	}
+	goes(t, gh)
 }
 
 func compact(t *testing.T, b []byte) []byte {
@@ -130,10 +229,10 @@ func exits(t *testing.T, cmd *exec.Cmd) {
 
 // TestE2EMCPOlderProtocol speaks the protocol from before 2026-07-28, with its
 // handshake, and checks that every line on stdout is a protocol message, though
-// the scan meets a git fetch that fails and gh prints nonsense.
+// gh prints nonsense.
 func TestE2EMCPOlderProtocol(t *testing.T) {
+	t.Parallel()
 	e := newE2E(t)
-	e.git("remote", "set-url", "origin", filepath.Join(e.repo, "gone.git"))
 	if err := os.WriteFile(e.ghFile, []byte("not json\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +257,7 @@ func TestE2EMCPOlderProtocol(t *testing.T) {
 	send(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"scan","arguments":{}}}`)
 	res := reply(2)
 	b, _ := json.Marshal(res["structuredContent"])
-	if res["isError"] == true || !strings.Contains(string(b), `"fetch_failed"`) {
+	if res["isError"] == true || !strings.Contains(string(b), `"gh_unavailable"`) {
 		t.Errorf("scan: %s", b)
 	}
 	send(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"history","arguments":{}}}`)
@@ -170,56 +269,33 @@ func TestE2EMCPOlderProtocol(t *testing.T) {
 	exits(t, cmd)
 }
 
-// TestE2EMCPStopsWithItsClient ends a session in the middle of a git fetch, by
-// closing stdin and by SIGTERM: the server and the fetch must both end.
+// TestE2EMCPStopsWithItsClient ends a session while gh hangs, by closing stdin
+// and by SIGTERM: the server and gh must both end.
 func TestE2EMCPStopsWithItsClient(t *testing.T) {
+	t.Parallel()
 	for _, how := range []string{"stdin", "SIGTERM"} {
 		t.Run(how, func(t *testing.T) {
+			t.Parallel()
 			e := newE2E(t)
-			// A git whose fetch hangs, and says which process it is.
-			pidFile := filepath.Join(t.TempDir(), "pid")
-			git := filepath.Join(filepath.Dir(e.bin), "bin", "git")
-			real, err := os.ReadFile(git)
-			if err != nil {
-				t.Fatal(err)
-			}
-			hang := strings.Replace(string(real), "\n", "\nif [ \"$1\" = fetch ]; then echo $$ > '"+pidFile+"'; exec /bin/sleep 60; fi\n", 1)
-			if err := os.WriteFile(git, []byte(hang), 0o755); err != nil {
-				t.Fatal(err)
-			}
+			_, pid := hangingGH(t, e)
 			cmd, send, _ := startMCP(t, e)
 			send(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"x","version":"1"}}}`)
 			send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
 			send(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"scan","arguments":{}}}`)
-			var pid int
-			for end := time.Now().Add(10 * time.Second); pid == 0; time.Sleep(10 * time.Millisecond) {
-				if b, err := os.ReadFile(pidFile); err == nil {
-					_ = json.Unmarshal(bytes.TrimSpace(b), &pid)
-				}
-				if time.Now().After(end) {
-					t.Fatal("git fetch never ran")
-				}
-			}
-			start := time.Now()
+			gh := pid()
 			if how == "stdin" {
 				send("")
 			} else if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
 				t.Fatal(err)
 			}
 			exits(t, cmd)
-			if d := time.Since(start); d > 3*time.Second {
-				t.Errorf("it took %s", d)
-			}
-			for end := time.Now().Add(5 * time.Second); syscall.Kill(pid, 0) == nil; time.Sleep(10 * time.Millisecond) {
-				if time.Now().After(end) {
-					t.Fatal("git fetch outlived the server")
-				}
-			}
+			goes(t, gh)
 		})
 	}
 }
 
 func TestE2EMCPUsage(t *testing.T) {
+	t.Parallel()
 	e := newE2E(t)
 	for _, args := range [][]string{{"mcp", "--agent", "Claude Code"}, {"mcp", "--agent="}, {"mcp", "now"}, {"mcp", "--yes"}} {
 		cmd := exec.Command(e.bin, args...)

@@ -20,7 +20,6 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/PierreVieira/mobclean/internal/gitx"
 	"github.com/PierreVieira/mobclean/internal/scan"
 )
 
@@ -28,7 +27,8 @@ const (
 	// DefaultWait is how long a call waits for a scan before it returns the
 	// scan's id. Codex stops a tool call after 60 seconds.
 	DefaultWait = 45 * time.Second
-	// exitWait is how long the server waits for a stopped scan before it exits.
+	// exitWait is how long the server waits for a stopped scan before it exits:
+	// longer than gitx gives a command to end after SIGTERM.
 	exitWait = 3 * time.Second
 )
 
@@ -58,9 +58,7 @@ type Config struct {
 	// carries only the protocol.
 	Log *slog.Logger
 	// run scans; tests replace it.
-	run func(scan.Options) found
-	// stop, when not nil, ends the commands a scan left running, once the session ended.
-	stop func()
+	run func(repos []string, opts scan.Options) found
 }
 
 // Serve answers one client until it disconnects or ctx is done. Scans still
@@ -80,9 +78,6 @@ func Serve(ctx context.Context, t mcp.Transport, cfg Config) error {
 	s := &server{cfg: cfg, scans: newScans(session, cfg.run)}
 	err := s.protocol().Run(ctx, t)
 	end()
-	if cfg.stop != nil {
-		cfg.stop()
-	}
 	stopped := make(chan struct{})
 	go func() { s.scans.wg.Wait(); close(stopped) }()
 	select {
@@ -164,9 +159,7 @@ func Main(args []string, version string) int {
 	defer stop()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	err = Serve(ctx, &mcp.IOTransport{Reader: os.Stdin, Writer: stdout{out}}, Config{Version: version, Connection: conn, Log: log,
-		// Why: a git fetch must not go on after the client left.
-		stop: gitx.StopAll})
+	err = Serve(ctx, &mcp.IOTransport{Reader: os.Stdin, Writer: stdout{out}}, Config{Version: version, Connection: conn, Log: log})
 	if err != nil && ctx.Err() == nil {
 		fmt.Fprintln(os.Stderr, "mobclean:", err)
 		return 1

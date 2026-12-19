@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/PierreVieira/mobclean/internal/gitx"
 )
@@ -33,13 +34,13 @@ type PRIndex struct {
 // loadPRs lists the repository's pull requests with gh. When gh is missing or not
 // signed in, the index is empty and mobclean falls back to git ancestry, which
 // misses squash merges.
-func loadPRs(repo string, limit int) PRIndex {
+func loadPRs(ctx context.Context, repo string, limit int) PRIndex {
 	idx := PRIndex{bySlug: map[string]PR{}, all: map[string][]PR{}}
 	if !gitx.HasCommand("gh") {
 		idx.missing = true
 		return idx
 	}
-	out, err := gitx.Run(repo, nil, "gh", "pr", "list", "--state", "all", "--limit", itoa(limit),
+	out, err := gitx.RunContext(ctx, repo, 0, "gh", "pr", "list", "--state", "all", "--limit", itoa(limit),
 		"--json", "number,state,headRefName,headRefOid,url,mergedAt,isCrossRepository")
 	if err != nil {
 		idx.err = err

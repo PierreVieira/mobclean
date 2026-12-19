@@ -250,7 +250,7 @@ func scanBranches(repo string, prs PRIndex, opts Options, now time.Time) ([]*Ite
 	held, heldErr := occupiedBranches(repo)
 	base := fullBase(repo)
 	var remote map[string]bool
-	if !noOrigin(repo, 0) {
+	if !noOrigin(opts.Context, repo, 0) {
 		out, err := gitx.Git(repo, "for-each-ref", "--format=%(refname)", "refs/remotes/origin")
 		if err == nil {
 			remote = map[string]bool{}
@@ -263,6 +263,9 @@ func scanBranches(repo string, prs PRIndex, opts Options, now time.Time) ([]*Ite
 	rules := keepRules(opts.AlwaysKeep)
 	var list []BranchFacts
 	for _, line := range strings.Split(refs, "\n") {
+		if opts.stopped() {
+			break
+		}
 		fields := strings.Fields(line)
 		// Why: a fourth field is a symbolic ref's target: an alias of another
 		// branch, not work of its own.

@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"context"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
@@ -220,14 +221,14 @@ func parseSimctl(out string) []simDevice {
 
 // loadSimulators lists every simulator; nil when simctl cannot be read.
 func loadSimulators() []simDevice {
-	sims, _ := readSimulators()
+	sims, _ := readSimulators(nil)
 	return sims
 }
 
 // readSimulators lists every simulator. nil, nil without xcrun (not a Mac,
 // no developer tools); nil and why when simctl fails, such as when the Xcode
 // license is not accepted.
-func readSimulators() ([]simDevice, error) {
+func readSimulators(ctx context.Context) ([]simDevice, error) {
 	if !gitx.HasCommand("xcrun") {
 		return nil, nil
 	}
@@ -235,10 +236,10 @@ func readSimulators() ([]simDevice, error) {
 	// Tools (xcode-select points outside an Xcode.app) there is no simctl, and
 	// no simulator to miss. xcode-select answers even before the Xcode
 	// license is accepted, unlike xcrun.
-	if dev, err := gitx.Run("", nil, "xcode-select", "-p"); err != nil || !strings.Contains(dev, ".app/") {
+	if dev, err := gitx.RunContext(ctx, "", 0, "xcode-select", "-p"); err != nil || !strings.Contains(dev, ".app/") {
 		return nil, nil
 	}
-	out, err := gitx.Run("", nil, "xcrun", "simctl", "list", "devices", "--json")
+	out, err := gitx.RunContext(ctx, "", 0, "xcrun", "simctl", "list", "devices", "--json")
 	if err != nil {
 		return nil, err
 	}

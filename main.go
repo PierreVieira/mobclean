@@ -119,7 +119,7 @@ func main() {
 		cmd = "help"
 	}
 
-	var opts scan.Options
+	opts, defaults := scan.Options{}, scan.DefaultOptions()
 	var includeReview, yes, asJSON, withProgress bool
 	var match string
 	var ids []string
@@ -128,15 +128,15 @@ func main() {
 	fs.Var((*listFlag)(&opts.ScanDirs), "scan-dir", "scan every git repository directly inside this folder (repeatable)")
 	fs.Var((*listFlag)(&opts.WorktreeDirs), "worktree-dir", "extra folder, relative to a repo, where agents put worktrees (repeatable)")
 	fs.Var((*listFlag)(&opts.DevicePrefixes), "device-prefix", "only devices named <prefix><task> are task devices, e.g. MyApp_ (repeatable)")
-	fs.DurationVar(&opts.MinIdle, "min-idle", 24*time.Hour, "keep a worktree with no commits yet if it was active within this time")
-	fs.DurationVar(&opts.SimIdle, "sim-idle", 30*24*time.Hour, "list a simulator not tied to a task for review when unused this long (0 turns it off)")
-	fs.DurationVar(&opts.FetchTimeout, "fetch-timeout", 60*time.Second, "skip a repository's git fetch when it takes longer than this (0: no limit)")
-	fs.IntVar(&opts.PRLimit, "pr-limit", 500, "how many recent pull requests to look up per repository")
+	fs.DurationVar(&opts.MinIdle, "min-idle", defaults.MinIdle, "keep a worktree with no commits yet if it was active within this time")
+	fs.DurationVar(&opts.SimIdle, "sim-idle", defaults.SimIdle, "list a simulator not tied to a task for review when unused this long (0 turns it off)")
+	fs.DurationVar(&opts.FetchTimeout, "fetch-timeout", defaults.FetchTimeout, "skip a repository's git fetch when it takes longer than this (0: no limit)")
+	fs.IntVar(&opts.PRLimit, "pr-limit", defaults.PRLimit, "how many recent pull requests to look up per repository")
 	fs.BoolVar(&opts.All, "all", false, "also list devices and DerivedData that are kept")
 	fs.BoolVar(&includeReview, "include-review", false, "clean: also remove REVIEW items")
 	fs.BoolVar(&opts.KeepBranches, "keep-branches", false, "clean: keep the local branch of a removed merged worktree")
 	fs.BoolVar(&opts.NoBranches, "no-branches", false, "do not look at branches with no worktree")
-	fs.DurationVar(&opts.BranchIdle, "branch-idle", scan.DefaultBranchIdle, "list a branch with no PR for review when untouched this long (0: never)")
+	fs.DurationVar(&opts.BranchIdle, "branch-idle", defaults.BranchIdle, "list a branch with no PR for review when untouched this long (0: never)")
 	fs.Var((*listFlag)(&opts.AlwaysKeep), "always-keep", `branches never to suggest, e.g. release/* (repeatable; default: main, develop, release/*; "" for none)`)
 	fs.BoolVar(&yes, "yes", false, "clean: do not ask for confirmation")
 	fs.BoolVar(&asJSON, "json", false, "print the report as JSON; with clean, needs --yes and prints what was removed")
@@ -162,7 +162,7 @@ func main() {
 	}
 	ids = splitIDs(ids)
 	if opts.AlwaysKeep == nil {
-		opts.AlwaysKeep = scan.DefaultAlwaysKeep
+		opts.AlwaysKeep = defaults.AlwaysKeep
 	}
 	for _, id := range ids {
 		if _, commit, ok := strings.Cut(id, "@"); ok && !isCommit(commit) {

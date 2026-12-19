@@ -1,10 +1,8 @@
 package mcpserver
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
@@ -30,11 +28,29 @@ type found struct {
 	items    []*scan.Item
 	problems []scan.Problem
 	at       time.Time
+	totals   *Totals
 }
 
-// runScan is a scan as the command line does it: mobclean scan --json.
-func runScan(opts scan.Options) found {
-	repos := scan.ResolveRepos(opts)
+// A request is what decides a scan's result: two equal ones can share a scan.
+type request struct {
+	// Repos are the roots of the repositories, in the order they were asked
+	// for, like the prefixes: the first match wins in both.
+	Repos          []string
+	DevicePrefixes []string
+	All            bool
+}
+
+// options are the command line's defaults with what the agent asked.
+func (r request) options() scan.Options {
+	o := scan.DefaultOptions()
+	o.DevicePrefixes, o.All = r.DevicePrefixes, r.All
+	// Why: git fetch --prune writes to the repositories, and these tools only read.
+	o.NoFetch = true
+	return o
+}
+
+// runScan is a scan as the command line does it: mobclean scan --json --no-fetch.
+func runScan(repos []string, opts scan.Options) found {
 	items, problems := scan.All(repos, opts)
 	scan.MeasureUntil(opts.Context, items, opts.Progress)
 	return found{repos: repos, items: items, problems: problems, at: scan.JSONTime(time.Now())}
@@ -43,7 +59,7 @@ func runScan(opts scan.Options) found {
 // A job is one scan, which can outlive the call that started it.
 type job struct {
 	id     string
-	in     ScanInput
+	in     request
 	ctx    context.Context
 	cancel context.CancelFunc
 	// done is closed when the scan ended and out is set, or it was canceled.
@@ -70,7 +86,7 @@ func (j *job) finished() bool {
 // same repositories and fight over git's locks.
 type scans struct {
 	ctx  context.Context // the session: when it ends, so do the scans
-	run  func(scan.Options) found
+	run  func([]string, scan.Options) found
 	turn chan struct{} // holds one value while a scan runs
 	wg   sync.WaitGroup
 
@@ -78,13 +94,13 @@ type scans struct {
 	jobs []*job // oldest first
 }
 
-func newScans(ctx context.Context, run func(scan.Options) found) *scans {
+func newScans(ctx context.Context, run func([]string, scan.Options) found) *scans {
 	return &scans{ctx: ctx, run: run, turn: make(chan struct{}, 1)}
 }
 
 // start begins a scan, or joins one that is asking the same and has not ended,
 // and counts the caller as waiting for it: call wait next.
-func (s *scans) start(in ScanInput) (*job, error) {
+func (s *scans) start(in request) (*job, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.ctx.Err(); err != nil {
@@ -120,9 +136,10 @@ func (s *scans) start(in ScanInput) (*job, error) {
 		}
 		opts := in.options()
 		opts.Context = j.ctx
-		opts.Progress = progress.New(&stepWriter{s: s, j: j})
-		out := s.run(opts)
+		opts.Progress = progress.NewFunc(func(e progress.Event) { s.onStep(j, e) })
+		out := s.run(in.Repos, opts)
 		if j.ctx.Err() == nil {
+			out.totals = totals(out.items)
 			j.out = out
 		}
 	}()
@@ -180,7 +197,7 @@ func (s *scans) wait(ctx context.Context, j *job, limit time.Duration) (ended bo
 	defer s.mu.Unlock()
 	j.waiting--
 	if err := errors.Join(ctx.Err(), s.ctx.Err()); err != nil {
-		if !j.told && j.waiting == 0 {
+		if !j.told && j.waiting == 0 && !j.finished() {
 			j.cancel()
 			s.drop(j)
 		}
@@ -220,25 +237,12 @@ func (s *scans) item(id, scanID string) (*job, *scan.Item) {
 	return nil, nil
 }
 
-// stepWriter reads the progress events of a scan (docs/cli-json.md, progress)
-// and keeps the step it is on.
-type stepWriter struct {
-	s *scans
-	j *job
-}
-
-func (w *stepWriter) Write(b []byte) (int, error) {
-	for line := range bytes.Lines(b) {
-		var e progress.Event
-		if json.Unmarshal(line, &e) != nil {
-			continue
-		}
-		if e.Event != progress.PhaseStart && e.Event != progress.Measured {
-			continue
-		}
-		w.s.mu.Lock()
-		w.j.step = Progress{Phase: e.Phase, Repo: e.Repo, Done: e.Done, Total: e.Total}
-		w.s.mu.Unlock()
+// onStep keeps the step a scan is on.
+func (s *scans) onStep(j *job, e progress.Event) {
+	if e.Event != progress.PhaseStart && e.Event != progress.Measured {
+		return
 	}
-	return len(b), nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	j.step = Progress{Phase: e.Phase, Repo: e.Repo, Done: e.Done, Total: e.Total}
 }

@@ -70,15 +70,17 @@ type Options struct {
 	FetchTimeout time.Duration
 	// Progress, when not nil, receives what the scan is doing as it goes.
 	Progress *progress.Reporter
-	// Context, when not nil, stops the scan between two steps once it is done;
-	// All then returns what it had, which is not a whole scan.
+	// Context, when not nil, stops the scan once it is done: the commands that
+	// can take long (git fetch, gh, simctl, Spotlight, lsof) at once, the rest
+	// at the next step or worktree. All then returns what it had, which is not
+	// a whole scan.
 	Context context.Context
 }
 
 // stopped tells whether the scan's context is done.
 func (o Options) stopped() bool { return o.Context != nil && o.Context.Err() != nil }
 
-// DefaultOptions are the defaults of the command line's flags, for callers that have none.
+// DefaultOptions are the defaults of the command line's flags, and of mobclean mcp.
 func DefaultOptions() Options {
 	return Options{MinIdle: 24 * time.Hour, SimIdle: 30 * 24 * time.Hour, FetchTimeout: 60 * time.Second,
 		PRLimit: 500, BranchIdle: DefaultBranchIdle, AlwaysKeep: DefaultAlwaysKeep}
@@ -134,7 +136,7 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 	var probs problems
 	rep := opts.Progress
 	end := rep.Phase(PhaseProcesses, "", nil)
-	procs := loadProcesses()
+	procs := loadProcesses(opts.Context)
 	end(0)
 	tasks := TaskIndex{}
 	var items []*Item
@@ -172,7 +174,7 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 			break
 		}
 		end := rep.Phase(PhasePullRequests, repo, nil)
-		prs := loadPRs(repo, opts.PRLimit)
+		prs := loadPRs(opts.Context, repo, opts.PRLimit)
 		end(0)
 		switch {
 		case prs.missing:
@@ -213,14 +215,14 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 	var sims []simDevice
 	step(PhaseSimulators, "", func() []*Item {
 		var err error
-		if sims, err = readSimulators(); err != nil {
+		if sims, err = readSimulators(opts.Context); err != nil {
 			probs.add(Problem{Code: ProblemSimctlFailed, Categories: []Category{CatSimulator, CatXcode},
 				Message: fmt.Sprintf("simctl failed (%s): simulators and simulator runtimes are not listed; if the Xcode license is not accepted, run sudo xcodebuild -license", firstLine(err))})
 		}
 		return scanSimulators(sims, tasks, opts, now)
 	})
 	step(PhaseDerivedData, "", func() []*Item { return scanDerivedData(opts) })
-	step(PhaseXcode, "", func() []*Item { return scanXcode(procs, sims, now) })
+	step(PhaseXcode, "", func() []*Item { return scanXcode(opts.Context, procs, sims, now) })
 	step(PhaseToolchain, "", func() []*Item { return scanToolchain(repos, procs, opts, now, probs.add) })
 	step(PhaseAgentData, "", scanAgentData)
 	if opts.stopped() {
@@ -266,7 +268,7 @@ func fetchAll(repos []string, opts Options) []Problem {
 				return
 			}
 			end := opts.Progress.Phase(PhaseFetch, repo, nil)
-			found[i] = fetch(repo, opts.FetchTimeout)
+			found[i] = fetch(opts.Context, repo, opts.FetchTimeout)
 			end(0)
 		}(i, repo)
 	}
@@ -285,14 +287,14 @@ func fetchAll(repos []string, opts Options) []Problem {
 // origin remote has nothing to fetch: it is decided from its local refs, and that
 // is no problem. That is asked only when the fetch fails, so a repository with an
 // origin costs one git process, as before.
-func fetch(repo string, timeout time.Duration) *Problem {
-	_, err := gitx.RunTimeout(repo, timeout, "git", "fetch", "--quiet", "--prune", "origin")
+func fetch(ctx context.Context, repo string, timeout time.Duration) *Problem {
+	_, err := gitx.RunContext(ctx, repo, timeout, "git", "fetch", "--quiet", "--prune", "origin")
 	switch {
 	case errors.Is(err, gitx.ErrTimeout):
 		return &Problem{Code: ProblemFetchTimeout, Repo: repo, Categories: []Category{CatWorktree},
 			Message: fmt.Sprintf("git fetch of %s took more than %s and was skipped: worktrees and branches are decided from what was fetched before (--fetch-timeout)", repo, timeout)}
 	case err != nil:
-		if noOrigin(repo, timeout) {
+		if noOrigin(ctx, repo, timeout) {
 			return nil
 		}
 		return &Problem{Code: ProblemFetchFailed, Repo: repo, Categories: []Category{CatWorktree},
@@ -304,8 +306,8 @@ func fetch(repo string, timeout time.Duration) *Problem {
 // noOrigin reports whether git lists repo's remotes and origin isn't one of them.
 // When git can't list them (a broken config, an unreadable repository), it says
 // false, so the fetch's failure is reported.
-func noOrigin(repo string, timeout time.Duration) bool {
-	out, err := gitx.RunTimeout(repo, timeout, "git", "remote")
+func noOrigin(ctx context.Context, repo string, timeout time.Duration) bool {
+	out, err := gitx.RunContext(ctx, repo, timeout, "git", "remote")
 	if err != nil {
 		return false
 	}
@@ -354,7 +356,7 @@ func Filter(items []*Item, match string) []*Item {
 // keep it, and branches take none. rep, when not nil, gets a measured event per item.
 func Measure(items []*Item, rep *progress.Reporter) { MeasureUntil(context.Background(), items, rep) }
 
-// MeasureUntil is Measure that starts on no other item once ctx is done.
+// MeasureUntil is Measure that stops, leaving sizes unknown, once ctx is done.
 func MeasureUntil(ctx context.Context, items []*Item, rep *progress.Reporter) {
 	var todo []*Item
 	for _, it := range items {
@@ -377,7 +379,7 @@ func MeasureUntil(ctx context.Context, items []*Item, rep *progress.Reporter) {
 			if ctx.Err() != nil {
 				return
 			}
-			u := measureUsage(it.Path)
+			u := measureUsage(ctx, it.Path)
 			it.Bytes = freedTogether(u)
 			if it.Verdict != Keep {
 				// Why: only items that may be removed are added up together.

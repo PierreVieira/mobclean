@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -23,10 +24,10 @@ const idleSimulatorMinBytes = 100 << 20
 
 // scanXcode reports what Xcode keeps for devices, runtimes, builds and
 // versions nothing uses anymore.
-func scanXcode(procs ProcessIndex, simulators []simDevice, now time.Time) []*Item {
+func scanXcode(ctx context.Context, procs ProcessIndex, simulators []simDevice, now time.Time) []*Item {
 	dev := filepath.Join(home(), "Library", "Developer")
 	var items []*Item
-	items = append(items, scanRuntimes(simulators)...)
+	items = append(items, scanRuntimes(ctx, simulators)...)
 	items = append(items, scanDeviceSupport(filepath.Join(dev, "Xcode"))...)
 	items = append(items, scanArchives(filepath.Join(dev, "Xcode", "Archives"), now)...)
 	items = append(items, scanOldApps(procs)...)
@@ -114,12 +115,12 @@ func platformName(id string) string {
 	return name
 }
 
-func scanRuntimes(simulators []simDevice) []*Item {
+func scanRuntimes(ctx context.Context, simulators []simDevice) []*Item {
 	if simulators == nil || !gitx.HasCommand("xcrun") {
 		// Why: without the simulator list every runtime would look unused.
 		return nil
 	}
-	out, err := gitx.Run("", nil, "xcrun", "simctl", "runtime", "list", "--json")
+	out, err := gitx.RunContext(ctx, "", 0, "xcrun", "simctl", "runtime", "list", "--json")
 	if err != nil {
 		return nil
 	}

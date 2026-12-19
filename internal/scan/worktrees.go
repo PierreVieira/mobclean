@@ -184,6 +184,9 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 	var items []*Item
 	var facts []WorktreeFacts
 	for _, wt := range parseWorktrees(out) {
+		if opts.stopped() {
+			break
+		}
 		if wt.Main {
 			continue
 		}

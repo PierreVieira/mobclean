@@ -88,7 +88,7 @@ func TestMeasureUsageOfRealClones(t *testing.T) {
 	if out, err := exec.Command("cp", "-c", filepath.Join(a, "big"), filepath.Join(b, "big")).CombinedOutput(); err != nil {
 		t.Skipf("no clone support here: %s", out)
 	}
-	ua, ub := measureUsage(a), measureUsage(b)
+	ua, ub := measureUsage(t.Context(), a), measureUsage(t.Context(), b)
 	if len(ua.groups) == 0 {
 		t.Fatal("cp -c made a clone but measureUsage read no clone attributes")
 	}
