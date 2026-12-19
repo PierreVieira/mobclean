@@ -192,21 +192,22 @@ func recreateSimulator(name string, d *DeviceConfig) (*Recreated, error) {
 	return &Recreated{Name: name, Kind: "ios-simulator", ID: itemID(CatSimulator, path, inodeOf(path)), Path: path}, nil
 }
 
-// keepRecreated keeps devices the user recreated, and worktrees they
-// restored: their task may be done, but they asked for them back. A recreated
+// keepRecreated keeps devices the user recreated, and worktrees and branches
+// they restored: their task may be done, but they asked for them back. A recreated
 // or restored item has a new id (a new folder, UDID or inode), so this never
 // reaches the one that was removed. Only clean --id removes it again.
 func keepRecreated(items []*Item, recs []HistoryRecord) {
 	type mark struct {
 		event string
 		at    time.Time
+		head  string
 	}
 	marks := map[string]mark{}
 	for _, r := range recs { // newest first
-		if r.Event == EventRecreated || r.Event == EventRestored {
-			if _, seen := marks[r.ID]; !seen {
-				marks[r.ID] = mark{r.Event, r.Time}
-			}
+		// Why: the newest event counts. A branch keeps its id, so one restored
+		// and then deleted again is no longer a restored one.
+		if _, seen := marks[r.ID]; !seen {
+			marks[r.ID] = mark{r.Event, r.Time, r.Head}
 		}
 	}
 	for _, it := range items {
@@ -218,7 +219,7 @@ func keepRecreated(items []*Item, recs []HistoryRecord) {
 			it.recreated = true
 			it.ReasonCode = CodeRecreated
 			it.Reason = "you recreated it on " + m.at.Local().Format("Jan 2") + "; kept until you remove it (clean --id " + it.ID + ")"
-		case m.event == EventRestored && it.Category == CatWorktree && it.Verdict != Keep:
+		case m.event == EventRestored && (it.Category == CatWorktree && it.Verdict != Keep || it.Category == CatBranch && restoredBranch(it, m.head)):
 			// Why: a worktree kept for being in use or locked keeps that reason.
 			it.Verdict = Keep
 			it.recreated = true
@@ -226,6 +227,17 @@ func keepRecreated(items []*Item, recs []HistoryRecord) {
 			it.Reason = "you restored it on " + m.at.Local().Format("Jan 2") + "; kept until you remove it (clean --id " + it.ID + ")"
 		}
 	}
+}
+
+// restoredBranch tells whether a branch restored at head is kept for that
+// alone. Restoring moves it, so it looks active: that is no reason to refuse
+// its own --id, unless it has new commits.
+func restoredBranch(it *Item, head string) bool {
+	switch it.ReasonCode {
+	case CodeBranchActive, CodeNoCommitsActive, CodeNoPRRecent:
+		return it.head == head
+	}
+	return it.Verdict != Keep
 }
 
 // distrustDevices is the fallback when the history can't be read: a device

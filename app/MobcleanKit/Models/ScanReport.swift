@@ -106,7 +106,7 @@ public struct ScanReport: Hashable, Sendable {
             var problems: [Lenient<ScanProblem>]?
         }
         let env = try decoder.decode(Envelope.self, from: data)
-        return ScanReport(items: (env.items ?? []).compactMap(\.value),
+        return ScanReport(items: (env.items ?? []).compactMap(\.value).filter { $0.category != SidebarSection.branchCategory },
                           problems: (env.problems ?? []).compactMap(\.value), finishedAt: finishedAt)
     }
 

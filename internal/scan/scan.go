@@ -56,8 +56,15 @@ type Options struct {
 	PRLimit        int
 	All            bool
 	KeepBranches   bool
-	NoFetch        bool
-	NoDiscover     bool
+	// NoBranches leaves the branches with no worktree out of the scan.
+	NoBranches bool
+	// BranchIdle lists a branch with no PR for review once untouched this
+	// long; 0 never does.
+	BranchIdle time.Duration
+	// AlwaysKeep are the patterns of branches never to suggest.
+	AlwaysKeep []string
+	NoFetch    bool
+	NoDiscover bool
 	// FetchTimeout limits each git fetch; 0 means no limit.
 	FetchTimeout time.Duration
 	// Progress, when not nil, receives what the scan is doing as it goes.
@@ -126,15 +133,23 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 		end(len(found))
 	}
 	worktreeDirs := append([]string{".claude/worktrees", ".worktrees"}, opts.WorktreeDirs...)
+	// withBranches adds the branches to the categories a problem affects.
+	withBranches := func(cats ...Category) []Category {
+		if opts.NoBranches {
+			return cats
+		}
+		return append(cats, CatBranch)
+	}
 	if !opts.NoFetch {
 		for _, p := range fetchAll(repos, opts.FetchTimeout, rep) {
+			p.Categories = withBranches(p.Categories...)
 			probs.add(p)
 		}
 	}
-	devices := []Category{CatWorktree, CatAVD, CatSimulator}
+	devices := withBranches(CatWorktree, CatAVD, CatSimulator)
 	if len(repos) > 0 && !gitx.HasCommand("gh") {
 		probs.add(Problem{Code: ProblemGHMissing, Categories: devices,
-			Message: "no pull requests read: gh is not installed (brew install gh, then gh auth login); squash-merged worktrees show as REVIEW"})
+			Message: "no pull requests read: gh is not installed (brew install gh, then gh auth login); squash-merged worktrees and branches show as REVIEW"})
 	}
 	for _, repo := range repos {
 		end := rep.Phase(PhasePullRequests, repo, nil)
@@ -145,12 +160,21 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 			// Said once above, for the whole Mac.
 		case !prs.ok:
 			probs.add(Problem{Code: ProblemGHUnavailable, Repo: repo, Categories: devices,
-				Message: fmt.Sprintf("no pull requests read for %s (%s): gh is signed out, offline, or the repository has no GitHub remote; squash-merged worktrees show as REVIEW", repo, firstLine(prs.err))})
+				Message: fmt.Sprintf("no pull requests read for %s (%s): gh is signed out, offline, or the repository has no GitHub remote; squash-merged worktrees and branches show as REVIEW", repo, firstLine(prs.err))})
 		}
-		end = rep.Phase(PhaseBranches, repo, nil)
-		tasks.addPRs(prs)
-		tasks.addBranches(repo)
-		end(0)
+		step(PhaseBranches, repo, func() []*Item {
+			tasks.addPRs(prs)
+			tasks.addBranches(repo)
+			if opts.NoBranches {
+				return nil
+			}
+			found, err := scanBranches(repo, prs, opts, time.Now())
+			if err != nil {
+				probs.add(Problem{Code: ProblemBranchesFailed, Repo: repo, Categories: []Category{CatBranch},
+					Message: fmt.Sprintf("git could not list the branches of %s (%s): none of them is listed", repo, firstLine(err))})
+			}
+			return found
+		})
 		step(PhaseWorktrees, repo, func() []*Item {
 			wtItems, facts := scanWorktrees(repo, prs, procs, opts)
 			for _, f := range facts {
@@ -183,6 +207,10 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 	end = rep.Phase(PhaseHistory, "", nil)
 	defer func() { end(len(items)) }()
 	for _, it := range items {
+		if it.Category == CatBranch {
+			it.ID = branchID(it.repo, it.Name)
+			continue
+		}
 		it.ID = itemID(it.Category, it.Path, inodeOf(it.Path))
 	}
 	recs, err := ReadHistory()
@@ -239,13 +267,13 @@ func fetch(repo string, timeout time.Duration) *Problem {
 	switch {
 	case errors.Is(err, gitx.ErrTimeout):
 		return &Problem{Code: ProblemFetchTimeout, Repo: repo, Categories: []Category{CatWorktree},
-			Message: fmt.Sprintf("git fetch of %s took more than %s and was skipped: worktrees are decided from what was fetched before (--fetch-timeout)", repo, timeout)}
+			Message: fmt.Sprintf("git fetch of %s took more than %s and was skipped: worktrees and branches are decided from what was fetched before (--fetch-timeout)", repo, timeout)}
 	case err != nil:
 		if noOrigin(repo, timeout) {
 			return nil
 		}
 		return &Problem{Code: ProblemFetchFailed, Repo: repo, Categories: []Category{CatWorktree},
-			Message: fmt.Sprintf("git fetch of %s failed (%s): worktrees are decided from what was fetched before", repo, firstLine(err))}
+			Message: fmt.Sprintf("git fetch of %s failed (%s): worktrees and branches are decided from what was fetched before", repo, firstLine(err))}
 	}
 	return nil
 }
@@ -300,11 +328,12 @@ func Filter(items []*Item, match string) []*Item {
 // Measure fills in what removing each item alone frees, a few at a time.
 // Unlike du, blocks shared with an APFS clone outside the item do not count.
 // Items whose size is already known (simulators and runtimes, from simctl)
-// keep it. rep, when not nil, gets a measured event per item.
+// keep it, and branches take none. rep, when not nil, gets a measured event per item.
 func Measure(items []*Item, rep *progress.Reporter) {
 	var todo []*Item
 	for _, it := range items {
-		if it.Bytes == 0 {
+		// Why: a branch's path is its whole repository.
+		if it.Bytes == 0 && it.Category != CatBranch {
 			todo = append(todo, it)
 		}
 	}

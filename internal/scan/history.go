@@ -104,13 +104,19 @@ type HistoryRecord struct {
 	Bytes     int64         `json:"bytes"`
 	BackupRef string        `json:"backup_ref,omitempty"`
 	Device    *DeviceConfig `json:"device,omitempty"`
-	// Repo and Branch are a worktree's repository and branch, for restore
-	// (records before 1.0 have neither).
+	// Repo and Branch are a worktree's or branch's repository and branch, for
+	// restore (records before 1.0 have neither).
 	Repo   string `json:"repo,omitempty"`
 	Branch string `json:"branch,omitempty"`
 	// Head is the commit a worktree was on, so restore can bring it back
 	// after clean deleted its branch.
 	Head string `json:"head,omitempty"`
+	// ReasonCode and Details are why a branch went, as the scan said it.
+	ReasonCode ReasonCode `json:"reason_code,omitempty"`
+	Details    *Details   `json:"details,omitempty"`
+	// Restorable is whether a deleted branch's saved commit is still there.
+	// Read from git when the history is shown (MarkRestorable), never stored.
+	Restorable *bool `json:"restorable,omitempty"`
 }
 
 // HistoryPath is where clean keeps what it removed: one JSON record per line.
@@ -146,6 +152,13 @@ func appendRecord(it *Item, event string, now time.Time) error {
 		Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device}
 	if it.Category == CatWorktree {
 		rec.Repo, rec.Branch, rec.Head = it.repo, it.Details.Branch, it.head
+	}
+	if it.Category == CatBranch {
+		rec.Repo, rec.Branch, rec.Head = it.repo, it.Name, it.head
+		if event == EventRemoved {
+			d := it.Details
+			rec.ReasonCode, rec.Details = it.ReasonCode, &d
+		}
 	}
 	if err := json.NewEncoder(f).Encode(rec); err != nil {
 		f.Close()

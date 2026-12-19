@@ -50,12 +50,15 @@ REMOVE frees 33.7G. REVIEW holds 4.8G more (--include-review).
   running from its build, a locked worktree, a running emulator, a booted simulator.
 - **Nothing is lost by accident.** Uncommitted work in a worktree is saved as a commit under
   `refs/mobclean/*` before the folder goes; branches of unmerged work are kept.
+- **Finished branches, one by one.** Local branches with no worktree whose PR merged, or that hold
+  nothing new, are listed too. Being old is never enough. They take no space, so a plain `clean`
+  leaves them alone: you delete one by its id, never on GitHub, and `restore` brings it back.
 
 ## Install
 
 mobclean runs on macOS and needs git and [`gh`](https://cli.github.com) signed in
 (`gh auth login`). Without `gh` signed in, or for a repository with no GitHub remote,
-squash-merged worktrees show as REVIEW.
+squash-merged worktrees and branches show as REVIEW.
 
 With [Homebrew](https://brew.sh):
 
@@ -97,6 +100,7 @@ mobclean clean --match watch-page --yes    # only matching items, no prompt
 mobclean scan --json                       # for scripts and agents: each item has an id
 mobclean clean --id 56dfee93291d           # exactly this item, REVIEW ones too
 mobclean clean --id 56dfee93291d --yes --json  # and print what was removed as JSON
+mobclean clean --id 76e3f6c8e293@b0edce0  # a branch, only if it is still at that commit
 ```
 
 | Flag | Meaning |
@@ -108,8 +112,11 @@ mobclean clean --id 56dfee93291d --yes --json  # and print what was removed as J
 | `--min-idle 24h` | Keep a worktree with no commits yet if it was active this recently. |
 | `--sim-idle 720h` | List a simulator not tied to a task for review once it has not been booted for this long; `0` turns it off. |
 | `--keep-branches` | Keep the local branch of a removed merged worktree. |
-| `--all` | Also list devices and DerivedData that are kept. |
-| `--id ID` | `clean`: remove exactly this item, by the `id` a scan printed (repeatable, or comma-separated). See [Scripts and apps](#scripts-and-apps). |
+| `--no-branches` | Leave out the branches with no worktree. |
+| `--branch-idle 2160h` | List a branch with no PR for review once untouched this long (90 days); `0`: never. |
+| `--always-keep P` | Branches never to suggest (repeatable; `*` is any text). Replaces the default: `main`, `develop`, `release/*`. |
+| `--all` | Also list devices and DerivedData that are kept, and branches checked out in a worktree. |
+| `--id ID` | `clean`: remove exactly this item, by the `id` a scan printed (repeatable, or comma-separated). The only way to delete a branch; `ID@COMMIT` skips it if it has a new commit. See [Scripts and apps](#scripts-and-apps). |
 | `--fetch-timeout 60s` | Stop a repository's `git fetch` when it takes longer than this, and go on with the last fetch. Repositories are fetched four at a time. With a limit, the fetch can't ask for a password on the terminal: use an ssh agent or a credential helper. `0`: no limit. |
 | `--no-discover` | Count only the scanned repositories as Gradle users, not every project Spotlight finds. |
 
@@ -197,6 +204,7 @@ launch, during a scan or during a clean; `--offline` skips that too. See [`docs/
 | Category | REMOVE when | REVIEW when |
 | --- | --- | --- |
 | Git worktrees | PR merged; or no commits beyond the default branch and idle for `--min-idle` | PR closed; unpushed commits; uncommitted changes; commits after the PR merged |
+| Git branches with no worktree (only by `--id`) | PR merged and nothing committed after it; or no commits beyond the default branch and idle for `--min-idle` | commits after the PR merged; PR closed; no PR and untouched for `--branch-idle`; unmerged, when GitHub can't be read |
 | Leftover folders in `.claude/worktrees`, `.worktrees` | empty shells git no longer tracks | folders with files that are not worktrees |
 | Android emulators (AVDs) | the task's PR merged or closed, or its worktree is being removed | the task left nothing but its name |
 | iOS simulators | same as emulators | the simulator's runtime is unavailable; any other simulator not booted for `--sim-idle` |
@@ -221,6 +229,15 @@ mobclean restore ID --path ../other   # somewhere else
 
 The work is also a plain git ref, without mobclean: `git for-each-ref refs/mobclean/`, then
 `git worktree add ../restored refs/mobclean/<name>-<time>`.
+
+A deleted branch comes back at its commit, without being checked out. Its commit is kept under
+`refs/mobclean/branches/` until you delete that copy:
+
+```bash
+mobclean restore ID                   # under its name
+mobclean restore ID --branch NEW      # when the name is in use
+mobclean delete-copies ID             # it can't be restored afterwards; --all for every branch
+```
 
 ### History
 

@@ -43,7 +43,7 @@ func removedDirtyWorktree(t *testing.T) (repo string, rec HistoryRecord) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec, err = FindRemovedWorktree(recs, "dirty"); err != nil {
+	if rec, err = FindRestorable(recs, "dirty"); err != nil {
 		t.Fatal(err)
 	}
 	if rec.Repo != repo || rec.Branch != "feature/dirty" || rec.BackupRef == "" {
@@ -134,19 +134,19 @@ func TestRestoreUndoesItselfWhenTheWorkNoLongerApplies(t *testing.T) {
 	}
 }
 
-func TestFindRemovedWorktree(t *testing.T) {
+func TestFindRestorable(t *testing.T) {
 	recs := []HistoryRecord{
 		{Event: EventRemoved, Category: CatWorktree, ID: "a1", Name: "x", Path: "/r1/x"},
 		{Event: EventRemoved, Category: CatAVD, ID: "d1", Name: "y", Path: "/avd/y"},
 		{Event: EventRemoved, Category: CatWorktree, ID: "b2", Name: "x", Path: "/r2/x"},
 	}
-	if r, err := FindRemovedWorktree(recs, "b2"); err != nil || r.ID != "b2" {
+	if r, err := FindRestorable(recs, "b2"); err != nil || r.ID != "b2" {
 		t.Fatalf("by id: %v %v", r.ID, err)
 	}
-	if _, err := FindRemovedWorktree(recs, "x"); err == nil || !strings.Contains(err.Error(), "a1") {
+	if _, err := FindRestorable(recs, "x"); err == nil || !strings.Contains(err.Error(), "a1") {
 		t.Fatalf("two worktrees named x: %v", err)
 	}
-	if _, err := FindRemovedWorktree(recs, "y"); err == nil {
+	if _, err := FindRestorable(recs, "y"); err == nil {
 		t.Fatal("an emulator is no worktree")
 	}
 }
@@ -180,7 +180,7 @@ func removedMergedWorktree(t *testing.T) (repo string, rec HistoryRecord) {
 		t.Fatal("clean keeps the branch of a merged worktree")
 	}
 	recs, _ := ReadHistory()
-	if rec, _ = FindRemovedWorktree(recs, "m1"); rec.Head != head {
+	if rec, _ = FindRestorable(recs, "m1"); rec.Head != head {
 		t.Fatalf("record %+v, want head %s", rec, head)
 	}
 	return repo, rec

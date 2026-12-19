@@ -12,14 +12,26 @@ import (
 type Details struct {
 	// PR is the pull request of a worktree's branch, or of a device's task.
 	PR *PRDetails `json:"pr,omitempty"`
-	// Branch is a worktree's branch; empty when detached.
+	// Repo is a branch's repository.
+	Repo string `json:"repo,omitempty"`
+	// Branch is a worktree's branch, empty when detached, or the branch itself.
 	Branch string `json:"branch,omitempty"`
 	// Worktree counts, set for every worktree whose folder still exists.
 	CommitsAhead      *int `json:"commits_ahead,omitempty"`
 	Unpushed          *int `json:"unpushed,omitempty"`
 	Uncommitted       *int `json:"uncommitted,omitempty"`
 	CommitsAfterMerge *int `json:"commits_after_merge,omitempty"`
-	// LastActive is a worktree's last commit, checkout or staging.
+	// Head and HeadDate are a branch's last commit, its whole hash.
+	Head     string     `json:"head,omitempty"`
+	HeadDate *time.Time `json:"head_date,omitempty"`
+	// OnlyLocal is how many of a branch's commits exist only on this Mac.
+	OnlyLocal *int `json:"only_local,omitempty"`
+	// OnRemote is whether origin still had the branch at the last fetch.
+	OnRemote *bool `json:"on_remote,omitempty"`
+	// Worktree is the worktree that has a branch checked out.
+	Worktree string `json:"worktree,omitempty"`
+	// LastActive is a worktree's last commit, checkout or staging, or when a
+	// branch last moved.
 	LastActive *time.Time `json:"last_active,omitempty"`
 	// LastUsed is when a device, DerivedData folder or Gradle version was last used.
 	LastUsed *time.Time `json:"last_used,omitempty"`

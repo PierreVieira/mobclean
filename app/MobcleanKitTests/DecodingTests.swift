@@ -17,6 +17,15 @@ struct DecodingTests {
         #expect(first.section == .worktrees)
     }
 
+    @Test func branchesAreLeftOutUntilTheyHaveScreens() throws {
+        let scan = #"{"items":[{"id":"b","category":"Git branches","verdict":"REMOVE"},{"id":"w","category":"Git worktrees","verdict":"REMOVE"}],"problems":[{"code":"gh_missing","categories":["Git worktrees","Git branches"]}]}"#
+        let report = try ScanReport.decode(Data(scan.utf8))
+        #expect(report.items.map(\.id) == ["w"])
+        #expect(report.problems.first?.sections == [.worktrees])
+        let history = #"[{"time":"2026-12-19T10:00:00Z","event":"removed","id":"b","category":"Git branches","name":"x"}]"#
+        #expect(try HistoryRecord.decodeList(Data(history.utf8)).isEmpty)
+    }
+
     @Test func legacyBareArray() throws {
         let report = try ScanReport.decode(Fixtures.data("legacy-array", "scan.json"))
         #expect(report.items.count == 4)

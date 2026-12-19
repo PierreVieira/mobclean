@@ -33,14 +33,16 @@ type Event struct {
 	Bytes *int64 `json:"bytes,omitempty"`
 	// FreedBytes is what the clean freed in all, clones counted once; only in clean_end.
 	FreedBytes *int64 `json:"freed_bytes,omitempty"`
-	// Removed and Failed count a clean's results (clean_end).
+	// Removed, Failed and Skipped count a clean's results (clean_end; Skipped
+	// only what was skipped during the removal).
 	Removed *int `json:"removed,omitempty"`
 	Failed  *int `json:"failed,omitempty"`
+	Skipped *int `json:"skipped,omitempty"`
 	// Stopped is true in clean_end when a signal stopped the clean, and
 	// NotReached is how many items it did not get to.
 	Stopped    bool `json:"stopped,omitempty"`
 	NotReached *int `json:"not_reached,omitempty"`
-	// Error is why an item failed.
+	// Error is why an item failed or was skipped.
 	Error string `json:"error,omitempty"`
 }
 
@@ -53,11 +55,12 @@ const (
 	ItemStarted = "item_started"
 	ItemRemoved = "item_removed"
 	ItemFailed  = "item_failed"
+	ItemSkipped = "item_skipped"
 	CleanEnd    = "clean_end"
 )
 
 // Kinds lists every kind, for the contract test and the docs.
-var Kinds = []string{PhaseStart, PhaseEnd, Measured, CleanStart, ItemStarted, ItemRemoved, ItemFailed, CleanEnd}
+var Kinds = []string{PhaseStart, PhaseEnd, Measured, CleanStart, ItemStarted, ItemRemoved, ItemFailed, ItemSkipped, CleanEnd}
 
 // Reporter writes events. A nil Reporter writes nothing, so callers need no check.
 type Reporter struct {

@@ -34,7 +34,7 @@ func TestRemoveAllWritesProgress(t *testing.T) {
 	ok := scan.NewItem("a1", "one", t.TempDir()+"/gone", scan.Remove, scan.CodePRMerged, func() error { return nil })
 	ok.Bytes = 10
 	bad := scan.NewItem("b2", "two", t.TempDir(), scan.Remove, scan.CodePRMerged, func() error { return errors.New("busy") })
-	removed, failed, _, _ := removeAll([]*scan.Item{ok, bad}, progress.New(&buf), nil, func(*scan.Item) {}, func(*scan.Item, error) {})
+	removed, failed, _, _ := removeAll([]*scan.Item{ok, bad}, progress.New(&buf), nil, func(*scan.Item) {}, func(*scan.Item, error) {}, func(scan.Skip) {})
 	if len(removed) != 1 || failed != 1 {
 		t.Fatalf("removed %d, failed %d", len(removed), failed)
 	}
@@ -80,7 +80,7 @@ func TestRemoveAllStopsAfterTheItemBeingRemoved(t *testing.T) {
 		})
 	}
 	var buf bytes.Buffer
-	removed, failed, notReached, stopped := removeAll([]*scan.Item{mk("a"), mk("b"), mk("c")}, progress.New(&buf), func() bool { return stop }, func(*scan.Item) {}, func(*scan.Item, error) {})
+	removed, failed, notReached, stopped := removeAll([]*scan.Item{mk("a"), mk("b"), mk("c")}, progress.New(&buf), func() bool { return stop }, func(*scan.Item) {}, func(*scan.Item, error) {}, func(scan.Skip) {})
 	if len(removed) != 1 || failed != 0 || !reflect.DeepEqual(deleted, []string{"a"}) {
 		t.Fatalf("removed %d, failed %d, deleted %v: the item being removed is finished, then it stops", len(removed), failed, deleted)
 	}
@@ -105,7 +105,7 @@ func TestAStopDuringTheLastItemIsStillReported(t *testing.T) {
 		return nil
 	})
 	var buf bytes.Buffer
-	removed, _, notReached, stopped := removeAll([]*scan.Item{only}, progress.New(&buf), func() bool { return stop }, func(*scan.Item) {}, func(*scan.Item, error) {})
+	removed, _, notReached, stopped := removeAll([]*scan.Item{only}, progress.New(&buf), func() bool { return stop }, func(*scan.Item) {}, func(*scan.Item, error) {}, func(scan.Skip) {})
 	if len(removed) != 1 || len(notReached) != 0 || !stopped {
 		t.Fatalf("removed %d, not reached %d, stopped %v: the stop the user asked for must be reported", len(removed), len(notReached), stopped)
 	}

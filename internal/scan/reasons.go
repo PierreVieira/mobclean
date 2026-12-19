@@ -22,6 +22,19 @@ const (
 	CodeGitUnreadable      ReasonCode = "git_unreadable"
 )
 
+// Branches. They share pr_open, pr_merged, pr_closed, commits_after_merge,
+// no_commits_*, git_unreadable and restored with worktrees.
+const (
+	CodeDefaultBranch   ReasonCode = "default_branch"
+	CodeAlwaysKeep      ReasonCode = "always_keep"
+	CodeCheckedOut      ReasonCode = "checked_out"
+	CodeBranchActive    ReasonCode = "branch_active"
+	CodeNoPRRecent      ReasonCode = "no_pr_recent"
+	CodeNoPRIdle        ReasonCode = "no_pr_idle"
+	CodeMergeUnknown    ReasonCode = "merge_unknown"
+	CodeMergeUnverified ReasonCode = "merge_unverified"
+)
+
 // Leftover worktree folders.
 const (
 	CodeLeftoverEmpty ReasonCode = "leftover_empty"
@@ -82,15 +95,17 @@ const (
 // Downgrades lists every downgrade, for the docs test.
 var Downgrades = []ReasonCode{DowngradeHistoryUnreadable}
 
-// Why clean skipped an id it was asked to remove.
+// Why clean skipped an id it was asked to remove. A branch checked out since
+// the scan is skipped as checked_out, its own code.
 const (
 	CodeNotFound     ReasonCode = "not_found"
 	CodeKept         ReasonCode = "kept"
 	CodeNotRemovable ReasonCode = "not_removable"
+	CodeNewCommit    ReasonCode = "new_commit"
 )
 
 // SkipCodes lists every code of a skipped id.
-var SkipCodes = []ReasonCode{CodeNotFound, CodeKept, CodeNotRemovable}
+var SkipCodes = []ReasonCode{CodeNotFound, CodeKept, CodeNotRemovable, CodeNewCommit, CodeCheckedOut}
 
 // codeVerdicts is the verdict each code always comes with (before a
 // downgrade): one table for the list, the tests and the docs.
@@ -101,6 +116,8 @@ var codeVerdicts = []struct {
 	{CodeLocked, Keep}, {CodeInUse, Keep}, {CodePROpen, Keep}, {CodePRMerged, Remove}, {CodePRClosed, Review},
 	{CodeCommitsAfterMerge, Review}, {CodeUncommittedChanges, Review}, {CodeUnpushedCommits, Review},
 	{CodePushedNoPR, Review}, {CodeNoCommitsIdle, Remove}, {CodeNoCommitsActive, Keep}, {CodeWorktreeGone, Remove}, {CodeGitUnreadable, Review},
+	{CodeDefaultBranch, Keep}, {CodeAlwaysKeep, Keep}, {CodeCheckedOut, Keep}, {CodeBranchActive, Keep},
+	{CodeNoPRRecent, Keep}, {CodeNoPRIdle, Review}, {CodeMergeUnknown, Review}, {CodeMergeUnverified, Review},
 	{CodeLeftoverEmpty, Remove}, {CodeLeftoverFiles, Review},
 	{CodeDeviceRunning, Keep}, {CodeNoTask, Keep}, {CodeTaskGone, Remove}, {CodeTaskOpen, Keep},
 	{CodeTaskPROpen, Keep}, {CodeTaskPRMerged, Remove}, {CodeTaskPRClosed, Remove}, {CodeTaskDone, Remove},

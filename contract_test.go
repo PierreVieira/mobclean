@@ -83,13 +83,15 @@ func checkFields(t *testing.T, sections map[string]string, typ reflect.Type, sec
 // It reads the types the commands print, so empty optional fields count too.
 func TestJSONContractDocumented(t *testing.T) {
 	sections := docSections(t)
-	own := map[reflect.Type]string{reflect.TypeFor[scan.DeviceConfig](): "device", reflect.TypeFor[scan.Problem](): "problems"}
+	own := map[reflect.Type]string{reflect.TypeFor[scan.DeviceConfig](): "device", reflect.TypeFor[scan.Problem](): "problems",
+		reflect.TypeFor[scan.Details](): "scan --json"}
 	for section, typ := range map[string]reflect.Type{
 		"scan --json":             reflect.TypeFor[report.ScanResult](),
 		"clean --yes --json":      reflect.TypeFor[report.CleanResult](),
 		"history --json":          reflect.TypeFor[[]scan.HistoryRecord](),
 		"recreate ID|NAME --json": reflect.TypeFor[report.RecreateResult](),
 		"restore ID|NAME --json":  reflect.TypeFor[report.RestoreResult](),
+		"delete-copies --json":    reflect.TypeFor[report.CopiesResult](),
 		"privacy|terms --json":    reflect.TypeFor[report.LegalResult](),
 		"progress":                reflect.TypeFor[progress.Event](),
 	} {
@@ -192,6 +194,17 @@ func TestLegalValuesDocumented(t *testing.T) {
 	for _, v := range append(legal.Sources, legal.BlockTypes...) {
 		if !documented(section, v) {
 			t.Errorf("%q is not documented", v)
+		}
+	}
+}
+
+// TestRestoreErrorCodesDocumented fails when a code of a refused restore is
+// not in its section of docs/cli-json.md.
+func TestRestoreErrorCodesDocumented(t *testing.T) {
+	section := docSections(t)["restore ID|NAME --json"]
+	for _, c := range scan.RestoreErrorCodes {
+		if !documented(section, c) {
+			t.Errorf("%q is not documented", c)
 		}
 	}
 }

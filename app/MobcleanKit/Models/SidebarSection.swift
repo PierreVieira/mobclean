@@ -34,7 +34,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
     /// rest (Gradle, Android Studio) to Gradle & Android Studio.
     public init(category: String, path: String = "") {
         switch category {
-        case "Git worktrees", "Leftover worktree folders": self = .worktrees
+        case "Git worktrees", "Leftover worktree folders", Self.branchCategory: self = .worktrees
         case "Android emulators": self = .android
         case "iOS simulators": self = .ios
         case "Xcode DerivedData", "Xcode leftovers": self = .xcode
@@ -50,6 +50,10 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
         default: self = .agent
         }
     }
+
+    /// Branches with no worktree. The app has no screens for them yet, and they are
+    /// deleted only one by one, so scans and the history leave them out.
+    static let branchCategory = "Git branches"
 
     /// SF Symbol of the section.
     public var symbol: String {

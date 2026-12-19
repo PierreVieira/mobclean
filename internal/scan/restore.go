@@ -10,17 +10,21 @@ import (
 	"github.com/PierreVieira/mobclean/internal/gitx"
 )
 
-// EventRestored is the history event of a worktree restore brought back.
+// EventRestored is the history event of a worktree or branch restore brought back.
 const EventRestored = "restored"
 
-// Restored is a worktree brought back from its history record.
+// Restored is a worktree or branch brought back from its history record.
 type Restored struct {
-	Name   string `json:"name"`
-	ID     string `json:"id"`
-	Path   string `json:"path"`
-	Repo   string `json:"repo"`
-	Branch string `json:"branch"`
-	// BackupRef is the saved uncommitted work put back; empty when there was none.
+	Category Category `json:"category"`
+	Name     string   `json:"name"`
+	ID       string   `json:"id"`
+	Path     string   `json:"path"`
+	Repo     string   `json:"repo"`
+	Branch   string   `json:"branch"`
+	// Head is the commit it is at.
+	Head string `json:"head,omitempty"`
+	// BackupRef is the saved uncommitted work put back, empty when there was
+	// none; or the saved commit of a branch.
 	BackupRef string `json:"backup_ref,omitempty"`
 	// Uncommitted is how many files came back changed or untracked.
 	Uncommitted int `json:"uncommitted"`
@@ -32,14 +36,6 @@ type RestoreOptions struct {
 	Path string
 	// Branch is the branch to put it on; empty: the one it was on.
 	Branch string
-}
-
-// FindRemovedWorktree is the newest record of a removed worktree with this
-// id, or with this name when only one folder had it.
-func FindRemovedWorktree(recs []HistoryRecord, nameOrID string) (HistoryRecord, error) {
-	return findRemoved(recs, nameOrID, "worktree",
-		func(r HistoryRecord) bool { return r.Category == CatWorktree },
-		func(r HistoryRecord) string { return r.Path })
 }
 
 // repoOf is the repository a removed worktree belonged to: its record says,
@@ -182,7 +178,7 @@ func Restore(rec HistoryRecord, opts RestoreOptions, now time.Time) (*Restored, 
 		// (/tmp/x is /private/tmp/x to git).
 		path = real
 	}
-	out := &Restored{Name: filepath.Base(path), Path: path, Repo: repo, Branch: branch, BackupRef: rec.BackupRef}
+	out := &Restored{Category: CatWorktree, Name: filepath.Base(path), Path: path, Repo: repo, Branch: branch, BackupRef: rec.BackupRef}
 	if rec.BackupRef != "" {
 		if err := applyBackup(path, rec.BackupRef); err != nil {
 			undo()
@@ -193,6 +189,7 @@ func Restore(rec HistoryRecord, opts RestoreOptions, now time.Time) (*Restored, 
 	out.Uncommitted = countLines(status)
 	out.ID = itemID(CatWorktree, path, inodeOf(path))
 	head, _ := gitx.Git(path, "rev-parse", "HEAD")
+	out.Head = head
 	mark := &Item{ID: out.ID, Category: CatWorktree, Name: out.Name, Path: path, BackupRef: rec.BackupRef,
 		Details: Details{Branch: branch}, repo: repo, head: head}
 	if err := appendRecord(mark, EventRestored, now); err != nil {

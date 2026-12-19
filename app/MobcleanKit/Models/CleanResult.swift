@@ -217,7 +217,7 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     }
 
     public static func decodeList(_ data: Data) throws -> [HistoryRecord] {
-        try JSONCoding.decoder.decode([HistoryRecord].self, from: data)
+        try JSONCoding.decoder.decode([HistoryRecord].self, from: data).filter { $0.category != SidebarSection.branchCategory }
     }
 }
 
