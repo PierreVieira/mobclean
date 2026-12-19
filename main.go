@@ -331,7 +331,13 @@ func removeAll(targets []*scan.Item, rep *progress.Reporter, stop func() bool, o
 				continue
 			}
 			failed++
-			if _, statErr := os.Lstat(it.Path); it.Category != scan.CatBranch && os.IsNotExist(statErr) {
+			_, statErr := os.Lstat(it.Path)
+			went := os.IsNotExist(statErr)
+			if it.Category == scan.CatBranch {
+				// Its path is the repository; a saved commit says it went.
+				went = it.BackupRef != ""
+			}
+			if went {
 				// Why: it failed after its folder went (an AVD's .ini, say);
 				// without a record, how to recreate it would be lost.
 				if herr := scan.AppendHistory(it, time.Now()); herr != nil {
@@ -380,7 +386,7 @@ func history(asJSON bool) int {
 			continue
 		}
 		if r.Event == scan.EventRestored && r.Category == scan.CatBranch {
-			fmt.Printf("%s  %-8s %s  (%s, restored at %s in %s)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category, r.Head[:min(9, len(r.Head))], r.Repo)
+			fmt.Printf("%s  %-8s %s  (%s, restored at %s in %s)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category, scan.ShortHash(r.Head), r.Repo)
 			continue
 		}
 		if r.Event == scan.EventRestored {
@@ -389,9 +395,11 @@ func history(asJSON bool) int {
 		}
 		fmt.Printf("%s  %-8s %s  (%s, id %s)\n", r.Time.Local().Format("2006-01-02 15:04"), report.HumanBytes(r.Bytes), r.Name, r.Category, r.ID)
 		if r.Category == scan.CatBranch {
-			at := fmt.Sprintf("    was at %s in %s", r.Head[:min(9, len(r.Head))], r.Repo)
+			at := fmt.Sprintf("    was at %s in %s", scan.ShortHash(r.Head), r.Repo)
 			if r.Restorable != nil && *r.Restorable {
 				fmt.Printf("%s (mobclean restore %s)\n", at, r.BackupRef)
+			} else if r.Restorable == nil {
+				fmt.Printf("%s; that repository can't be read now\n", at)
 			} else {
 				fmt.Printf("%s; its saved copy is gone\n", at)
 			}
@@ -461,6 +469,14 @@ func freeAfter(rep *progress.Reporter, before, freed int64, stopped bool) int64 
 	return scan.SettledFreeBytes(before, freed, scan.FreeBytes, time.Sleep, scan.DefaultSettle())
 }
 
+// confirm asks a y/N question on the terminal.
+func confirm(question string) bool {
+	fmt.Printf("\n%s [y/N] ", question)
+	answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	a := strings.ToLower(strings.TrimSpace(answer))
+	return a == "y" || a == "yes"
+}
+
 // clean removes the targets after a confirmation.
 func clean(targets []*scan.Item, skipped []scan.Skip, yes bool, rep *progress.Reporter) int {
 	for _, s := range skipped {
@@ -475,9 +491,7 @@ func clean(targets []*scan.Item, skipped []scan.Skip, yes bool, rep *progress.Re
 		return 0
 	}
 	if !yes {
-		fmt.Printf("\nRemove %d item(s), %s? [y/N] ", len(targets), report.HumanBytes(size))
-		answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
+		if !confirm(fmt.Sprintf("Remove %d item(s), %s?", len(targets), report.HumanBytes(size))) {
 			fmt.Println("Nothing removed.")
 			return 1
 		}

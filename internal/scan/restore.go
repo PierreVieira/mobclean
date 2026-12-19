@@ -78,18 +78,14 @@ func firstMissing(path string) string {
 	return missing
 }
 
-// checkedOutIn is the worktree that has branch checked out, or "".
+// checkedOutIn is the worktree that has branch checked out (or is rebasing or
+// bisecting it), or "".
 func checkedOutIn(repo, branch string) string {
-	out, err := gitx.Git(repo, "worktree", "list", "--porcelain")
+	held, err := occupiedBranches(repo)
 	if err != nil {
 		return ""
 	}
-	for _, wt := range parseWorktrees(out) {
-		if wt.Branch == branch {
-			return wt.Path
-		}
-	}
-	return ""
+	return held[branch]
 }
 
 func branchExists(repo, branch string) bool {

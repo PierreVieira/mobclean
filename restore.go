@@ -97,7 +97,7 @@ func restore(args []string) int {
 		_ = report.WriteJSON(os.Stdout, r)
 	} else {
 		if isBranch {
-			fmt.Printf("Restored branch %s at %s in %s, not checked out", out.Branch, out.Head[:min(9, len(out.Head))], out.Repo)
+			fmt.Printf("Restored branch %s at %s in %s, not checked out", out.Branch, scan.ShortHash(out.Head), out.Repo)
 		} else {
 			fmt.Printf("Restored %s at %s, on branch %s", out.Name, out.Path, out.Branch)
 		}

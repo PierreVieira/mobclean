@@ -69,6 +69,8 @@ type Item struct {
 	// head is a worktree's or branch's commit, kept in the history so restore
 	// can make the branch again.
 	head string
+	// gitConfig is a deleted branch's settings, kept in the history.
+	gitConfig []string
 	// taskKey groups the items of one task, for Details.Linked.
 	taskKey string
 	// remove deletes the item. Nil for items that are only reported.

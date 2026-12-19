@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,6 +26,9 @@ type Recreated struct {
 	Path string `json:"path"`
 }
 
+// errNotRemoved: no removed record has that id or name.
+var errNotRemoved = errors.New("not in mobclean history")
+
 // findRemoved is the newest removed record with this id, or with this name
 // when every record of that name has the same key (one device kind, one
 // folder); otherwise the error lists their ids. what names the kind of item.
@@ -42,7 +46,7 @@ func findRemoved(recs []HistoryRecord, nameOrID, what string, keep func(HistoryR
 		}
 	}
 	if len(byName) == 0 {
-		return HistoryRecord{}, fmt.Errorf("no removed %s named %s in mobclean history", what, nameOrID)
+		return HistoryRecord{}, fmt.Errorf("no removed %s named %s: %w", what, nameOrID, errNotRemoved)
 	}
 	for _, r := range byName[1:] {
 		if key(r) != key(byName[0]) {
@@ -233,9 +237,12 @@ func keepRecreated(items []*Item, recs []HistoryRecord) {
 // alone. Restoring moves it, so it looks active: that is no reason to refuse
 // its own --id, unless it has new commits.
 func restoredBranch(it *Item, head string) bool {
+	if it.head != head {
+		return false
+	}
 	switch it.ReasonCode {
 	case CodeBranchActive, CodeNoCommitsActive, CodeNoPRRecent:
-		return it.head == head
+		return true
 	}
 	return it.Verdict != Keep
 }

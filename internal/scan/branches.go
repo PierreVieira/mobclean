@@ -109,20 +109,31 @@ func branchDetails(repo string, f BranchFacts) Details {
 	return d
 }
 
-// matchKeep is the first pattern the branch matches, or "". In a pattern, *
-// stands for any text, "/" included (release/* also keeps release/2.0/hotfix),
-// and ? for one character.
-func matchKeep(patterns []string, branch string) string {
+// keepRule is an always-keep pattern, ready to match.
+type keepRule struct {
+	pattern string
+	re      *regexp.Regexp
+}
+
+// keepRules reads the patterns. In one, * stands for any text, "/" included
+// (release/* also keeps release/2.0/hotfix), and ? for one character.
+func keepRules(patterns []string) []keepRule {
+	var rules []keepRule
 	for _, p := range patterns {
-		p = strings.TrimSpace(p)
-		if p == "" {
+		if p = strings.TrimSpace(p); p == "" {
 			continue
 		}
-		re := regexp.QuoteMeta(p)
-		re = strings.ReplaceAll(re, `\*`, ".*")
-		re = strings.ReplaceAll(re, `\?`, ".")
-		if ok, err := regexp.MatchString("^(?:"+re+")$", branch); err == nil && ok {
-			return p
+		re := strings.NewReplacer(`\*`, ".*", `\?`, ".").Replace(regexp.QuoteMeta(p))
+		rules = append(rules, keepRule{p, regexp.MustCompile("^(?:" + re + ")$")})
+	}
+	return rules
+}
+
+// matchKeep is the first pattern the branch matches, or "".
+func matchKeep(rules []keepRule, branch string) string {
+	for _, r := range rules {
+		if r.re.MatchString(branch) {
+			return r.pattern
 		}
 	}
 	return ""
@@ -249,6 +260,7 @@ func scanBranches(repo string, prs PRIndex, opts Options, now time.Time) ([]*Ite
 		}
 	}
 
+	rules := keepRules(opts.AlwaysKeep)
 	var list []BranchFacts
 	for _, line := range strings.Split(refs, "\n") {
 		fields := strings.Fields(line)
@@ -269,7 +281,7 @@ func scanBranches(repo string, prs PRIndex, opts Options, now time.Time) ([]*Ite
 			f.StateUnknown = true
 		}
 		f.Default = base == "refs/heads/"+f.Name || base == "refs/remotes/origin/"+f.Name
-		f.KeepPattern = matchKeep(opts.AlwaysKeep, f.Name)
+		f.KeepPattern = matchKeep(rules, f.Name)
 		if remote != nil {
 			on := remote[f.Name]
 			f.OnRemote = &on
@@ -290,11 +302,14 @@ func scanBranches(repo string, prs PRIndex, opts Options, now time.Time) ([]*Ite
 			f := &list[i]
 			readBranch(repo, base, prs, f)
 			verdict, code, reason := decideBranch(*f, now, opts.MinIdle, opts.BranchIdle)
-			it := &Item{Category: CatBranch, Name: f.Name, Path: repo, Verdict: verdict, ReasonCode: code, Reason: reason,
+			it := &Item{ID: branchID(repo, f.Name), Category: CatBranch, Name: f.Name, Path: repo, Verdict: verdict, ReasonCode: code, Reason: reason,
 				Details: branchDetails(repo, *f), repo: repo, head: f.Head}
 			it.remove = func() error {
 				ref, err := deleteBranch(repo, it.Name, it.head, time.Now())
 				it.BackupRef = ref
+				if err == nil {
+					it.gitConfig = takeBranchConfig(repo, it.Name)
+				}
 				return err
 			}
 			items[i] = it
@@ -366,14 +381,68 @@ func checkedOutSkip(path string) Skip {
 }
 
 func newCommitSkip(head string) Skip {
-	return Skip{ReasonCode: CodeNewCommit, Head: head, Reason: "it has a new commit since the scan: " + shortHash(head)}
+	return Skip{ReasonCode: CodeNewCommit, Head: head, Reason: "it has a new commit since the scan: " + ShortHash(head)}
 }
 
-func shortHash(h string) string {
+// ShortHash is a commit hash as people read it.
+func ShortHash(h string) string {
 	if len(h) > 9 {
 		return h[:9]
 	}
 	return h
+}
+
+// refCommit is what a ref points at, "" when there is no such ref. An error
+// means git could not read the repository.
+func refCommit(repo, ref string) (string, error) {
+	out, err := gitx.Git(repo, "for-each-ref", "--format=%(refname) %(objectname)", ref)
+	// Why: the pattern feature also lists feature/a.
+	for _, line := range strings.Split(out, "\n") {
+		if name, commit, _ := strings.Cut(line, " "); name == ref {
+			return commit, err
+		}
+	}
+	return "", err
+}
+
+// branchConfig is the branch's own settings in the repository's config, such
+// as its upstream, as key=value lines.
+func branchConfig(repo, name string) []string {
+	out, err := gitx.Git(repo, "config", "--local", "--null", "--get-regexp", `^branch\.`)
+	if err != nil {
+		return nil // none, or not readable
+	}
+	var lines []string
+	for _, entry := range strings.Split(out, "\x00") {
+		key, value, _ := strings.Cut(entry, "\n")
+		if i := strings.LastIndex(key, "."); i > 0 && key[:i] == "branch."+name {
+			lines = append(lines, key[i+1:]+"="+value)
+		}
+	}
+	return lines
+}
+
+// takeBranchConfig removes a deleted branch's settings, as git branch -d
+// does, so a new branch of that name does not inherit its upstream. It
+// returns them, for restore.
+func takeBranchConfig(repo, name string) []string {
+	lines := branchConfig(repo, name)
+	if len(lines) > 0 {
+		_, _ = gitx.GitShielded(repo, "config", "--local", "--remove-section", "branch."+name)
+	}
+	return lines
+}
+
+// putBranchConfig gives a restored branch its settings back, unless it has some.
+func putBranchConfig(repo, name string, lines []string) {
+	if len(branchConfig(repo, name)) > 0 {
+		return
+	}
+	for _, l := range lines {
+		if key, value, ok := strings.Cut(l, "="); ok {
+			_, _ = gitx.GitShielded(repo, "config", "--local", "--add", "branch."+name+"."+key, value)
+		}
+	}
 }
 
 // beforeRefDelete lets a test act between the last check and the deletion.
@@ -394,7 +463,7 @@ func deleteBranch(repo, name, head string, now time.Time) (string, error) {
 	}
 	// moved is the skip for a branch no longer at head; nil when it still is.
 	moved := func() error {
-		at, err := gitx.Git(repo, "for-each-ref", "--format=%(objectname)", "refs/heads/"+name)
+		at, err := refCommit(repo, "refs/heads/"+name)
 		switch {
 		case err != nil:
 			return err

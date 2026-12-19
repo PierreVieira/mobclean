@@ -207,11 +207,9 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 	end = rep.Phase(PhaseHistory, "", nil)
 	defer func() { end(len(items)) }()
 	for _, it := range items {
-		if it.Category == CatBranch {
-			it.ID = branchID(it.repo, it.Name)
-			continue
+		if it.ID == "" { // a branch has its own: it is no file
+			it.ID = itemID(it.Category, it.Path, inodeOf(it.Path))
 		}
-		it.ID = itemID(it.Category, it.Path, inodeOf(it.Path))
 	}
 	recs, err := ReadHistory()
 	keepRecreated(items, recs)

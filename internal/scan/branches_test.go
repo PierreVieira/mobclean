@@ -60,7 +60,6 @@ func branchItems(t *testing.T, repo string, prs PRIndex, opts Options) map[strin
 	}
 	out := map[string]*Item{}
 	for _, it := range items {
-		it.ID = branchID(it.repo, it.Name)
 		checkCodeVerdict(t, it.Verdict, it.ReasonCode)
 		out[it.Name] = it
 	}
@@ -248,7 +247,7 @@ func TestBranchDetails(t *testing.T) {
 func TestMatchKeep(t *testing.T) {
 	for branch, want := range map[string]string{"main": "main", "maintenance": "", "release/1.0": "release/*", "release/1/x": "release/*",
 		"release": "", "my-release/1": "", "develop": "develop", "a.b": ""} {
-		if got := matchKeep([]string{"main", "", "develop", "release/*", "a?c"}, branch); got != want {
+		if got := matchKeep(keepRules([]string{"main", "", "develop", "release/*", "a?c"}), branch); got != want {
 			t.Errorf("%s: %q, want %q", branch, got, want)
 		}
 	}
@@ -462,6 +461,12 @@ func TestRestoredBranchWithNewWorkIsActive(t *testing.T) {
 	if it := mark(); it.ReasonCode != CodeRestored {
 		t.Fatalf("just restored: %s", it.ReasonCode)
 	}
+	gitAt(t, 5*day, repo, "branch", "-f", "task", commitOn(t, repo, head, 5*day))
+	old := branchItems(t, repo, PRIndex{}, Options{})["task"]
+	keepRecreated([]*Item{old}, history(t))
+	if old.ReasonCode != CodeMergeUnknown {
+		t.Fatalf("with a new commit, no longer active: %s", old.ReasonCode)
+	}
 	mustGit(t, repo, "branch", "-f", "task", commitOn(t, repo, head, 0))
 	if it := mark(); it.ReasonCode != CodeBranchActive || it.recreated {
 		t.Fatalf("with a new commit: %s", it.ReasonCode)
@@ -573,5 +578,81 @@ func TestDeleteSavedCopyOnlyTouchesSavedBranches(t *testing.T) {
 		if err := DeleteSavedCopy(HistoryRecord{Category: CatBranch, Repo: repo, Branch: "main", Head: head, BackupRef: ref}); err == nil || !commitExists(repo, ref) {
 			t.Errorf("%s was deleted (%v)", ref, err)
 		}
+	}
+}
+
+func TestABranchGoneSinceTheScanIsNotFoundAmongItsChildren(t *testing.T) {
+	repo := newRepo(t)
+	head := newBranch(t, repo, "feature", 1, 100*day)
+	it := branchItems(t, repo, prIndex(), branchOpts)["feature"]
+	mustGit(t, repo, "branch", "-D", "feature")
+	mustGit(t, repo, "branch", "feature/a", head)
+	mustGit(t, repo, "branch", "feature/b", head)
+	if s := skipOf(t, it.Delete()); s.ReasonCode != CodeNotFound {
+		t.Fatalf("skip %+v", s)
+	}
+}
+
+func TestABranchsUpstreamGoesAndComesBackWithIt(t *testing.T) {
+	t.Setenv("MOBCLEAN_HOME", t.TempDir())
+	repo := newRepo(t)
+	newBranch(t, repo, "fix.a", 1, 100*day)
+	newBranch(t, repo, "fix.a.b", 1, 100*day)
+	mustGit(t, repo, "push", "-q", "-u", "origin", "fix.a", "fix.a.b")
+	rec := deletedBranch(t, repo, "fix.a", prIndex())
+	if got := branchConfig(repo, "fix.a"); got != nil {
+		t.Fatalf("left behind: %v", got)
+	}
+	if len(branchConfig(repo, "fix.a.b")) == 0 {
+		t.Fatal("another branch lost its upstream")
+	}
+	if _, err := RestoreBranch(rec, "other", time.Now()); err != nil || branchConfig(repo, "other") != nil {
+		t.Fatalf("under another name: %v, %v", branchConfig(repo, "other"), err)
+	}
+	if _, err := RestoreBranch(rec, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if up := mustGit(t, repo, "rev-parse", "--abbrev-ref", "fix.a@{upstream}"); up != "origin/fix.a" {
+		t.Fatalf("upstream %s", up)
+	}
+}
+
+func TestAnUnreadableRepositoryIsNotALostCopy(t *testing.T) {
+	t.Setenv("MOBCLEAN_HOME", t.TempDir())
+	repo := newRepo(t)
+	newBranch(t, repo, "task", 1, 100*day)
+	rec := deletedBranch(t, repo, "task", prIndex())
+	away := repo + "-away"
+	if err := os.Rename(repo, away); err != nil {
+		t.Fatal(err)
+	}
+	if r := history(t)[0]; r.Restorable != nil {
+		t.Fatalf("restorable %v while unknown", *r.Restorable)
+	}
+	var refused *RestoreError
+	if _, err := RestoreBranch(rec, "", time.Now()); err == nil || errors.As(err, &refused) {
+		t.Fatalf("err %v", err)
+	}
+	copies := FindSavedCopies(history(t), rec.ID)
+	if len(copies) != 1 || DeleteSavedCopy(copies[0]) == nil {
+		t.Fatalf("copies %+v: deleting one must fail, saying why", copies)
+	}
+	if err := os.Rename(away, repo); err != nil {
+		t.Fatal(err)
+	}
+	if r := history(t)[0]; !*r.Restorable {
+		t.Fatal("back again, it is restorable")
+	}
+}
+
+func TestAnAmbiguousNameIsNotReplacedByALostBranch(t *testing.T) {
+	no := false
+	recs := []HistoryRecord{
+		{Event: EventRemoved, ID: "c", Category: CatBranch, Name: "x", Repo: "/r", Restorable: &no},
+		{Event: EventRemoved, ID: "a", Category: CatWorktree, Name: "x", Path: "/1/x"},
+		{Event: EventRemoved, ID: "b", Category: CatWorktree, Name: "x", Path: "/2/x"},
+	}
+	if r, err := FindRestorable(recs, "x"); err == nil || !strings.Contains(err.Error(), "more than one") {
+		t.Fatalf("got %+v, %v", r, err)
 	}
 }

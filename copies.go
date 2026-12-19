@@ -1,13 +1,11 @@
 package main
 
 import (
-	"bufio"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
 	"github.com/PierreVieira/mobclean/internal/report"
 	"github.com/PierreVieira/mobclean/internal/scan"
@@ -92,11 +90,9 @@ func deleteCopies(args []string) int {
 	}
 	if len(copies) > 0 && !*yes {
 		for _, r := range copies {
-			fmt.Printf("  %s  %s  (%s, deleted %s)\n", r.Head[:min(9, len(r.Head))], r.Branch, r.Repo, r.Time.Local().Format("2006-01-02"))
+			fmt.Printf("  %s  %s  (%s, deleted %s)\n", scan.ShortHash(r.Head), r.Branch, r.Repo, r.Time.Local().Format("2006-01-02"))
 		}
-		fmt.Printf("\nDelete %d saved copy(ies)? Those branches can't be restored afterwards. [y/N] ", len(copies))
-		answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
+		if !confirm(fmt.Sprintf("Delete %d saved copy(ies)? Those branches can't be restored afterwards.", len(copies))) {
 			fmt.Println("Nothing deleted.")
 			return 1
 		}

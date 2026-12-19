@@ -137,15 +137,11 @@ func roundDuration(d time.Duration) string {
 	}
 }
 
-// baseRef is the remote default branch, e.g. origin/main.
+// baseRef is the default branch's short name, e.g. origin/main; HEAD when
+// there is none.
 func baseRef(repo string) string {
-	if ref, err := gitx.Git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"); err == nil && ref != "" {
-		return ref
-	}
-	for _, ref := range []string{"origin/main", "origin/master", "main", "master"} {
-		if _, err := gitx.Git(repo, "rev-parse", "--verify", "--quiet", ref); err == nil {
-			return ref
-		}
+	if ref := fullBase(repo); ref != "" {
+		return shortRef(ref)
 	}
 	return "HEAD"
 }

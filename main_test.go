@@ -118,3 +118,20 @@ func TestAStopDuringTheLastItemIsStillReported(t *testing.T) {
 		t.Fatalf("clean_end %+v", end)
 	}
 }
+
+func TestABranchThatWentThoughItFailedIsInTheHistory(t *testing.T) {
+	t.Setenv("MOBCLEAN_HOME", t.TempDir())
+	var it *scan.Item
+	it = scan.NewItem("b", "task", t.TempDir(), scan.Remove, scan.CodePRMerged, func() error {
+		it.BackupRef = "refs/mobclean/branches/task"
+		return errors.New("could not be put back")
+	})
+	it.Category = scan.CatBranch
+	kept := scan.NewItem("c", "kept", "/nowhere", scan.Remove, scan.CodePRMerged, func() error { return errors.New("locked") })
+	kept.Category = scan.CatBranch
+	_, failed, _, _ := removeAll([]*scan.Item{it, kept}, nil, nil, func(*scan.Item) {}, func(*scan.Item, error) {}, func(scan.Skip) {})
+	recs, err := scan.ReadHistory()
+	if err != nil || failed != 2 || len(recs) != 1 || recs[0].BackupRef != it.BackupRef {
+		t.Fatalf("failed %d, history %+v, %v", failed, recs, err)
+	}
+}

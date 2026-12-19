@@ -39,7 +39,7 @@ type ExistingBranch struct {
 }
 
 // MarkRestorable fills in, for each deleted branch, whether its saved commit
-// is still there: it was not deleted, and its repository is readable.
+// is still there. A repository that can't be read leaves it nil: unknown.
 func MarkRestorable(recs []HistoryRecord) {
 	saved := map[string]map[string]string{} // repository -> saved ref -> commit
 	for i, r := range recs {
@@ -48,11 +48,13 @@ func MarkRestorable(recs []HistoryRecord) {
 		}
 		refs, read := saved[r.Repo]
 		if !read {
-			refs = map[string]string{}
-			// Why: run in a folder that is gone, git would fail to start; an
-			// empty one would mean the current folder's repository.
+			// Why: no folder would mean the current one's repository.
+			out, err := "", errors.New("no repository")
 			if r.Repo != "" {
-				out, _ := gitx.Git(r.Repo, "for-each-ref", "--format=%(refname) %(objectname)", SavedBranches)
+				out, err = gitx.Git(r.Repo, "for-each-ref", "--format=%(refname) %(objectname)", SavedBranches)
+			}
+			if err == nil {
+				refs = map[string]string{}
 				for _, line := range strings.Split(out, "\n") {
 					if ref, commit, ok := strings.Cut(line, " "); ok {
 						refs[ref] = commit
@@ -60,6 +62,9 @@ func MarkRestorable(recs []HistoryRecord) {
 				}
 			}
 			saved[r.Repo] = refs
+		}
+		if refs == nil {
+			continue
 		}
 		ok := r.Head != "" && refs[r.BackupRef] == r.Head
 		recs[i].Restorable = &ok
@@ -89,7 +94,8 @@ func FindRestorable(recs []HistoryRecord, arg string) (HistoryRecord, error) {
 			})
 	}
 	rec, err := find(func(r HistoryRecord) bool { return !gone(r) })
-	if err != nil {
+	// Why: an ambiguous name is an answer already, with the ids to pick from.
+	if errors.Is(err, errNotRemoved) {
 		if lost, lostErr := find(gone); lostErr == nil {
 			return lost, nil
 		}
@@ -130,7 +136,7 @@ func RestoreBranch(rec HistoryRecord, newName string, now time.Time) (*Restored,
 			}
 		}
 		return &RestoreError{Code: RestoreBranchExists, Existing: ex,
-			msg: fmt.Sprintf("a branch named %s already exists, at %s; restore it under another name with --branch NEW", name, shortHash(out))}
+			msg: fmt.Sprintf("a branch named %s already exists, at %s; restore it under another name with --branch NEW", name, ShortHash(out))}
 	}
 	if err := taken(); err != nil {
 		return nil, err
@@ -143,6 +149,10 @@ func RestoreBranch(rec HistoryRecord, newName string, now time.Time) (*Restored,
 		return nil, fmt.Errorf("git could not make the branch: %s", firstLine(err))
 	}
 	out := &Restored{Category: CatBranch, Name: name, ID: branchID(repo, name), Path: repo, Repo: repo, Branch: name, Head: saved, BackupRef: rec.BackupRef}
+	if name == rec.Branch {
+		// Why: under another name, its old upstream would be the wrong one.
+		putBranchConfig(repo, name, rec.GitConfig)
+	}
 	mark := &Item{ID: out.ID, Category: CatBranch, Name: name, Path: repo, BackupRef: rec.BackupRef, repo: repo, head: saved}
 	if err := appendRecord(mark, EventRestored, now); err != nil {
 		return out, fmt.Errorf("restored, but not recorded in the history: %w", err)
@@ -153,24 +163,28 @@ func RestoreBranch(rec HistoryRecord, newName string, now time.Time) (*Restored,
 // savedCommit is the commit a deleted branch's saved ref holds.
 func savedCommit(rec HistoryRecord) (string, error) {
 	lost := &RestoreError{Code: RestoreSavedCopyGone,
-		msg: fmt.Sprintf("the saved copy of %s (%s) is no longer in %s", rec.Name, shortHash(rec.Head), rec.Repo)}
+		msg: fmt.Sprintf("the saved copy of %s (%s) is no longer in %s", rec.Name, ShortHash(rec.Head), rec.Repo)}
 	if !strings.HasPrefix(rec.BackupRef, SavedBranches) {
 		return "", lost
 	}
-	out, err := gitx.Git(rec.Repo, "rev-parse", "--verify", "--quiet", rec.BackupRef+"^{commit}")
-	if err != nil || out != rec.Head {
+	out, err := refCommit(rec.Repo, rec.BackupRef)
+	if err != nil {
+		return "", fmt.Errorf("its repository %s can't be read: %s", rec.Repo, firstLine(err))
+	}
+	if out == "" || out != rec.Head {
 		return "", lost
 	}
 	return out, nil
 }
 
 // FindSavedCopies is every saved copy arg names: one by its ref, or all those
-// of a deleted branch by its id. Copies already gone are left out. recs must
-// have gone through MarkRestorable.
+// of a deleted branch by its id. Copies already gone are left out; those of a
+// repository that can't be read are not, so deleting them says why it fails.
+// recs must have gone through MarkRestorable.
 func FindSavedCopies(recs []HistoryRecord, arg string) []HistoryRecord {
 	var out []HistoryRecord
-	for _, r := range AllSavedCopies(recs) {
-		if r.ID == arg || r.BackupRef == arg {
+	for _, r := range recs {
+		if r.Category == CatBranch && r.Event == EventRemoved && r.BackupRef != "" && !gone(r) && (r.ID == arg || r.BackupRef == arg) {
 			out = append(out, r)
 		}
 	}
@@ -195,8 +209,7 @@ func AllSavedCopies(recs []HistoryRecord) []HistoryRecord {
 // can't be restored. A branch that exists is never touched.
 func DeleteSavedCopy(rec HistoryRecord) error {
 	commit, err := savedCommit(rec)
-	var lost *RestoreError
-	if errors.As(err, &lost) {
+	if err != nil {
 		return err
 	}
 	_, err = gitx.GitShielded(rec.Repo, "update-ref", "--no-deref", "-d", rec.BackupRef, commit)

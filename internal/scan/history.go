@@ -114,8 +114,11 @@ type HistoryRecord struct {
 	// ReasonCode and Details are why a branch went, as the scan said it.
 	ReasonCode ReasonCode `json:"reason_code,omitempty"`
 	Details    *Details   `json:"details,omitempty"`
+	// GitConfig is a deleted branch's settings (its upstream), as key=value,
+	// which restore puts back.
+	GitConfig []string `json:"git_config,omitempty"`
 	// Restorable is whether a deleted branch's saved commit is still there.
-	// Read from git when the history is shown (MarkRestorable), never stored.
+	// Nil when its repository could not be read. Read from git when the history is shown (MarkRestorable), never stored.
 	Restorable *bool `json:"restorable,omitempty"`
 }
 
@@ -157,7 +160,7 @@ func appendRecord(it *Item, event string, now time.Time) error {
 		rec.Repo, rec.Branch, rec.Head = it.repo, it.Name, it.head
 		if event == EventRemoved {
 			d := it.Details
-			rec.ReasonCode, rec.Details = it.ReasonCode, &d
+			rec.ReasonCode, rec.Details, rec.GitConfig = it.ReasonCode, &d, it.gitConfig
 		}
 	}
 	if err := json.NewEncoder(f).Encode(rec); err != nil {

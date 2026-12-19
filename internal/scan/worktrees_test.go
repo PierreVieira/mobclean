@@ -85,7 +85,7 @@ func TestSquashMergedDirtyWorktreeIsBackedUpBeforeRemoval(t *testing.T) {
 	head := mustGit(t, wt, "rev-parse", "HEAD")
 	writeFile(t, filepath.Join(wt, "notes.txt"), "not committed")
 
-	prs := PRIndex{byBranch: map[string]PR{"feature/squashed": {Number: 5, State: "MERGED", HeadRefOid: head}}}
+	prs := PRIndex{all: map[string][]PR{"feature/squashed": {{Number: 5, State: "MERGED", HeadRefOid: head}}}}
 	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
 	it := itemAt(t, items, wt)
 	if it.Verdict != Review || !strings.Contains(it.Reason, "uncommitted") {

@@ -452,7 +452,8 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 | `head` | string | *omitempty.* The commit a worktree was on, so `restore` can make its branch again after `clean` deleted it (records from 1.0 on). A branch's commit. |
 | `reason_code` | string | *omitempty.* A deleted branch's, as in the scan. |
 | `details` | object | *omitempty.* A deleted branch's [details](#details) at that time: its `pr`, `only_local` and the rest. |
-| `restorable` | bool | *omitempty.* Set on every deleted branch's record: whether its saved commit is still there. `false` once `delete-copies` deleted it, or while its repository can't be read; don't offer a restore then. Read from git each time, not stored. |
+| `git_config` | array of string | *omitempty.* A deleted branch's own git settings (its upstream), as `key=value`. `clean` removes them with the branch, as `git branch -d` does, and `restore` puts them back. |
+| `restorable` | bool | *omitempty.* Set on every deleted branch's record: whether its saved commit is still there. `false` once `delete-copies` deleted it; missing while its repository can't be read (moved, or on a disk that is not mounted), which says nothing about the copy. Offer a restore only when `true`. Read from git each time, not stored. |
 
 Exit codes: 0 when the history was read (missing file: `[]`); 1 when it can't be read, with the
 message on stderr and nothing on stdout; 2 on a usage error (text on stderr).
@@ -519,7 +520,8 @@ For a worktree, it refuses, and changes nothing, when:
 ### Restoring a branch
 
 A branch `clean` deleted comes back at the commit it was at, under its own name or `--branch NEW`. It
-is not checked out, nothing is pushed, and an existing branch is never moved. ID restores its newest
+is not checked out, nothing is pushed, and an existing branch is never moved. Its upstream comes back
+only under its own name. ID restores its newest
 deletion whose saved copy is still there; for an older one, pass that record's `backup_ref` in its
 place. Later scans keep the branch (`restored`) until it gets new commits or `clean --id` deletes it.
 `--path` is refused.
@@ -585,7 +587,7 @@ never touches a branch that exists, nor the saved uncommitted work of worktrees.
 | `not_found` | array of string | The ids and refs that name no saved copy (already deleted, say). |
 | `error` | string | *omitempty.* In a failed copy, why; in the object, a usage error or a history that can't be read. |
 
-Exit codes: 0 when everything named was deleted (with `--all`, also when there was nothing); 1 when
+Exit codes: 0 when everything named was deleted (with `--all`, also when there was nothing; `--all` leaves out repositories that can't be read); 1 when
 something is in `failed` or `not_found`, or the history can't be read; 2 on a usage error.
 
 ## recreate ID|NAME --json
