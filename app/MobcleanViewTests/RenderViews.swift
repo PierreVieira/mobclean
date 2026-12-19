@@ -112,7 +112,7 @@ struct RenderViews {
         try await shot(padded(ConfirmRestoreBranch(record: deleted)).environment(model), "restore", sheet)
         let taken = RestoreFailure(ScannerError.restoreRefused(code: "branch_exists", message: "", existing: ExistingBranch(branch: "spike/web-wasm", head: "b62fa90")), path: nil)
         try await shot(padded(RestoreBranchFailed(record: deleted, failure: taken)).environment(model), "name", sheet)
-        try await shot(padded(ConfirmDeleteCopies(group: nil, records: model.historyGroups[0].savedCopies)).environment(model), "copies", sheet)
+        try await shot(padded(ConfirmDeleteCopies(records: model.historyGroups[0].savedCopies)).environment(model), "copies", sheet)
         await model.restore(deleted)
         try await shot(MainWindow().environment(model), "restored", main)
 

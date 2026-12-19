@@ -11751,6 +11751,118 @@
         }
       }
     },
+    "%lld finished, %lld for your review and %lld kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$#@finished@, %2$lld para tu revisión y %3$#@kept@."
+          },
+          "substitutions": {
+            "finished": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg terminada"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg terminadas"
+                    }
+                  }
+                }
+              }
+            },
+            "kept": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg conservada"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg conservadas"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$#@finished@, %2$lld para sua revisão e %3$#@kept@."
+          },
+          "substitutions": {
+            "finished": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg concluído"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg concluídos"
+                    }
+                  },
+                  "zero": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg concluídos"
+                    }
+                  }
+                }
+              }
+            },
+            "kept": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg mantido"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg mantidos"
+                    }
+                  },
+                  "zero": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg mantidos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld for your review and %lld kept.": {
       "localizations": {
         "es": {
@@ -14229,7 +14341,7 @@
         }
       }
     },
-    "The %lld branches on this Mac are in use or always kept. When a pull request merges, its branch shows up here after the next scan.": {
+    "The %lld branches on this Mac are in use, recent or always kept. When a pull request merges, its branch shows up here after the next scan.": {
       "localizations": {
         "en": {
           "variations": {
@@ -14237,13 +14349,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "The %lld branch on this Mac is in use or always kept. When a pull request merges, its branch shows up here after the next scan."
+                  "value": "The %lld branch on this Mac is in use, recent or always kept. When a pull request merges, its branch shows up here after the next scan."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "The %lld branches on this Mac are in use or always kept. When a pull request merges, its branch shows up here after the next scan."
+                  "value": "The %lld branches on this Mac are in use, recent or always kept. When a pull request merges, its branch shows up here after the next scan."
                 }
               }
             }
@@ -14255,13 +14367,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "La única rama de este Mac (%lld) está en uso o se conserva siempre. Cuando se fusiona un pull request, su rama aparece aquí después del próximo análisis."
+                  "value": "La única rama de este Mac (%lld) está en uso, es reciente o se conserva siempre. Cuando se fusiona un pull request, su rama aparece aquí después del próximo análisis."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Las %lld ramas de este Mac están en uso o se conservan siempre. Cuando se fusiona un pull request, su rama aparece aquí después del próximo análisis."
+                  "value": "Las %lld ramas de este Mac están en uso, son recientes o se conservan siempre. Cuando se fusiona un pull request, su rama aparece aquí después del próximo análisis."
                 }
               }
             }
@@ -14273,19 +14385,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "O único branch neste Mac (%lld) está em uso ou é sempre mantido. Quando um pull request é mesclado, o branch dele aparece aqui depois da próxima análise."
+                  "value": "O único branch neste Mac (%lld) está em uso, é recente ou é sempre mantido. Quando um pull request é mesclado, o branch dele aparece aqui depois da próxima análise."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Os %lld branches neste Mac estão em uso ou são sempre mantidos. Quando um pull request é mesclado, o branch dele aparece aqui depois da próxima análise."
+                  "value": "Os %lld branches neste Mac estão em uso, são recentes ou são sempre mantidos. Quando um pull request é mesclado, o branch dele aparece aqui depois da próxima análise."
                 }
               },
               "zero": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Os %lld branches neste Mac estão em uso ou são sempre mantidos. Quando um pull request é mesclado, o branch dele aparece aqui depois da próxima análise."
+                  "value": "Os %lld branches neste Mac estão em uso, são recentes ou são sempre mantidos. Quando um pull request é mesclado, o branch dele aparece aqui depois da próxima análise."
                 }
               }
             }
@@ -14453,22 +14565,6 @@
         }
       }
     },
-    "Those commits are lost for good.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esos commits se pierden para siempre."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esses commits se perdem para sempre."
-          }
-        }
-      }
-    },
     "Tidy up": {
       "localizations": {
         "es": {
@@ -14497,6 +14593,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Para desfazer"
+          }
+        }
+      }
+    },
+    "Unless a branch has them now, they are lost for good.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si ninguna rama los tiene ahora, se pierden para siempre."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se nenhum branch os tiver agora, eles se perdem para sempre."
           }
         }
       }
@@ -14657,6 +14769,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "O mobclean não vê seus pull requests."
+          }
+        }
+      }
+    },
+    "mobclean keeps it for now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean la conserva por ahora."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean o mantém por enquanto."
           }
         }
       }

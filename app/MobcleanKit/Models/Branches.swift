@@ -35,7 +35,8 @@ extension AppModel {
     /// mobclean couldn't read a repository's pull requests, so a branch that was squash
     /// merged can't be told from unmerged work.
     public var branchesLackPullRequests: Bool {
-        items(in: .branches).contains { $0.reasonCode == "merge_unknown" }
+        // With no remote there is no pull request to see: connecting GitHub wouldn't help.
+        items(in: .branches).contains { $0.reasonCode == "merge_unknown" && $0.facts.onRemote != nil }
     }
 }
 
@@ -85,8 +86,9 @@ public enum BranchCommand {
 
     public static func switchTo(_ branch: String) -> String { "git switch " + quoted(branch) }
 
-    /// Lists a branch's commits that are on no remote.
-    public static func onlyLocalCommits(repo: String, branch: String) -> String {
-        "git -C \(quoted(repo)) log --oneline \(quoted("refs/heads/" + branch)) --not --remotes"
+    /// Lists a branch's last `count` commits that are on no remote: the ones that exist
+    /// only on this Mac, since those come after what was merged.
+    public static func onlyLocalCommits(repo: String, branch: String, count: Int) -> String {
+        "git -C \(quoted(repo)) log --oneline -n \(count) \(quoted("refs/heads/" + branch)) --not --remotes"
     }
 }

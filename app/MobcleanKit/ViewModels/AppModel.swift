@@ -357,6 +357,7 @@ public final class AppModel {
         if summary.isBranches {
             // A branch that changed is offered again only as the next scan finds it.
             checked.subtract(summary.skippedItems.map(\.item.id))
+            if let r = report { update(Self.applyingSkips(summary.result.skipped, to: r)) }
             // The sheet is the only place that says how it went.
             showsCleanSheet = true
         }
@@ -369,6 +370,32 @@ public final class AppModel {
         } else {
             await refreshDiskAndHistory()
         }
+    }
+
+    /// What a clean found out about the branches it skipped: one that is gone leaves the
+    /// list, and one that changed is kept until a scan decides it again.
+    static func applyingSkips(_ skipped: [CleanResult.Skipped], to report: ScanReport) -> ScanReport {
+        var r = report
+        r.items = r.items.compactMap { item in
+            guard item.isBranch, let skip = skipped.first(where: { $0.id == item.id }) else { return item }
+            var kept = item
+            switch skip.reasonCode {
+            case "not_found": return nil
+            case "new_commit":
+                kept.reasonCode = "branch_active"
+                if let head = skip.head { kept.details?["head"] = .string(head) }
+                if let date = skip.headDate { kept.details?["head_date"] = .string(date) }
+            case "checked_out":
+                kept.reasonCode = "checked_out"
+                if let worktree = skip.worktree { kept.details?["worktree"] = .string(worktree) }
+            case "kept": kept.reasonCode = skip.itemReasonCode
+            default: return item
+            }
+            kept.verdict = .keep
+            kept.reason = skip.reason
+            return kept
+        }
+        return r
     }
 
     /// Replaces the last report with one changed by the user, not by a scan.

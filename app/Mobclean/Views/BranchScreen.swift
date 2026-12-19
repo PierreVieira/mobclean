@@ -41,7 +41,7 @@ struct BranchScreen: View {
             Label("No finished branches", systemImage: SidebarSection.branches.symbol)
         } description: {
             if summary.kept > 0 {
-                Text("The \(summary.kept) branches on this Mac are in use or always kept. When a pull request merges, its branch shows up here after the next scan.")
+                Text("The \(summary.kept) branches on this Mac are in use, recent or always kept. When a pull request merges, its branch shows up here after the next scan.")
             } else {
                 Text("When a pull request merges, its branch shows up here after the next scan.")
             }
@@ -203,7 +203,7 @@ private struct BranchDetailPane: View {
                     if item.onlyLocalCommits > 0 {
                         Button("Copy git log Command") {
                             NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(BranchCommand.onlyLocalCommits(repo: item.facts.repo ?? item.path, branch: item.name), forType: .string)
+                            NSPasteboard.general.setString(BranchCommand.onlyLocalCommits(repo: item.facts.repo ?? item.path, branch: item.name, count: item.onlyLocalCommits), forType: .string)
                         }
                         .help(Text("Lists, in Terminal, the commits that exist only on this Mac."))
                     }
@@ -301,7 +301,9 @@ enum BranchText {
         default:
             // A KEEP branch, or a code this app doesn't know.
             let reason = short(item, keeps: keeps)
-            return item.verdict == .keep ? reason + ". " + appString("mobclean never deletes it.")
+            // Only these two hold whatever happens to the branch.
+            let forGood = ["default_branch", "always_keep"].contains(item.reasonCode)
+            return item.verdict == .keep ? reason + ". " + (forGood ? appString("mobclean never deletes it.") : appString("mobclean keeps it for now."))
                 : reason + ". " + appString("It may hold something you want, so it is only removed if you tick it.")
         }
     }

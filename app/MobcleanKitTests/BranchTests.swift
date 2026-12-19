@@ -110,6 +110,23 @@ struct BranchTests {
         // It isn't offered again at the commit the user saw.
         #expect(!model.isChecked(moved))
         #expect(CleanResult.Skipped(id: "a", reason: "r", headDate: "soon").committedAt == nil)
+        let now = try #require(model.items(in: .branches).first { $0.id == moved.id })
+        #expect(!now.isSelectable && now.facts.head == "2ab09fe" && now.reasonCode == "branch_active")
+    }
+
+    @Test func skipsChangeTheList() throws {
+        let skips: [CleanResult.Skipped] = [
+            .init(id: "br-qr-invite", reason: "r", reasonCode: "not_found"),
+            .init(id: "br-web-wasm", reason: "r", reasonCode: "checked_out", worktree: "/r/wt"),
+            .init(id: "br-offline-audio", reason: "r", reasonCode: "kept", itemReasonCode: "pr_open"),
+            .init(id: "br-receipt-scan", reason: "r", reasonCode: "not_removable"),
+        ]
+        let items = AppModel.applyingSkips(skips, to: try report()).items(in: .branches)
+        func item(_ id: String) -> Item? { items.first { $0.id == id } }
+        #expect(item("br-qr-invite") == nil && items.count == 11)
+        #expect(item("br-web-wasm")?.verdict == .keep && item("br-web-wasm")?.facts.worktree == "/r/wt")
+        #expect(item("br-offline-audio")?.reasonCode == "pr_open" && item("br-offline-audio")?.verdict == .keep)
+        #expect(item("br-receipt-scan")?.verdict == .review)
     }
 
     @Test func aSkippedEventIsAnOutcome() async throws {
@@ -192,7 +209,7 @@ struct BranchTests {
         let back = record("b", minutesAgo: -5, event: .restored, restorable: nil)
         let groups = HistoryGroup.groups([back, record("a"), record("b", minutesAgo: 1), record("gone", minutesAgo: 1, restorable: false), worktree])
         #expect(groups.count == 2 && groups[0].isBranches && !groups[1].isBranches)
-        #expect(groups[0].savedCopies.map(\.name) == ["a", "b"] && groups[0].restorableBranches.map(\.name) == ["a"])
+        #expect(groups[0].savedCopies.map(\.name) == ["a", "b"] && groups[0].wasBroughtBack(groups[0].removed[1]))
         #expect(groups[0].backups.isEmpty && groups[0].canRestore && groups[0].counts.map(\.section) == [.branches])
         #expect(groups[1].backups.count == 1 && groups[1].canRestore)
     }
@@ -285,7 +302,11 @@ struct BranchTests {
         #expect(deleted.isBranch && deleted.restorable == true && deleted.head == item.facts.head)
         await model.restore(deleted)
         #expect(model.restoredBranch?.branch == "feature/qr-invite")
-        #expect(model.historyGroups.first?.restorableBranches.isEmpty == true)
+        #expect(model.historyGroups.first?.wasBroughtBack(deleted) == true && model.isListedNow(deleted))
+        // Gone again, outside the app: its copy can still bring it back.
+        model.update(ScanReport(items: []))
+        #expect(!model.isListedNow(deleted) && model.historyGroups.first?.canRestore == true)
+        await model.scan()
 
         let taken = try #require(model.history.first { $0.name == "spike/web-wasm" })
         await model.restore(taken)
@@ -317,7 +338,7 @@ struct BranchTests {
     @Test func commands() {
         #expect(BranchCommand.switchTo("spike/web-wasm") == "git switch spike/web-wasm")
         #expect(BranchCommand.switchTo("a;rm$(x)'y") == #"git switch 'a;rm$(x)'\''y'"#)
-        #expect(BranchCommand.onlyLocalCommits(repo: "/My Code/app", branch: "x") == "git -C '/My Code/app' log --oneline refs/heads/x --not --remotes")
+        #expect(BranchCommand.onlyLocalCommits(repo: "/My Code/app", branch: "x", count: 2) == "git -C '/My Code/app' log --oneline -n 2 refs/heads/x --not --remotes")
         #expect(shortCommit("7d20b1e0000") == "7d20b1e")
     }
 }

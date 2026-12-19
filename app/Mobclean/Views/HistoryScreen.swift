@@ -99,7 +99,7 @@ private struct GroupRow: View {
                         Button("Delete Saved Copies…") { model.askToDeleteCopies(of: group) }.buttonStyle(.link)
                             .accessibilityIdentifier("history.deleteCopies")
                     }
-                    if !group.restorableBranches.isEmpty {
+                    if !group.savedCopies.isEmpty {
                         Text("CAN BE RESTORED").font(.caption2.weight(.bold))
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(.green.opacity(0.15), in: .rect(cornerRadius: 8)).foregroundStyle(.green)
@@ -233,7 +233,7 @@ private struct HistorySheet: View {
             case .recreated(let r, let result): Recreated(record: r, result: result)
             case .recreateFailed(let r, let message): RecreateFailed(record: r, message: message)
             case .confirmDeleteCopies(let records):
-                ConfirmDeleteCopies(group: model.historyGroups.first { $0.removed.contains(records[0]) }, records: records)
+                ConfirmDeleteCopies(records: records)
             case .deletingCopies(let records):
                 HStack { ProgressView().controlSize(.small); Text("Deleting \(records.count) saved copies…") }
             case .deleteCopiesFailed(let message): DeleteCopiesFailed(message: message)

@@ -154,7 +154,9 @@ struct BranchesDeleted: View {
             if summary.stopped {
                 Text("Stopped. \(summary.notTried.count) branches were not tried; they’re still selected.")
             } else if complete, let left = model.branchSummary, left.all > 0 {
-                Text(verbatim: appString("\(left.all) branches are left:") + " " + appString("\(left.review) for your review and \(left.kept) kept."))
+                Text(verbatim: appString("\(left.all) branches are left:") + " " + (left.finished > 0
+                    ? appString("\(left.finished) finished, \(left.review) for your review and \(left.kept) kept.")
+                    : appString("\(left.review) for your review and \(left.kept) kept.")))
             } else if !complete, !deleted.isEmpty {
                 Text("The \(deleted.count) deleted branches are in History.")
             }

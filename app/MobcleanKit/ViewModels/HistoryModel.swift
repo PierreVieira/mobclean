@@ -14,10 +14,8 @@ public struct HistoryGroup: Hashable, Sendable, Identifiable {
     public var isBranches: Bool { removed.first?.isBranch ?? false }
     /// Deleted branches whose saved commit is still there.
     public var savedCopies: [HistoryRecord] { removed.filter { $0.isBranch && $0.restorable == true } }
-    /// The ones of those not brought back yet.
-    public var restorableBranches: [HistoryRecord] { savedCopies.filter { !broughtBack.contains($0.id) } }
     /// Something in it can be brought back with its work.
-    public var canRestore: Bool { !openBackups.isEmpty || !restorableBranches.isEmpty }
+    public var canRestore: Bool { !openBackups.isEmpty || !savedCopies.isEmpty }
     /// Worktrees whose uncommitted work was saved.
     public var backups: [HistoryRecord] { removed.filter { $0.backupRef != nil && !$0.isBranch } }
     /// Backups not restored yet: what History can still bring back.
@@ -166,6 +164,7 @@ extension AppModel {
         var details = record.details ?? [:]
         details["branch"] = .string(r.branch)
         details["repo"] = .string(r.repo)
+        if let head = record.head { details["head"] = .string(head) }
         report.items.append(Item(id: r.id, category: SidebarSection.branchCategory, name: r.branch, path: r.repo, bytes: 0,
                                  verdict: .keep, reason: "you restored it", reasonCode: "restored", details: details))
         update(report)
@@ -198,6 +197,14 @@ extension AppModel {
 
     /// Worktrees whose uncommitted work is saved, by the history.
     public var backedUpWorktrees: Int { history.filter { $0.event == .removed && $0.backupRef != nil && !$0.isBranch }.count }
+
+    /// The last scan, or a restore since, lists a branch at this deleted one's commit:
+    /// there is nothing to bring back. Being restored once isn't enough, since the branch
+    /// may be gone again.
+    public func isListedNow(_ record: HistoryRecord) -> Bool {
+        guard let head = record.head else { return false }
+        return items(in: .branches).contains { $0.facts.head == head && ($0.facts.repo ?? $0.path) == (record.repo ?? record.path) }
+    }
 
     public func dismissRestoredBranch() { restoredBranch = nil }
 

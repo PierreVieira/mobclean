@@ -20,10 +20,11 @@ struct BranchRecordRow: View {
             if group.wasBroughtBack(record) {
                 Label("Restored", systemImage: "checkmark").fontWeight(.semibold).foregroundStyle(.green)
                     .accessibilityIdentifier("history.restored.\(record.name)")
-            } else if record.restorable == true {
+            }
+            if record.restorable == true, !(group.wasBroughtBack(record) && model.isListedNow(record)) {
                 Button("Restore…") { model.askToRestore(record) }.buttonStyle(.glass)
                     .accessibilityIdentifier("history.restore.\(record.name)")
-            } else {
+            } else if record.restorable != true, !group.wasBroughtBack(record) {
                 Text("Can’t be restored").font(.caption).foregroundStyle(.secondary)
                     .help(Text("Its saved copy was deleted, or its repository can’t be read."))
             }
@@ -157,12 +158,11 @@ struct RestoreBranchFailed: View {
 
 struct ConfirmDeleteCopies: View {
     @Environment(AppModel.self) private var model
-    let group: HistoryGroup?
     let records: [HistoryRecord]
 
     var body: some View {
-        // One restored since is a branch again: its commits aren't only in the copy.
-        let onlyHere = records.filter { r in r.item.onlyLocalCommits > 0 && !(group?.wasBroughtBack(r) ?? false) }
+        // One restored since counts too: its branch may be gone again.
+        let onlyHere = records.filter { $0.item.onlyLocalCommits > 0 }
         VStack(alignment: .leading, spacing: 4) {
             Text("Delete the saved copies of \(records.count) branches?").font(.headline)
             Text("They can’t be restored afterwards. Branches that exist now, on this Mac or on GitHub, are not touched.").foregroundStyle(.secondary)
@@ -179,7 +179,7 @@ struct ConfirmDeleteCopies: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
                 Text("\(onlyHere.count) of them have commits that were only on this Mac.").bold().foregroundStyle(.orange)
-                    + Text(verbatim: " ") + Text("Those commits are lost for good.")
+                    + Text(verbatim: " ") + Text("Unless a branch has them now, they are lost for good.")
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
