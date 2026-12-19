@@ -8,13 +8,15 @@ struct CleanSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let confirmation = model.confirmation {
+            if let confirmation = model.confirmation, confirmation.isBranches {
+                ConfirmBranches(items: confirmation.items)
+            } else if let confirmation = model.confirmation {
                 Confirm(confirmation: confirmation)
             } else {
                 switch model.cleanState {
-                case .cleaning(let p): Progress(progress: p)
+                case .cleaning(let p): if p.isBranches { DeletingBranches(progress: p) } else { Progress(progress: p) }
                 case .finished(let s):
-                    if s.needsAttention || !s.skippedItems.isEmpty || s.stopped { Errors(summary: s) } else { Done(summary: s) }
+                    if s.isBranches { BranchesDeleted(summary: s) } else if s.needsAttention || !s.skippedItems.isEmpty || s.stopped { Errors(summary: s) } else { Done(summary: s) }
                 case .idle:
                     EmptyView()
                 }
@@ -147,7 +149,7 @@ private struct ItemOutcomeList: View {
             VStack(spacing: 0) {
                 ForEach(items) { item in
                     HStack(alignment: .top, spacing: 10) {
-                        icon(item)
+                        OutcomeIcon(outcome: outcomes[item.id], isCurrent: item.id == currentID)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.name).lineLimit(1)
                             if item.id == currentID, item.unsavedWork?.uncommitted ?? 0 > 0 {
@@ -168,14 +170,20 @@ private struct ItemOutcomeList: View {
         .fixedSize(horizontal: false, vertical: true)
         .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
     }
+}
 
-    @ViewBuilder private func icon(_ item: Item) -> some View {
-        switch outcomes[item.id] {
+/// What happened to an item of a clean, or that it is its turn.
+struct OutcomeIcon: View {
+    let outcome: ItemOutcome?
+    let isCurrent: Bool
+
+    var body: some View {
+        switch outcome {
         case .removed: Image(systemName: "checkmark.circle").foregroundStyle(.green).accessibilityLabel("Removed")
         case .failed: Image(systemName: "xmark.circle").foregroundStyle(.red).accessibilityLabel("Failed")
         case .skipped: Image(systemName: "minus.circle").foregroundStyle(.orange).accessibilityLabel("Kept")
         case nil:
-            if item.id == currentID {
+            if isCurrent {
                 ProgressView().controlSize(.small).accessibilityLabel("In progress")
             } else {
                 Image(systemName: "circle.dashed").accessibilityLabel("Waiting")

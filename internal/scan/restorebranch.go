@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -129,12 +128,7 @@ func RestoreBranch(rec HistoryRecord, newName string, now time.Time) (*Restored,
 		if err != nil {
 			return nil
 		}
-		ex := &ExistingBranch{Branch: name, Head: out}
-		if sec, err := gitx.Git(repo, "log", "-1", "--format=%ct", out, "--"); err == nil {
-			if n, err := strconv.ParseInt(sec, 10, 64); err == nil {
-				ex.HeadDate = timePtr(time.Unix(n, 0))
-			}
-		}
+		ex := &ExistingBranch{Branch: name, Head: out, HeadDate: commitDate(repo, out)}
 		return &RestoreError{Code: RestoreBranchExists, Existing: ex,
 			msg: fmt.Sprintf("a branch named %s already exists, at %s; restore it under another name with --branch NEW", name, ShortHash(out))}
 	}

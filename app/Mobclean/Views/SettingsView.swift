@@ -6,19 +6,26 @@ import UniformTypeIdentifiers
 /// Settings: every choice of onboarding, and the ones it doesn't ask.
 struct SettingsView: View {
     @Environment(OnboardingModel.self) private var onboarding
+    @AppStorage(SettingsPane.key) private var pane = SettingsPane.general
 
     var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") { GeneralPane() }
-            Tab("Projects", systemImage: "folder") { ProjectsPane() }
-            Tab("GitHub", systemImage: "arrow.triangle.branch") { GitHubPane() }
-            Tab("Notifications", systemImage: "bell") { NotificationsPane() }
-            Tab("Advanced", systemImage: "slider.horizontal.3") { AdvancedPane() }
+        TabView(selection: $pane) {
+            Tab("General", systemImage: "gearshape", value: .general) { GeneralPane() }
+            Tab("Projects", systemImage: "folder", value: .projects) { ProjectsPane() }
+            Tab("GitHub", systemImage: "arrow.triangle.branch", value: .gitHub) { GitHubPane() }
+            Tab("Notifications", systemImage: "bell", value: .notifications) { NotificationsPane() }
+            Tab("Advanced", systemImage: "slider.horizontal.3", value: .advanced) { AdvancedPane() }
         }
         .frame(width: 620, height: 560)
         // Read once when Settings opens, not on every pane switch.
         .task { await onboarding.load() }
     }
+}
+
+/// The pane Settings shows: the one used last, or the one a button asked for.
+enum SettingsPane: String {
+    case general, projects, gitHub, notifications, advanced
+    static let key = "settingsPane"
 }
 
 private struct GeneralPane: View {
@@ -124,10 +131,11 @@ private struct UpdatesSection: View {
     }
 }
 
-private struct ProjectsPane: View {
+struct ProjectsPane: View {
     @Environment(Preferences.self) private var prefs
     @Environment(OnboardingModel.self) private var onboarding
     @State private var editingPrefixes = false
+    @State private var editingAlwaysKeep = false
 
     var body: some View {
         @Bindable var prefs = prefs
@@ -146,18 +154,36 @@ private struct ProjectsPane: View {
                 Button("Add Folder…") { pickFolders() }.buttonStyle(.link)
                     .accessibilityIdentifier("settings.addFolder")
             }
-            Section {
-                LabeledContent {
-                    HStack {
-                        Button("Edit…") { editingPrefixes = true }.buttonStyle(.link)
-                            .accessibilityIdentifier("settings.editPrefixes")
-                        Toggle("", isOn: $prefs.tieDevicesToTasks).labelsHidden().toggleStyle(.switch)
-                    }
-                } label: {
-                    Text("Tie emulators and simulators to tasks")
-                    Text(prefs.devicePrefixes.isEmpty ? appString("No prefixes: names are matched to tasks")
-                         : appString("Prefixes: \(prefs.devicePrefixes.joined(separator: ", "))"))
+            Section("Branches") {
+                Toggle(isOn: $prefs.findBranches) {
+                    Text("Find finished branches")
+                    Text("Only branches on this Mac. mobclean never deletes one on GitHub.")
                 }
+                .accessibilityIdentifier("settings.findBranches")
+                Group {
+                    Picker(selection: $prefs.branchIdleDays) {
+                        Text("1 month").tag(30)
+                        Text("3 months").tag(90)
+                        Text("6 months").tag(180)
+                        Text("Never").tag(0)
+                    } label: {
+                        Text("Suggest a branch with no PR after")
+                        Text("Always for your review, never selected for you.")
+                    }
+                    .accessibilityIdentifier("settings.branchIdle")
+                    LabeledContent {
+                        Button("Edit…") { editingAlwaysKeep = true }.buttonStyle(.link)
+                            .accessibilityIdentifier("settings.editAlwaysKeep")
+                    } label: {
+                        Text("Always keep")
+                        Text(prefs.alwaysKeepBranches.isEmpty ? appString("Any branch you are on")
+                             : appString("\(prefs.alwaysKeepBranches.joined(separator: ", ")), and any branch you are on"))
+                            .accessibilityIdentifier("settings.alwaysKeep")
+                    }
+                }
+                .disabled(!prefs.findBranches)
+            }
+            Section("Worktrees") {
                 Toggle(isOn: $prefs.deleteMergedBranches) {
                     Text("Delete the branch of a merged worktree")
                     Text("Its commits are already in main.")
@@ -169,6 +195,19 @@ private struct ProjectsPane: View {
                 } label: {
                     Text("Leave a new worktree alone for")
                     Text("One with no commits yet may be a task just starting.")
+                }
+            }
+            Section("Emulators and simulators") {
+                LabeledContent {
+                    HStack {
+                        Button("Edit…") { editingPrefixes = true }.buttonStyle(.link)
+                            .accessibilityIdentifier("settings.editPrefixes")
+                        Toggle("", isOn: $prefs.tieDevicesToTasks).labelsHidden().toggleStyle(.switch)
+                    }
+                } label: {
+                    Text("Tie emulators and simulators to tasks")
+                    Text(prefs.devicePrefixes.isEmpty ? appString("No prefixes: names are matched to tasks")
+                         : appString("Prefixes: \(prefs.devicePrefixes.joined(separator: ", "))"))
                 }
                 Picker(selection: $prefs.simulatorIdleDays) {
                     Text("2 weeks").tag(14)
@@ -191,6 +230,7 @@ private struct ProjectsPane: View {
             .frame(width: 560)
             .environment(onboarding)
         }
+        .sheet(isPresented: $editingAlwaysKeep) { AlwaysKeepEditor(prefs: prefs) { editingAlwaysKeep = false } }
     }
 
     private func pickFolders() {
@@ -200,6 +240,70 @@ private struct ProjectsPane: View {
         panel.allowsMultipleSelection = true
         guard panel.runModal() == .OK else { return }
         for url in panel.urls { Task { await onboarding.addFolder(url.path) } }
+    }
+}
+
+/// The branches never suggested, by name or pattern.
+struct AlwaysKeepEditor: View {
+    let prefs: Preferences
+    let done: () -> Void
+    @State private var draft = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Always keep these branches").font(.headline)
+                Text("A name, or a pattern: * stands for any text, so release/* keeps every release branch. It applies from the next scan.")
+                    .foregroundStyle(.secondary)
+            }
+            VStack(spacing: 0) {
+                if prefs.alwaysKeepBranches.isEmpty {
+                    Text("None. The default branch and any branch you are on are still kept.")
+                        .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                }
+                ForEach(prefs.alwaysKeepBranches, id: \.self) { p in
+                    HStack {
+                        Text(p).font(.system(.body, design: .monospaced)).lineLimit(1)
+                        Spacer()
+                        Button("Remove") { prefs.removeAlwaysKeep(p) }.buttonStyle(.link)
+                            .accessibilityIdentifier("alwaysKeep.remove.\(p)")
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    if p != prefs.alwaysKeepBranches.last { Divider() }
+                }
+            }
+            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 14))
+            HStack {
+                TextField(text: $draft, prompt: Text(verbatim: "hotfix/*")) { Text("Branch name or pattern") }
+                    .labelsHidden().textFieldStyle(.roundedBorder)
+                    .onSubmit(add)
+                    .accessibilityIdentifier("alwaysKeep.field")
+                Button("Add", action: add).disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || issue != nil)
+                    .accessibilityIdentifier("alwaysKeep.add")
+            }
+            if let issue {
+                Text(issue == .hasSpaces ? "A branch’s name has no spaces." : "It is already in the list.")
+                    .font(.caption).foregroundStyle(.orange)
+                    .accessibilityIdentifier("alwaysKeep.issue")
+            }
+            HStack {
+                Button("Restore Defaults") { prefs.alwaysKeepBranches = Preferences.defaultAlwaysKeep }.buttonStyle(.link)
+                    .disabled(prefs.alwaysKeepBranches == Preferences.defaultAlwaysKeep)
+                Spacer()
+                Button("Done") { add(); done() }.keyboardShortcut(.defaultAction).buttonStyle(.glassProminent)
+                    .disabled(issue != nil)
+                    .accessibilityIdentifier("alwaysKeep.done")
+            }
+        }
+        .padding(20)
+        .frame(width: 460)
+        .containerID("alwaysKeep.editor")
+    }
+
+    private var issue: Preferences.AlwaysKeepIssue? { prefs.alwaysKeepIssue(draft) }
+
+    private func add() {
+        if prefs.addAlwaysKeep(draft) { draft = "" }
     }
 }
 
@@ -321,7 +425,6 @@ private struct AdvancedPane: View {
 
     var body: some View {
         @Bindable var prefs = prefs
-        let backups = model.history.filter { $0.backupRef != nil }
         Form {
             Section {
                 Toggle(isOn: $prefs.findGradleProjectsWithSpotlight) {
@@ -366,7 +469,7 @@ private struct AdvancedPane: View {
                     }
                 } label: {
                     Text("Backed-up work")
-                    Text("\(backups.count) worktrees saved under refs/mobclean before removal.")
+                    Text("\(model.backedUpWorktrees) worktrees saved under refs/mobclean before removal.")
                 }
             }
             Section {

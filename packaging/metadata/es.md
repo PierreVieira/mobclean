@@ -26,6 +26,7 @@ mobclean elimina lo que es seguro eliminar, con pruebas, y te muestra el resto:
 - Limpia lo que dejan las herramientas móviles: DerivedData de proyectos que ya no existen,
   runtimes de simulador y DeviceSupport antiguos, versiones antiguas de Android Studio, versiones
   de Gradle que ningún proyecto usa.
+- Encuentra las ramas que dejan las tareas terminadas, y borra solo las que elijas.
 - Nunca elimina lo que está en uso, y guarda el trabajo sin commit antes de que un worktree se vaya.
 
 La app vive en la barra de menús y trae el comando mobclean para la Terminal.
@@ -34,5 +35,6 @@ La app vive en la barra de menús y trae el comando mobclean para la Terminal.
 
 - La app mobclean: analiza y limpia desde la barra de menús, y ve cada elemento y su motivo en su ventana.
 - El comando mobclean viene con la app, siempre en la misma versión.
-- Un historial de lo que se eliminó, con cómo recrear los emuladores y simuladores eliminados.
+- Ramas terminadas: las locales cuyo PR se fusionó, o que nadie toca desde hace meses, aparte de los tamaños. Tú eliges cuáles borrar, nunca en GitHub, y cada una se puede restaurar.
+- Un historial de lo que se eliminó, para recuperar trabajo guardado y ramas borradas, y recrear emuladores y simuladores eliminados.
 - Firmada y notarizada por Apple, y actualizada desde la propia app.

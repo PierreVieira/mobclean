@@ -70,6 +70,10 @@ public final class AppModel {
     public var section: SidebarSection = .overview
     /// History's restore or recreate, from asking to the result.
     public internal(set) var historyAction: HistoryAction = .idle
+    /// The branch restored last: History says it is back, above the list.
+    public internal(set) var restoredBranch: RestoreResult?
+    /// Deleted branches restored since the app opened, by record id.
+    var branchesRestoredNow: Set<String> = []
     /// An update's notes, when one was found: What's New shows them.
     public var whatsNew: ReleaseNotes?
     /// The item shown in the detail pane, per section.
@@ -184,9 +188,11 @@ public final class AppModel {
 
     /// One line per category while scanning: done, running or waiting.
     public var scanSteps: [SectionStep] {
-        let current = scanSectionsReached.last
+        // Branches take no space, so they have no step here: theirs shows as the worktrees'.
+        let reached = scanSectionsReached.last
+        let current = reached == .branches && !scanSectionsReached.contains(.worktrees) ? .worktrees : reached
         let progress: ScanProgress? = if case .scanning(let p) = scanState { p } else { nil }
-        return SidebarSection.categories.filter { $0 != .agent }.map { s in
+        return SidebarSection.sized.filter { $0 != .agent }.map { s in
             if s == current {
                 return SectionStep(section: s, status: .running, done: progress?.done ?? 0, total: progress?.total ?? 0)
             }
@@ -250,14 +256,14 @@ public final class AppModel {
     }
 
     /// The ticked REMOVE items: what "Clean" in the menu bar takes. A REMOVE item the
-    /// user unticked is left out.
-    public var safeItems: [Item] { checkedItems().filter { $0.verdict == .remove } }
+    /// user unticked is left out, and so is every branch: those go only by their own delete.
+    public var safeItems: [Item] { checkedItems().filter { $0.verdict == .remove && !$0.isBranch } }
 
     // MARK: Clean
 
     /// Starts removing exactly these items. KEEP items never go.
     public func startClean(_ items: [Item]) {
-        let picked = items.filter(\.isSelectable).sorted { ($0.bytes, $1.name) > ($1.bytes, $0.name) }
+        let picked = items.cleanable.sorted { ($0.bytes, $1.name) > ($1.bytes, $0.name) }
         guard !picked.isEmpty, canClean else { return }
         scanJustFinished = false
         let stop = ProcessInterrupt()
@@ -294,6 +300,9 @@ public final class AppModel {
         case "item_failed":
             p.outcomes[id] = .failed(e.error ?? "")
             if p.currentID == id { p.currentID = nil }
+        case "item_skipped":
+            p.outcomes[id] = .skipped(e.error ?? "")
+            if p.currentID == id { p.currentID = nil }
         default:
             return
         }
@@ -306,13 +315,17 @@ public final class AppModel {
         // again, with the folders and prefixes the scan used.
         var opts = lastScanOptions ?? effectiveOptions
         opts.noFetch = true
+        // Only deleting branches needs them read again.
+        opts.noBranches = !start.items.hasBranches
         // What the sheet said about branches is what happens: today's choice.
         opts.keepBranches = effectiveOptions.keepBranches
+        // A branch the user chose to always keep since the scan is kept.
+        opts.alwaysKeep = effectiveOptions.alwaysKeep
         let items = start.items
         let summary: CleanSummary
         var rescan = false
         do {
-            let r = try await scanner.clean(ids: items.map(\.id), options: opts, stop: stop) { [weak self] e in
+            let r = try await scanner.clean(ids: items.map(\.cleanID), options: opts, stop: stop) { [weak self] e in
                 Task { @MainActor in self?.receiveClean(e) }
             }
             // The result is the record: every item it names gets its outcome from it.
@@ -342,10 +355,16 @@ public final class AppModel {
         let removedIDs = Set(summary.result.removed.map(\.id))
         if var r = report {
             r.items.removeAll { removedIDs.contains($0.id) }
-            report = r
-            if case .finished = scanState { scanState = .finished(r) }
+            update(r)
         }
         checked.subtract(removedIDs)
+        if summary.isBranches {
+            // A branch that changed is offered again only as the next scan finds it.
+            checked.subtract(summary.skippedItems.map(\.item.id))
+            if let r = report { update(Self.applyingSkips(summary.result.skipped, to: r)) }
+            // The sheet is the only place that says how it went.
+            showsCleanSheet = true
+        }
         cleanStop = nil
         cleanState = .finished(summary)
         if rescan {
@@ -355,6 +374,54 @@ public final class AppModel {
         } else {
             await refreshDiskAndHistory()
         }
+    }
+
+    /// What a clean found out about the branches it skipped: one that is gone leaves the
+    /// list, and one that changed is kept until a scan decides it again.
+    static func applyingSkips(_ skipped: [CleanResult.Skipped], to report: ScanReport) -> ScanReport {
+        var r = report
+        r.items = r.items.compactMap { item in
+            guard item.isBranch, let skip = skipped.first(where: { $0.id == item.id }) else { return item }
+            var kept = item
+            switch skip.reasonCode {
+            case "not_found": return nil
+            case "new_commit":
+                kept.reasonCode = "branch_active"
+                if let head = skip.head { kept.details?["head"] = .string(head) }
+                if let date = skip.headDate { kept.details?["head_date"] = .string(date) }
+            case "checked_out":
+                kept.reasonCode = "checked_out"
+                if let worktree = skip.worktree { kept.details?["worktree"] = .string(worktree) }
+            case "kept": kept.reasonCode = skip.itemReasonCode
+            default: return item
+            }
+            kept.verdict = .keep
+            kept.reason = skip.reason
+            return kept
+        }
+        return r
+    }
+
+    /// Replaces the last report with one changed by the user, not by a scan.
+    func update(_ r: ScanReport) {
+        report = r
+        if case .finished = scanState { scanState = .finished(r) }
+    }
+
+    /// "Always Keep": branches of this name are never suggested again, starting now.
+    public func alwaysKeep(_ item: Item) {
+        guard item.isBranch, let preferences, var r = report else { return }
+        preferences.addAlwaysKeep(item.name)
+        r.items = r.items.map { other in
+            guard other.isBranch, other.name == item.name, other.verdict != .keep else { return other }
+            var kept = other
+            kept.verdict = .keep
+            kept.reason = "always kept"
+            kept.reasonCode = "always_keep"
+            checked.remove(other.id)
+            return kept
+        }
+        update(r)
     }
 
     /// The user's choices applied to a report. With devices not tied to tasks, a device
@@ -393,7 +460,7 @@ public final class AppModel {
 
     /// Asks the main window to confirm cleaning these items.
     public func requestCleanConfirmation(of items: [Item]) {
-        let picked = items.filter(\.isSelectable)
+        let picked = items.cleanable
         guard !picked.isEmpty, canClean else { return }
         scanJustFinished = false
         pendingConfirmation = picked

@@ -1,0 +1,19 @@
+{
+  "skipped": [
+    {
+      "id": "br-web-wasm",
+      "name": "spike/web-wasm",
+      "reason": "it has a new commit since the scan: 2ab09fe11",
+      "reason_code": "new_commit",
+      "head": "2ab09fe000000000000000000000000000000000",
+      "head_date": "2026-12-19T12:00:00Z"
+    },
+    {
+      "id": "br-currency-rounding",
+      "name": "fix/currency-rounding",
+      "reason": "checked out in /Users/me/StudioProjects/blitz-split/.claude/worktrees/currency-tests",
+      "reason_code": "checked_out",
+      "worktree": "/Users/me/StudioProjects/blitz-split/.claude/worktrees/currency-tests"
+    }
+  ]
+}

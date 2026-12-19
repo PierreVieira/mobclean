@@ -67,7 +67,8 @@ actor StubScanner: ScannerClient {
         cleanOptions.append(options)
         if let t = cleanThrows, !t.afterStarting { throw t.error }
         var result = CleanResult(freeBefore: disk.free)
-        for (i, id) in ids.enumerated() {
+        // ID@COMMIT names a branch; results name it by id.
+        for (i, id) in ids.map({ String($0.prefix { $0 != "@" }) }).enumerated() {
             if stop?.isRequested == true {
                 result.stopped = true
                 result.notReached = ids[i...].map { id in .init(id: id, name: id) }
@@ -113,6 +114,13 @@ actor StubScanner: ScannerClient {
     func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult {
         restoreCalls.append((id, path, branch))
         return try restoreAnswer.get()
+    }
+    var copiesAnswer: Result<DeleteCopiesResult, ScannerError> = .success(DeleteCopiesResult())
+    private(set) var copiesCalls: [[String]] = []
+    func set(copies: Result<DeleteCopiesResult, ScannerError>) { copiesAnswer = copies }
+    func deleteCopies(refs: [String]) async throws -> DeleteCopiesResult {
+        copiesCalls.append(refs)
+        return try copiesAnswer.get()
     }
     func diskSpace() async -> DiskSpace? { disk }
     var folderSummaries: [String: FolderSummary] = [:]
@@ -444,7 +452,7 @@ struct AppModelTests {
         await model.scan()
         #expect(model.lastScanOptions == ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"]))
         await model.clean([model.safeItems[0]])
-        #expect(await stub.cleanOptions == [ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"], noFetch: true)])
+        #expect(await stub.cleanOptions == [ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"], noFetch: true, noBranches: true)])
     }
 
     @Test func cancelPutsBackAFailedState() async throws {

@@ -24,9 +24,17 @@ public struct ScanOptions: Hashable, Sendable {
     public var prLimit: Int?
     /// Only the scanned repositories count as Gradle users (`--no-discover`).
     public var noDiscover: Bool
+    /// Leaves out branches with no worktree (`--no-branches`).
+    public var noBranches: Bool
+    /// How long a branch with no PR goes untouched before it is suggested, in seconds;
+    /// 0 never suggests one (`--branch-idle`).
+    public var branchIdle: Int?
+    /// Branches never to suggest, the whole list; nil for the CLI's own (`--always-keep`).
+    public var alwaysKeep: [String]?
 
     public init(scanDirs: [String] = [], devicePrefixes: [String] = [], noFetch: Bool = false, usesDefaultFolders: Bool = true,
-                keepBranches: Bool = false, minIdle: Int? = nil, simIdle: Int? = nil, prLimit: Int? = nil, noDiscover: Bool = false) {
+                keepBranches: Bool = false, minIdle: Int? = nil, simIdle: Int? = nil, prLimit: Int? = nil, noDiscover: Bool = false,
+                noBranches: Bool = false, branchIdle: Int? = nil, alwaysKeep: [String]? = nil) {
         self.scanDirs = scanDirs
         self.devicePrefixes = devicePrefixes
         self.noFetch = noFetch
@@ -36,6 +44,9 @@ public struct ScanOptions: Hashable, Sendable {
         self.simIdle = simIdle
         self.prLimit = prLimit
         self.noDiscover = noDiscover
+        self.noBranches = noBranches
+        self.branchIdle = branchIdle
+        self.alwaysKeep = alwaysKeep
     }
 
     /// Folders where people keep their repositories, under the home folder.
@@ -55,7 +66,7 @@ public struct ScanOptions: Hashable, Sendable {
 /// One `--progress` event of the CLI: a line of NDJSON on standard error.
 public struct ScanProgress: Hashable, Sendable, Decodable {
     /// `phase_start`, `phase_end`, `measured`, `clean_start`, `item_started`,
-    /// `item_removed`, `item_failed` or `clean_end`.
+    /// `item_removed`, `item_failed`, `item_skipped` or `clean_end`.
     public var event: String
     /// The step, such as `fetch`, `simulators` or `measure`.
     public var phase: String
@@ -131,7 +142,7 @@ public enum ScanPhase {
         "processes": (.fetch, nil),
         "fetch": (.fetch, nil),
         "pull_requests": (.pullRequests, nil),
-        "branches": (.worktrees, nil),
+        "branches": (.worktrees, .branches),
         "worktrees": (.worktrees, .worktrees),
         "leftovers": (.worktrees, .worktrees),
         "emulators": (.worktrees, .android),
@@ -155,6 +166,9 @@ public enum ScannerError: Error, Hashable, Sendable, LocalizedError {
     /// The CLI ran and failed.
     /// `log` is everything it printed on standard error, for "Show Log".
     case failed(status: Int32, message: String, log: String = "")
+    /// A branch can't be restored as asked: `code` is `branch_exists` (`existing` has the
+    /// name) or `saved_copy_gone`.
+    case restoreRefused(code: String, message: String, existing: ExistingBranch?)
     /// The CLI printed something this app cannot read.
     case unreadableOutput(String)
     /// A fixture file is missing or broken.
@@ -165,6 +179,7 @@ public enum ScannerError: Error, Hashable, Sendable, LocalizedError {
         case .cliNotFound: kitString("The mobclean command-line tool was not found.")
         case .failed(let status, let message, _):
             message.isEmpty ? kitString("mobclean exited with status \(Int(status)).") : message
+        case .restoreRefused(_, let message, _): message
         case .unreadableOutput(let detail): kitString("mobclean printed something the app can’t read: \(detail)")
         case .fixture(let detail): "Fixture: \(detail)"
         }
@@ -177,6 +192,7 @@ public enum ScannerError: Error, Hashable, Sendable, LocalizedError {
 public protocol ScannerClient: Sendable {
     func scan(options: ScanOptions, progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> ScanReport
     /// Removes exactly these items. REVIEW items named here go too; KEEP items never do.
+    /// A branch is named with its commit (`Item.cleanID`); the result names it by id alone.
     /// `options` are the ones of the scan that listed the ids. `progress` gets each item
     /// as it starts, goes or fails; `stop` asks it to stop after the item being removed.
     func clean(ids: [String], options: ScanOptions, stop: ProcessInterrupt?,
@@ -185,8 +201,11 @@ public protocol ScannerClient: Sendable {
     /// Makes a removed emulator or simulator again, empty.
     func recreate(id: String) async throws -> RecreateResult
     /// Brings a removed worktree back, with its saved work: in `path` or where it was,
-    /// on `branch` (a new one) or its own.
+    /// on `branch` (a new one) or its own. Or a deleted branch, by its saved commit's ref,
+    /// under `branch` or its own name.
     func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult
+    /// Deletes the saved commits of deleted branches, by ref: they can't be restored after.
+    func deleteCopies(refs: [String]) async throws -> DeleteCopiesResult
     /// Free and total space of the volume the home folder is on.
     func diskSpace() async -> DiskSpace?
     /// How many git repositories sit directly in a folder, as a scan would find them.

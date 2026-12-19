@@ -380,8 +380,21 @@ func checkedOutSkip(path string) Skip {
 	return Skip{ReasonCode: CodeCheckedOut, Worktree: path, Reason: "checked out in " + path}
 }
 
-func newCommitSkip(head string) Skip {
-	return Skip{ReasonCode: CodeNewCommit, Head: head, Reason: "it has a new commit since the scan: " + ShortHash(head)}
+func newCommitSkip(head string, date *time.Time) Skip {
+	return Skip{ReasonCode: CodeNewCommit, Head: head, HeadDate: date, Reason: "it has a new commit since the scan: " + ShortHash(head)}
+}
+
+// commitDate is when a commit was made, nil when git can't say.
+func commitDate(repo, hash string) *time.Time {
+	out, err := gitx.Git(repo, "log", "-1", "--format=%ct", hash, "--")
+	if err != nil {
+		return nil
+	}
+	sec, err := strconv.ParseInt(out, 10, 64)
+	if err != nil {
+		return nil
+	}
+	return timePtr(time.Unix(sec, 0))
 }
 
 // ShortHash is a commit hash as people read it.
@@ -470,7 +483,7 @@ func deleteBranch(repo, name, head string, now time.Time) (string, error) {
 		case at == "":
 			return &SkipError{Skip{ReasonCode: CodeNotFound, Reason: "not found: the branch is already gone"}}
 		case at != head:
-			return &SkipError{newCommitSkip(at)}
+			return &SkipError{newCommitSkip(at, commitDate(repo, at))}
 		}
 		return nil
 	}

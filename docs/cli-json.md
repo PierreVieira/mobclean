@@ -327,11 +327,12 @@ if it moved in between, so a commit made meanwhile is never lost. Its commit is 
 | `removed[].backup_ref` | string | *omitempty.* A worktree's uncommitted work, saved as a commit under `refs/mobclean/` before it went. A branch's commit, always, under `refs/mobclean/branches/`. |
 | `removed[].device` | object | *omitempty.* How to make a removed emulator or simulator again; see [device](#device). |
 | `failed` | array | Items that could not be removed: `id`, `name`, `error` (English text). |
-| `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text), `reason_code`, and `item_reason_code`, `worktree`, `head` (*omitempty*). |
+| `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text), `reason_code`, and `item_reason_code`, `worktree`, `head`, `head_date` (*omitempty*). |
 | `skipped[].reason_code` | string | `not_found` (gone, made again, or other scan flags), `kept` (its verdict is KEEP), `not_removable` (mobclean can't delete it, or `@COMMIT` on something that is not a branch), and for branches `new_commit` (it is at another commit than the one scanned or named) and `checked_out` (a worktree has it). The rest of the batch is still removed. |
 | `skipped[].item_reason_code` | string | *omitempty.* For `kept`: the item's own `reason_code`, such as `pr_open`. |
 | `skipped[].worktree` | string | *omitempty.* For `checked_out`: the worktree's path. |
 | `skipped[].head` | string | *omitempty.* For `new_commit`: the commit the branch is at now. |
+| `skipped[].head_date` | string | *omitempty.* For `new_commit`: when that commit was made. |
 | `problems` | array | What the scan before the removal could not read; see [problems](#problems). |
 | `stopped` | bool | `true` when SIGINT or SIGTERM stopped the clean, even during the last item; see [stopping](#stopping-a-clean). |
 | `not_reached` | array | Items a stopped clean did not try: `id`, `name`, `bytes`. `[]` when it was not stopped. |

@@ -27,9 +27,10 @@ public enum KeptGroup: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
-    /// KEEP items grouped, each group biggest first; empty groups left out.
+    /// KEEP items grouped, each group biggest first; empty groups left out. Branches have
+    /// their own list, and no size.
     public static func groups(of items: [Item]) -> [(group: KeptGroup, items: [Item], bytes: Int64)] {
-        let kept = items.filter { $0.verdict == .keep }
+        let kept = items.filter { $0.verdict == .keep && !$0.isBranch }
         let grouped = Dictionary(grouping: kept) { KeptGroup(reasonCode: $0.reasonCode) }
         return allCases.compactMap { g in
             guard let list = grouped[g], !list.isEmpty else { return nil }
@@ -55,6 +56,8 @@ public struct CleanConfirmation: Hashable, Sendable {
     public var bytes: Int64
     /// Free space now and after, when known.
     public var freeBefore: Int64?
+    /// These are branches: they free nothing and have a sheet of their own.
+    public var isBranches: Bool { items.hasBranches }
     public var freeAfter: Int64? { freeBefore.map { $0 + bytes } }
     /// REVIEW items with work not saved anywhere else, and what it is.
     public var warnings: [(item: Item, unpushed: Int, uncommitted: Int)]
@@ -92,7 +95,7 @@ public struct OverviewCard: Hashable, Sendable, Identifiable {
     public var reviewCount: Int
 
     public static func cards(_ report: ScanReport) -> [OverviewCard] {
-        SidebarSection.categories.compactMap { s in
+        SidebarSection.sized.compactMap { s in
             let items = report.items(in: s)
             guard !items.isEmpty else { return nil }
             let t = report.totals(in: s)

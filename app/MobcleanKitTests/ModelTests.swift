@@ -7,6 +7,7 @@ struct ModelTests {
     @Test(arguments: [
         ("Git worktrees", "", SidebarSection.worktrees),
         ("Leftover worktree folders", "", .worktrees),
+        ("Git branches", "/Users/me/app", .branches),
         ("Android emulators", "", .android),
         ("iOS simulators", "", .ios),
         ("Xcode DerivedData", "", .xcode),
@@ -23,7 +24,7 @@ struct ModelTests {
     }
 
     @Test func sectionGroupsAndSymbols() {
-        #expect(SidebarSection.categories.filter { $0.group == .agentTasks } == [.worktrees, .android, .ios])
+        #expect(SidebarSection.categories.filter { $0.group == .agentTasks } == [.worktrees, .branches, .android, .ios])
         #expect(SidebarSection.categories.filter { $0.group == .toolchains } == [.xcode, .gradle, .agent])
         #expect(SidebarSection.overview.group == nil && SidebarSection.history.group == nil)
         #expect(Set(SidebarSection.allCases.map(\.symbol)).count == SidebarSection.allCases.count)

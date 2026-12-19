@@ -41,15 +41,17 @@ public struct ReportSummary: Hashable, Sendable {
     /// Every section with items, by what can be removed, then by size.
     public var sections: [SectionTotal]
 
+    /// Branches are left out of every figure: they take no space.
     public init(_ report: ScanReport) {
-        let remove = report.items.filter { $0.verdict == .remove }
-        let review = report.items.filter { $0.verdict == .review }
+        let counted = report.items.filter { !$0.isBranch }
+        let remove = counted.filter { $0.verdict == .remove }
+        let review = counted.filter { $0.verdict == .review }
         removeCount = remove.count
         removeBytes = remove.reduce(0) { $0 + $1.bytes }
         reviewCount = review.count
         reviewBytes = review.reduce(0) { $0 + $1.bytes }
-        keepCount = report.items.count - remove.count - review.count
-        sections = SidebarSection.categories.compactMap { s in
+        keepCount = counted.count - remove.count - review.count
+        sections = SidebarSection.sized.compactMap { s in
             let items = report.items(in: s)
             guard !items.isEmpty else { return nil }
             let t = report.totals(in: s)
@@ -66,10 +68,11 @@ public struct ReportSummary: Hashable, Sendable {
 
 extension AppModel {
     public var menuBarState: MenuBarState {
+        // Deleting branches frees nothing: the main window's sheet tells how it goes.
         switch cleanState {
-        case .cleaning(let p): return .cleaning(p)
-        case .finished(let s): return s.needsAttention ? .cleanNeedsAttention(s) : .cleaned(s)
-        case .idle: break
+        case .cleaning(let p) where !p.isBranches: return .cleaning(p)
+        case .finished(let s) where !s.isBranches: return s.needsAttention ? .cleanNeedsAttention(s) : .cleaned(s)
+        default: break
         }
         switch scanState {
         case .idle: return report == nil ? .firstScan : .normal

@@ -73,19 +73,37 @@ public struct CleanResult: Codable, Hashable, Sendable {
         public var id: String
         public var name: String?
         public var reason: String
-        /// `not_found`, `kept` or `not_removable`.
+        /// `not_found`, `kept` or `not_removable`; for a branch also `new_commit` or `checked_out`.
         public var reasonCode: String?
+        /// For `kept`, the item's own reason code.
+        public var itemReasonCode: String?
+        /// For `checked_out`, the worktree that has the branch.
+        public var worktree: String?
+        /// For `new_commit`, the commit the branch is at now, and when it was made.
+        public var head: String?
+        public var headDate: String?
 
-        public init(id: String, name: String? = nil, reason: String, reasonCode: String? = nil) {
+        public init(id: String, name: String? = nil, reason: String, reasonCode: String? = nil, itemReasonCode: String? = nil,
+                    worktree: String? = nil, head: String? = nil, headDate: String? = nil) {
             self.id = id
             self.name = name
             self.reason = reason
             self.reasonCode = reasonCode
+            self.itemReasonCode = itemReasonCode
+            self.worktree = worktree
+            self.head = head
+            self.headDate = headDate
         }
 
+        /// When the new commit was made. The string is decoded late so that a date the
+        /// app can't read never loses the result of a clean.
+        public var committedAt: Date? { headDate.flatMap(JSONCoding.parseDate) }
+
         enum CodingKeys: String, CodingKey {
-            case id, name, reason
+            case id, name, reason, worktree, head
             case reasonCode = "reason_code"
+            case itemReasonCode = "item_reason_code"
+            case headDate = "head_date"
         }
     }
 
@@ -178,11 +196,32 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     public var bytes: Int64
     public var backupRef: String?
     public var device: DeviceConfig?
-    /// The branch a worktree was on when removed, or was restored onto.
+    /// The branch a worktree was on when removed, or was restored onto; or the branch
+    /// deleted or restored.
     public var branch: String?
+    /// The repository, and the commit it was at.
+    public var repo: String?
+    public var head: String?
+    /// Why a branch was deleted, and its facts then, as the scan had them.
+    public var reasonCode: String?
+    public var details: [String: JSONValue]?
+    /// A deleted branch's saved commit is still there.
+    public var restorable: Bool?
+
+    public var isBranch: Bool { SidebarSection.isBranch(category) }
+    /// What `restore` is told: a branch can be deleted more than once, so its saved
+    /// commit names which deletion.
+    public var restoreID: String { isBranch ? backupRef ?? itemID : itemID }
+    /// The deleted branch as the scan listed it, to say why it went.
+    public var item: Item {
+        Item(id: itemID, category: category, name: name, path: repo ?? path, bytes: bytes, verdict: .keep, reason: "",
+             reasonCode: reasonCode, details: details)
+    }
 
     public init(time: Date, event: Event = .removed, itemID: String, category: String, name: String, path: String = "",
-                bytes: Int64 = 0, backupRef: String? = nil, device: DeviceConfig? = nil, branch: String? = nil) {
+                bytes: Int64 = 0, backupRef: String? = nil, device: DeviceConfig? = nil, branch: String? = nil,
+                repo: String? = nil, head: String? = nil, reasonCode: String? = nil, details: [String: JSONValue]? = nil,
+                restorable: Bool? = nil) {
         self.time = time
         self.event = event
         self.itemID = itemID
@@ -193,10 +232,16 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         self.backupRef = backupRef
         self.device = device
         self.branch = branch
+        self.repo = repo
+        self.head = head
+        self.reasonCode = reasonCode
+        self.details = details
+        self.restorable = restorable
     }
 
     enum CodingKeys: String, CodingKey {
-        case time, event, category, name, path, bytes, device, branch
+        case time, event, category, name, path, bytes, device, branch, repo, head, details, restorable
+        case reasonCode = "reason_code"
         case itemID = "id"
         case backupRef = "backup_ref"
     }
@@ -214,14 +259,80 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         backupRef = try c.decodeIfPresent(String.self, forKey: .backupRef)
         device = try c.decodeIfPresent(DeviceConfig.self, forKey: .device)
         branch = try c.decodeIfPresent(String.self, forKey: .branch)
+        repo = try c.decodeIfPresent(String.self, forKey: .repo)
+        head = try c.decodeIfPresent(String.self, forKey: .head)
+        reasonCode = try c.decodeIfPresent(String.self, forKey: .reasonCode)
+        details = try? c.decodeIfPresent([String: JSONValue].self, forKey: .details)
+        restorable = try c.decodeIfPresent(Bool.self, forKey: .restorable)
     }
 
     public static func decodeList(_ data: Data) throws -> [HistoryRecord] {
-        try JSONCoding.decoder.decode([HistoryRecord].self, from: data).filter { $0.category != SidebarSection.branchCategory }
+        try JSONCoding.decoder.decode([HistoryRecord].self, from: data)
     }
 }
 
-/// What `restore --json` prints: a worktree clean removed, made again.
+/// The branch that already has the name a restore asked for.
+public struct ExistingBranch: Decodable, Hashable, Sendable {
+    public var branch: String
+    public var head: String
+
+    public init(branch: String, head: String) {
+        self.branch = branch
+        self.head = head
+    }
+}
+
+/// What `delete-copies --json` prints: the saved commits of deleted branches that went.
+public struct DeleteCopiesResult: Decodable, Hashable, Sendable {
+    public struct Copy: Decodable, Hashable, Sendable {
+        public var id: String
+        public var branch: String
+        public var backupRef: String
+        /// Why it could not be deleted.
+        public var error: String?
+
+        public init(id: String, branch: String, backupRef: String, error: String? = nil) {
+            self.id = id
+            self.branch = branch
+            self.backupRef = backupRef
+            self.error = error
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case id, branch, error
+            case backupRef = "backup_ref"
+        }
+    }
+
+    public var deleted: [Copy]
+    public var failed: [Copy]
+    /// Refs that name no saved copy: already deleted, say.
+    public var notFound: [String]
+    /// Set when it could not run at all.
+    public var error: String?
+
+    public init(deleted: [Copy] = [], failed: [Copy] = [], notFound: [String] = [], error: String? = nil) {
+        self.deleted = deleted
+        self.failed = failed
+        self.notFound = notFound
+        self.error = error
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case deleted, failed, error
+        case notFound = "not_found"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        deleted = try c.decodeIfPresent([Copy].self, forKey: .deleted) ?? []
+        failed = try c.decodeIfPresent([Copy].self, forKey: .failed) ?? []
+        notFound = try c.decodeIfPresent([String].self, forKey: .notFound) ?? []
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+    }
+}
+
+/// What `restore --json` prints: a worktree clean removed, or a deleted branch, made again.
 public struct RestoreResult: Codable, Hashable, Sendable {
     public var name: String
     public var id: String

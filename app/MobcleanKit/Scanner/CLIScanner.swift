@@ -182,6 +182,22 @@ public struct CLIScanner: ScannerClient {
         if let r = try? JSONDecoder().decode(RestoreResult.self, from: out.stdout), !r.id.isEmpty {
             return r
         }
+        struct Refusal: Decodable {
+            var error: String?
+            var error_code: String?
+            var existing: ExistingBranch?
+        }
+        if let r = try? JSONDecoder().decode(Refusal.self, from: out.stdout), let code = r.error_code {
+            throw ScannerError.restoreRefused(code: code, message: r.error ?? "", existing: r.existing)
+        }
+        throw Self.failure(out)
+    }
+
+    public func deleteCopies(refs: [String]) async throws -> DeleteCopiesResult {
+        precondition(!refs.isEmpty, "delete-copies needs refs: the app never deletes every copy at once")
+        let out = try await run(["delete-copies", "--yes", "--json"] + refs)
+        // Exit 1 with copies in the output: some went, some couldn't.
+        if let r = try? JSONDecoder().decode(DeleteCopiesResult.self, from: out.stdout), r.error == nil { return r }
         throw Self.failure(out)
     }
 
@@ -197,8 +213,6 @@ public struct CLIScanner: ScannerClient {
         }
         var args: [String] = []
         for dir in dirs { args += ["--scan-dir", dir] }
-        // No screens for branches yet (SidebarSection.branchCategory): don't spend time on them.
-        args.append("--no-branches")
         for prefix in options.devicePrefixes { args += ["--device-prefix", prefix] }
         if options.noFetch { args.append("--no-fetch") }
         if options.keepBranches { args.append("--keep-branches") }
@@ -206,6 +220,12 @@ public struct CLIScanner: ScannerClient {
         if let s = options.simIdle { args += ["--sim-idle", "\(s)s"] }
         if let n = options.prLimit { args += ["--pr-limit", "\(n)"] }
         if options.noDiscover { args.append("--no-discover") }
+        if options.noBranches { args.append("--no-branches") }
+        if let s = options.branchIdle { args += ["--branch-idle", "\(s)s"] }
+        if let patterns = options.alwaysKeep {
+            // Patterns given replace the CLI's own; an empty one alone means none.
+            for p in patterns.isEmpty ? [""] : patterns { args += ["--always-keep", p] }
+        }
         return args
     }
 

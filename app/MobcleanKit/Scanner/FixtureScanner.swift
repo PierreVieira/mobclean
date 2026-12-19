@@ -12,6 +12,8 @@ import Foundation
 /// - `recreate.json`, or `recreate-error.txt`: the result of recreating a device.
 /// - `restore.json`, or `restore-error.txt`: the result of restoring a worktree. With
 ///   `--branch` (a new branch) the error file is skipped, as the CLI's advice says.
+///   A deleted branch needs neither: it comes back at its saved commit, and a name one of
+///   the scan's branches has is refused, as the CLI does.
 /// - `privacy.json` and `terms.json`: what `privacy --json` and `terms --json` print, in
 ///   every language. Missing: they can't be read.
 /// - `disk.json`: the volume's name, free and total bytes. Missing: 257 of 994 GB free.
@@ -28,6 +30,8 @@ public actor FixtureScanner: ScannerClient {
     private var removedIDs: Set<String> = []
     private var cleanedRecords: [HistoryRecord] = []
     private var restoredRecords: [HistoryRecord] = []
+    /// Saved commits of branches that were deleted for good.
+    private var deletedCopies: Set<String> = []
 
     public init(directory: URL, stepDelay: Duration = .zero) {
         self.directory = directory
@@ -51,8 +55,10 @@ public actor FixtureScanner: ScannerClient {
         return report
     }
 
-    public func clean(ids: [String], options: ScanOptions, stop: ProcessInterrupt?,
+    public func clean(ids asked: [String], options: ScanOptions, stop: ProcessInterrupt?,
                       progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
+        // ID@COMMIT names a branch; the result names it by id.
+        let ids = asked.map { String($0.prefix { $0 != "@" }) }
         // clean.json scripts what fails or is skipped, by id; every other asked item
         // that the scan lists, and does not keep, is removed. Items go one at a time,
         // with the CLI's events, and a stop request ends it after the current one.
@@ -84,13 +90,16 @@ public actor FixtureScanner: ScannerClient {
                                       bytes: item.bytes))
                 try await pause()
                 let scripted = script?.removed.first { $0.id == id }
-                let removed = scripted ?? .init(id: item.id, name: item.name, path: item.path, bytes: item.bytes)
+                let saved = item.isBranch ? "refs/mobclean/branches/" + item.name.replacingOccurrences(of: "/", with: "-") + "-" + item.id : nil
+                let removed = scripted ?? .init(id: item.id, name: item.name, path: item.path, bytes: item.bytes, backupRef: saved)
                 result.removed.append(removed)
                 result.freedBytes += removed.bytes
                 removedIDs.insert(id)
                 cleanedRecords.insert(HistoryRecord(time: .now, itemID: id, category: item.category, name: removed.name,
                                                     path: removed.path, bytes: removed.bytes, backupRef: removed.backupRef,
-                                                    device: removed.device), at: 0)
+                                                    device: removed.device, branch: item.facts.branch,
+                                                    repo: item.facts.repo, head: item.facts.head, reasonCode: item.reasonCode,
+                                                    details: item.details, restorable: item.isBranch ? true : nil), at: 0)
                 progress(ScanProgress(event: "item_removed", phase: "clean", done: i + 1, total: ids.count, id: id, name: item.name,
                                       bytes: removed.bytes))
             } else {
@@ -105,7 +114,45 @@ public actor FixtureScanner: ScannerClient {
 
     public func history() async throws -> [HistoryRecord] {
         let recorded = try readIfPresent("history.json").map { try HistoryRecord.decodeList($0) } ?? []
-        return restoredRecords + cleanedRecords + recorded
+        return (restoredRecords + cleanedRecords + recorded).map { record in
+            var r = record
+            if r.restorable == true, let ref = r.backupRef, deletedCopies.contains(ref) { r.restorable = false }
+            return r
+        }
+    }
+
+    public func deleteCopies(refs: [String]) async throws -> DeleteCopiesResult {
+        try await pause()
+        var result = DeleteCopiesResult()
+        let records = try await history()
+        for ref in refs {
+            if let r = records.first(where: { $0.backupRef == ref && $0.restorable == true }) {
+                deletedCopies.insert(ref)
+                result.deleted.append(.init(id: r.itemID, branch: r.branch ?? r.name, backupRef: ref))
+            } else {
+                result.notFound.append(ref)
+            }
+        }
+        return result
+    }
+
+    /// Brings a deleted branch back, unless the scan lists one with the name.
+    private func restoreBranch(_ record: HistoryRecord, as newName: String?) throws -> RestoreResult {
+        guard record.restorable == true else {
+            throw ScannerError.restoreRefused(code: "saved_copy_gone", message: "its saved commit was deleted", existing: nil)
+        }
+        let name = newName ?? record.branch ?? record.name
+        let scanned = try readIfPresent("scan.json").map { try ScanReport.decode($0).items } ?? []
+        if let taken = scanned.first(where: { $0.isBranch && $0.name == name && !removedIDs.contains($0.id) }) {
+            throw ScannerError.restoreRefused(code: "branch_exists", message: "a branch named \(name) already exists",
+                                              existing: ExistingBranch(branch: name, head: taken.facts.head ?? ""))
+        }
+        let repo = record.repo ?? record.path
+        let r = RestoreResult(name: name, id: newName == nil ? record.itemID : record.itemID + "-" + name, path: repo, repo: repo, branch: name,
+                              backupRef: record.backupRef)
+        restoredRecords.insert(HistoryRecord(time: .now, event: .restored, itemID: r.id, category: record.category, name: name,
+                                             path: repo, backupRef: r.backupRef, branch: name, repo: repo, head: record.head), at: 0)
+        return r
     }
 
     public func recreate(id: String) async throws -> RecreateResult {
@@ -185,6 +232,9 @@ public actor FixtureScanner: ScannerClient {
 
     public func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult {
         try await pause()
+        if let record = try await history().first(where: { $0.isBranch && $0.event == .removed && $0.restoreID == id }) {
+            return try restoreBranch(record, as: branch)
+        }
         if branch == nil, let message = try text("restore-error.txt") {
             throw ScannerError.failed(status: 1, message: message)
         }

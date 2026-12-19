@@ -73,4 +73,65 @@ struct RenderViews {
         await problems.scan()
         try await render(MainWindow().environment(problems), "problems", size: main)
     }
+
+    /// The twelve screens of the design canvas's page for branches.
+    @Test func branches() async throws {
+        for language in ["en", "pt-BR", "es"] {
+            try await AppLocale.$override.withValue(language) { try await branchScreens(language) }
+        }
+    }
+
+    func branchScreens(_ language: String) async throws {
+        let locale = Locale(identifier: language)
+        let main = CGSize(width: 1280, height: 820), sheet = CGSize(width: 520, height: 620)
+        func shot(_ view: some View, _ name: String, _ size: CGSize) async throws {
+            try await render(view.environment(\.locale, locale), "branches-\(language)-\(name)", size: size)
+        }
+        func padded(_ view: some View) -> some View {
+            VStack(alignment: .leading, spacing: 14) { view }.padding(22).frame(maxHeight: .infinity, alignment: .top)
+        }
+        let prefs = Preferences(defaults: UserDefaults(suiteName: "render-\(UUID())")!)
+        let model = AppModel(scanner: PreviewData.model("branches").scanner, preferences: prefs)
+        await model.scan()
+        model.acknowledgeScan()
+        try await shot(MainWindow().environment(model), "overview", main)
+        model.section = .branches
+        try await shot(MainWindow().environment(model), "list", main)
+        model.focused[.branches] = "br-web-wasm"
+        try await shot(MainWindow().environment(model), "list-review", main)
+        let picked = model.checkedItems(in: .branches) + model.items(in: .branches).filter { $0.id == "br-web-wasm" }
+        model.requestCleanConfirmation(of: picked)
+        try await shot(CleanSheet().environment(model), "sheet", sheet)
+        model.closeCleanSheet()
+        await model.clean(picked)
+        try await shot(CleanSheet().environment(model), "done", sheet)
+        model.closeCleanSheet()
+        let deleted = try #require(model.history.first { $0.itemID == "br-web-wasm" })
+        model.section = .history
+        try await shot(MainWindow().environment(model), "history", main)
+        try await shot(padded(ConfirmRestoreBranch(record: deleted)).environment(model), "restore", sheet)
+        let taken = RestoreFailure(ScannerError.restoreRefused(code: "branch_exists", message: "", existing: ExistingBranch(branch: "spike/web-wasm", head: "b62fa90")), path: nil)
+        try await shot(padded(RestoreBranchFailed(record: deleted, failure: taken)).environment(model), "name", sheet)
+        try await shot(padded(ConfirmDeleteCopies(records: model.historyGroups[0].savedCopies)).environment(model), "copies", sheet)
+        await model.restore(deleted)
+        try await shot(MainWindow().environment(model), "restored", main)
+
+        let skipped = PreviewData.model("branches-skipped")
+        await skipped.scan()
+        await skipped.clean(skipped.checkedItems(in: .branches) + skipped.items(in: .branches).filter { $0.id == "br-web-wasm" })
+        try await shot(CleanSheet().environment(skipped), "skipped", sheet)
+        for fixture in ["branches-no-github", "branches-none"] {
+            let m = PreviewData.model(fixture)
+            await m.scan()
+            m.section = .branches
+            try await shot(MainWindow().environment(m), fixture, main)
+        }
+        prefs.projectFolders = ["~/StudioProjects"]
+        let onboarding = OnboardingModel(preferences: prefs, scanner: model.scanner,
+                                         deviceFlow: GitHubDeviceFlow(clientID: "x", http: FixtureHTTPClient(), sleep: { _ in }),
+                                         tokens: MemoryTokenStore())
+        await onboarding.load()
+        try await shot(ProjectsPane().environment(prefs).environment(onboarding), "settings", CGSize(width: 620, height: 800))
+        try await shot(AlwaysKeepEditor(prefs: prefs) {}, "always-keep", CGSize(width: 460, height: 400))
+    }
 }

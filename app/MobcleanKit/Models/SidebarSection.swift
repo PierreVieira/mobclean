@@ -5,6 +5,7 @@ import Foundation
 public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendable {
     case overview
     case worktrees
+    case branches
     case android
     case ios
     case xcode
@@ -15,14 +16,18 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
     public var id: String { rawValue }
 
     /// The sections that list items, in sidebar order.
-    public static let categories: [SidebarSection] = [.worktrees, .android, .ios, .xcode, .gradle, .agent]
+    public static let categories: [SidebarSection] = [.worktrees, .branches, .android, .ios, .xcode, .gradle, .agent]
+
+    /// The ones whose items take space: branches are about tidiness, so they are in no
+    /// size, no total and no "Clean everything safe".
+    public static let sized: [SidebarSection] = categories.filter { $0 != .branches }
 
     /// The heading a category section sits under in the sidebar.
     public enum Group: Sendable { case agentTasks, toolchains }
 
     public var group: Group? {
         switch self {
-        case .worktrees, .android, .ios: .agentTasks
+        case .worktrees, .branches, .android, .ios: .agentTasks
         case .xcode, .gradle, .agent: .toolchains
         case .overview, .history: nil
         }
@@ -34,7 +39,8 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
     /// rest (Gradle, Android Studio) to Gradle & Android Studio.
     public init(category: String, path: String = "") {
         switch category {
-        case "Git worktrees", "Leftover worktree folders", Self.branchCategory: self = .worktrees
+        case "Git worktrees", "Leftover worktree folders": self = .worktrees
+        case Self.branchCategory: self = .branches
         case "Android emulators": self = .android
         case "iOS simulators": self = .ios
         case "Xcode DerivedData", "Xcode leftovers": self = .xcode
@@ -51,15 +57,16 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
         }
     }
 
-    /// Branches with no worktree. The app has no screens for them yet, and they are
-    /// deleted only one by one, so scans and the history leave them out.
-    static let branchCategory = "Git branches"
+    /// Branches with no worktree.
+    public static let branchCategory = "Git branches"
+    static func isBranch(_ category: String) -> Bool { category == branchCategory }
 
     /// SF Symbol of the section.
     public var symbol: String {
         switch self {
         case .overview: "chart.pie"
         case .worktrees: "arrow.triangle.branch"
+        case .branches: "point.bottomleft.forward.to.point.topright.scurvepath"
         case .android: "candybarphone"
         case .ios: "iphone"
         case .xcode: "hammer"

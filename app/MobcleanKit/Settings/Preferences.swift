@@ -97,6 +97,14 @@ public final class Preferences {
     /// Linking the command by default was tried once, whatever came of it, or the user
     /// used its switch: from then on only the switch changes it.
     public var terminalCommandDecided: Bool { didSet { defaults.set(terminalCommandDecided, forKey: Key.terminalCommandDecided) } }
+    /// Look for finished branches (the CLI's default); off passes --no-branches.
+    public var findBranches: Bool { didSet { defaults.set(findBranches, forKey: Key.findBranches) } }
+    /// Days a branch with no PR goes untouched before it is suggested; 0 never suggests one.
+    public var branchIdleDays: Int { didSet { defaults.set(branchIdleDays, forKey: Key.branchIdleDays) } }
+    /// Names and patterns (`release/*`) of branches never to suggest.
+    public var alwaysKeepBranches: [String] { didSet { defaults.set(alwaysKeepBranches, forKey: Key.alwaysKeepBranches) } }
+    /// The CLI's own list.
+    nonisolated public static let defaultAlwaysKeep = ["main", "develop", "release/*"]
     /// Days a worktree with no commits is left alone.
     public var newWorktreeGraceDays: Int { didSet { defaults.set(newWorktreeGraceDays, forKey: Key.minIdleDays) } }
     /// Days a simulator not tied to a task may sit unused; 0 never suggests one.
@@ -131,6 +139,9 @@ public final class Preferences {
         static let appearance = "appearance"
         static let menuBarIcon = "menuBarIcon"
         static let deleteBranches = "deleteMergedBranches"
+        static let findBranches = "findBranches"
+        static let branchIdleDays = "branchIdleDays"
+        static let alwaysKeepBranches = "alwaysKeepBranches"
         static let minIdleDays = "newWorktreeGraceDays"
         static let simIdleDays = "simulatorIdleDays"
         static let prLimit = "pullRequestLimit"
@@ -166,6 +177,9 @@ public final class Preferences {
         appearance = Appearance(rawValue: defaults.string(forKey: Key.appearance) ?? "") ?? .system
         menuBarIcon = MenuBarIcon(rawValue: defaults.string(forKey: Key.menuBarIcon) ?? "") ?? .logo
         deleteMergedBranches = defaults.object(forKey: Key.deleteBranches) as? Bool ?? true
+        findBranches = defaults.object(forKey: Key.findBranches) as? Bool ?? true
+        branchIdleDays = defaults.object(forKey: Key.branchIdleDays) as? Int ?? 90
+        alwaysKeepBranches = defaults.stringArray(forKey: Key.alwaysKeepBranches) ?? Self.defaultAlwaysKeep
         newWorktreeGraceDays = defaults.object(forKey: Key.minIdleDays) as? Int ?? 1
         simulatorIdleDays = defaults.object(forKey: Key.simIdleDays) as? Int ?? 30
         pullRequestLimit = defaults.object(forKey: Key.prLimit) as? Int ?? 500
@@ -198,7 +212,10 @@ public final class Preferences {
                     minIdle: newWorktreeGraceDays == 1 ? nil : newWorktreeGraceDays * 24 * 3600,
                     simIdle: simulatorIdleDays == 30 ? nil : simulatorIdleDays * 24 * 3600,
                     prLimit: Self.clampedPRLimit(pullRequestLimit) == 500 ? nil : Self.clampedPRLimit(pullRequestLimit),
-                    noDiscover: !findGradleProjectsWithSpotlight)
+                    noDiscover: !findGradleProjectsWithSpotlight,
+                    noBranches: !findBranches,
+                    branchIdle: branchIdleDays == 90 ? nil : branchIdleDays * 24 * 3600,
+                    alwaysKeep: alwaysKeepBranches == Self.defaultAlwaysKeep ? nil : alwaysKeepBranches)
     }
 
     /// gh reads 1 to 5000 pull requests at a time.
@@ -221,6 +238,32 @@ public final class Preferences {
     }
 
     public func removePrefix(_ p: String) { devicePrefixes.removeAll { $0 == p } }
+
+    /// Adds a branch name or pattern to the ones always kept: trimmed, not twice, no
+    /// spaces inside (git allows none in a branch's name).
+    @discardableResult
+    public func addAlwaysKeep(_ raw: String) -> Bool {
+        let p = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !p.isEmpty, alwaysKeepIssue(p) == nil else { return false }
+        alwaysKeepBranches.append(p)
+        return true
+    }
+
+    /// Why a name or pattern can't be added.
+    public enum AlwaysKeepIssue: Sendable { case hasSpaces, alreadyListed }
+
+    public func alwaysKeepIssue(_ raw: String) -> AlwaysKeepIssue? {
+        let p = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if p.contains(where: \.isWhitespace) { return .hasSpaces }
+        return alwaysKeepBranches.contains(p) ? .alreadyListed : nil
+    }
+
+    public func removeAlwaysKeep(_ p: String) { alwaysKeepBranches.removeAll { $0 == p } }
+
+    /// The entry that keeps a branch, if any.
+    public func alwaysKeepPattern(for branch: String) -> String? {
+        alwaysKeepBranches.first { BranchPattern.matches($0, branch) }
+    }
 
     /// Adds a folder, not twice. Paths under the home folder are kept as `~/…`.
     @discardableResult
