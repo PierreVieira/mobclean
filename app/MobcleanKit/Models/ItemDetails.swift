@@ -21,6 +21,16 @@ public struct ItemDetails: Hashable, Sendable {
     public var lastUsed: Date?
     public var version: String?
     public var project: String?
+    /// A branch's repository, and its last commit: the whole hash, and when it was made.
+    public var repo: String?
+    public var head: String?
+    public var headDate: Date?
+    /// A branch's commits that exist only on this Mac.
+    public var onlyLocal: Int?
+    /// Whether GitHub still has a branch of this name; nil when there is no remote.
+    public var onRemote: Bool?
+    /// The worktree that has the branch checked out.
+    public var worktree: String?
     /// Ids of the other items of the same task.
     public var linked: [String]
 
@@ -54,6 +64,12 @@ public struct ItemDetails: Hashable, Sendable {
         lastUsed = date("last_used")
         version = string("version")
         project = string("project")
+        repo = string("repo")
+        head = string("head")
+        headDate = date("head_date")
+        onlyLocal = int("only_local")
+        if case .bool(let b)? = raw["on_remote"] { onRemote = b }
+        worktree = string("worktree")
         if case .array(let a)? = raw["linked"] {
             linked = a.compactMap { if case .string(let s) = $0 { s } else { nil } }
         } else {
@@ -68,11 +84,28 @@ extension Item {
     /// mobclean saves uncommitted work to refs/mobclean first; commits stay on the
     /// branch, which is kept.
     public var unsavedWork: (unpushed: Int, uncommitted: Int)? {
+        guard !isBranch else { return nil }
         let f = facts
         let unpushed = f.commitsAfterMerge ?? (f.pr?.state == "MERGED" ? 0 : (f.unpushed ?? 0))
         let uncommitted = f.uncommitted ?? 0
         return unpushed > 0 || uncommitted > 0 ? (unpushed, uncommitted) : nil
     }
+
+    /// A local branch with no worktree: it takes no space, and goes only by its own delete.
+    public var isBranch: Bool { category == SidebarSection.branchCategory }
+
+    /// What `clean --id` gets. A branch is named with the commit the user saw, so one
+    /// that got another since the scan is kept.
+    public var cleanID: String {
+        guard isBranch, let head = facts.head else { return id }
+        return id + "@" + head
+    }
+
+    /// A branch's commits that exist nowhere else.
+    public var onlyLocalCommits: Int { isBranch ? facts.onlyLocal ?? 0 : 0 }
+
+    /// The folder name of a branch's repository.
+    public var repositoryName: String { ((facts.repo ?? path) as NSString).lastPathComponent }
 
     /// A REMOVE worktree on a branch: clean deletes the branch with it.
     public var deletesBranch: Bool {

@@ -48,16 +48,7 @@ struct CategoryScreen: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Picker("Filter by verdict", selection: $filter) {
-                Text("All").tag(Verdict?.none)
-                Text("Remove").tag(Verdict?.some(.remove))
-                Text("Review").tag(Verdict?.some(.review))
-                Text("Keep").tag(Verdict?.some(.keep))
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityIdentifier("category.filter")
+            VerdictFilter(filter: $filter)
             Button { model.startScan() } label: { Label("Scan", systemImage: "arrow.clockwise") }
                 .buttonStyle(.glass)
                 .disabled(model.isScanning || model.isCleaning)
@@ -72,6 +63,41 @@ struct CategoryScreen: View {
     }
 }
 
+struct VerdictFilter: View {
+    @Binding var filter: Verdict?
+
+    var body: some View {
+        Picker("Filter by verdict", selection: $filter) {
+            Text("All").tag(Verdict?.none)
+            Text("Remove").tag(Verdict?.some(.remove))
+            Text("Review").tag(Verdict?.some(.review))
+            Text("Keep").tag(Verdict?.some(.keep))
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .accessibilityIdentifier("category.filter")
+    }
+}
+
+/// Ticks an item for cleaning; a lock on one that is kept.
+struct ItemCheckbox: View {
+    @Environment(AppModel.self) private var model
+    let item: Item
+
+    var body: some View {
+        if item.isSelectable {
+            Toggle(isOn: Binding(get: { model.isChecked(item) }, set: { model.setChecked(item, $0) })) { EmptyView() }
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .accessibilityLabel(Text("Select \(item.name)"))
+                .accessibilityIdentifier("check.\(item.id)")
+        } else {
+            Image(systemName: "lock").frame(width: 16).accessibilityLabel(Text("Kept"))
+        }
+    }
+}
+
 private struct ItemRow: View {
     @Environment(AppModel.self) private var model
     let item: Item
@@ -79,15 +105,7 @@ private struct ItemRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            if item.isSelectable {
-                Toggle(isOn: Binding(get: { model.isChecked(item) }, set: { model.setChecked(item, $0) })) { EmptyView() }
-                    .toggleStyle(.checkbox)
-                    .labelsHidden()
-                    .accessibilityLabel(Text("Select \(item.name)"))
-                    .accessibilityIdentifier("check.\(item.id)")
-            } else {
-                Image(systemName: "lock").frame(width: 16).accessibilityLabel(Text("Kept"))
-            }
+            ItemCheckbox(item: item)
             Button {
                 model.focused[section] = item.id
             } label: {
@@ -137,17 +155,7 @@ struct ItemDetailPane: View {
                         .background(.orange.opacity(0.15), in: .rect(cornerRadius: 14))
                         .accessibilityIdentifier("detail.warning")
                 }
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)],
-                          alignment: .leading, spacing: 10) {
-                    ForEach(Array(factRows(facts).enumerated()), id: \.offset) { _, row in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.0).foregroundStyle(.secondary)
-                            Text(row.1)
-                        }
-                        .font(.caption)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
+                FactGrid(rows: factRows(facts))
                 let linked = model.linkedItems(of: item)
                 if !linked.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
@@ -196,15 +204,7 @@ struct ItemDetailPane: View {
         var rows: [(LocalizedStringKey, String)] = []
         let locale = AppLocale.current
         if let pr = f.pr {
-            var text = "#\(pr.number)"
-            switch pr.state {
-            case "OPEN": text += " · " + appString("open")
-            case "MERGED": text += " · " + appString("merged")
-            case "CLOSED": text += " · " + appString("closed")
-            default: break
-            }
-            if let merged = pr.mergedAt { text += " " + merged.formatted(.dateTime.month(.abbreviated).day().locale(locale)) }
-            rows.append(("Pull request", text))
+            rows.append(("Pull request", prText(pr)))
         }
         if let b = f.branch { rows.append(("Branch", b)) }
         if let n = f.commitsAhead { rows.append(("Commits", appString("\(n) beyond the default branch"))) }
@@ -218,6 +218,38 @@ struct ItemDetailPane: View {
         rows.append(("Size", ByteFormat.string(item.bytes)))
         return rows
     }
+}
+
+/// Facts in two columns, each under its name.
+struct FactGrid: View {
+    let rows: [(LocalizedStringKey, String)]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)],
+                  alignment: .leading, spacing: 10) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.0).foregroundStyle(.secondary)
+                    Text(row.1)
+                }
+                .font(.caption)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+/// "#998 · merged Dec 12".
+func prText(_ pr: ItemDetails.PullRequest) -> String {
+    var text = "#\(pr.number)"
+    switch pr.state {
+    case "OPEN": text += " · " + appString("open")
+    case "MERGED": text += " · " + appString("merged")
+    case "CLOSED": text += " · " + appString("closed")
+    default: break
+    }
+    if let merged = pr.mergedAt { text += " " + merged.formatted(.dateTime.month(.abbreviated).day().locale(AppLocale.current)) }
+    return text
 }
 
 extension Verdict {

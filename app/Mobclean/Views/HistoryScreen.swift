@@ -2,7 +2,8 @@ import AppKit
 import MobcleanKit
 import SwiftUI
 
-/// What clean removed, grouped by clean: restore saved work, recreate devices.
+/// What clean removed, grouped by clean: restore saved work and deleted branches, recreate
+/// devices.
 struct HistoryScreen: View {
     @Environment(AppModel.self) private var model
     @State private var onlyBackups = false
@@ -10,15 +11,22 @@ struct HistoryScreen: View {
 
     var body: some View {
         let all = model.historyGroups
-        let groups = onlyBackups ? all.filter { !$0.openBackups.isEmpty } : all
+        let groups = onlyBackups ? all.filter(\.canRestore) : all
         let backups = all.reduce(0) { $0 + $1.openBackups.count }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("History").font(.title.bold())
-                        Text("\(ByteFormat.string(model.freedWithMobclean)) freed since you installed mobclean · \(backups) backups of uncommitted work")
-                            .foregroundStyle(.secondary)
+                        Group {
+                            if model.branchesDeleted > 0 {
+                                Text(verbatim: appString("\(ByteFormat.string(model.freedWithMobclean)) freed and \(model.branchesDeleted) branches deleted since you installed mobclean")
+                                     + (backups > 0 ? " · " + appString("\(backups) backups of uncommitted work") : ""))
+                            } else {
+                                Text("\(ByteFormat.string(model.freedWithMobclean)) freed since you installed mobclean · \(backups) backups of uncommitted work")
+                            }
+                        }
+                        .foregroundStyle(.secondary)
                     }
                     Spacer()
                     Picker("Show", selection: $onlyBackups) {
@@ -28,13 +36,14 @@ struct HistoryScreen: View {
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                     .accessibilityIdentifier("history.filter")
                 }
+                if let restored = model.restoredBranch { RestoredBranchBanner(result: restored) }
                 if groups.isEmpty {
                     Text("Nothing removed yet.").foregroundStyle(.secondary)
                 } else {
                     VStack(spacing: 0) {
                         ForEach(groups) { group in
                             // Open at first when something in it can be brought back.
-                            let opensItself = !group.openBackups.isEmpty || !group.devices.isEmpty
+                            let opensItself = group.canRestore || !group.devices.isEmpty
                             GroupRow(group: group, expanded: Binding(
                                 get: { expanded.contains(group.id) != opensItself },
                                 set: { on in if on != opensItself { expanded.insert(group.id) } else { expanded.remove(group.id) } }))
@@ -45,12 +54,17 @@ struct HistoryScreen: View {
                 }
                 Text("Worktrees with unsaved work are backed up under refs/mobclean before they go, and kept until you delete them. Emulators and simulators are not: they can be made again, empty, with the same settings.")
                     .font(.caption).foregroundStyle(.secondary)
+                if model.branchesDeleted > 0 {
+                    Text("A deleted branch stays saved in its repository, under refs/mobclean, until you delete its saved copy here.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             .padding(28)
         }
         .navigationTitle("History")
         .containerID("main.history")
         .task { await model.refreshDiskAndHistory() }
+        .onDisappear { model.dismissRestoredBranch() }
         .sheet(isPresented: Binding(get: { model.historyAction != .idle }, set: { if !$0 { model.dismissHistoryAction() } })) {
             HistorySheet().frame(width: 500)
         }
@@ -73,19 +87,39 @@ private struct GroupRow: View {
                 .accessibilityLabel(Text(expanded ? "Hide items" : "Show items"))
                 Text(group.time, format: .dateTime.month(.abbreviated).day().hour().minute())
                     .font(.caption).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
-                Text(title).fontWeight(group.backups.isEmpty && group.devices.isEmpty ? .regular : .semibold)
+                Text(title).fontWeight(group.backups.isEmpty && group.devices.isEmpty && !group.isBranches ? .regular : .semibold)
                 Spacer()
                 if !group.openBackups.isEmpty {
                     Text(group.openBackups.count == 1 ? "1 BACKUP" : "\(group.openBackups.count) BACKUPS").font(.caption2.weight(.bold))
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(.orange.opacity(0.15), in: .rect(cornerRadius: 8)).foregroundStyle(.orange)
                 }
-                Bytes(group.bytes).fontWeight(.bold).foregroundStyle(Color.accentColor)
+                if group.isBranches {
+                    if !group.savedCopies.isEmpty {
+                        Button("Delete Saved Copies…") { model.askToDeleteCopies(of: group) }.buttonStyle(.link)
+                            .accessibilityIdentifier("history.deleteCopies")
+                    }
+                    if !group.restorableBranches.isEmpty {
+                        Text("CAN BE RESTORED").font(.caption2.weight(.bold))
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(.green.opacity(0.15), in: .rect(cornerRadius: 8)).foregroundStyle(.green)
+                    }
+                } else {
+                    Bytes(group.bytes).fontWeight(.bold).foregroundStyle(Color.accentColor)
+                }
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             .contentShape(.rect)
             .onTapGesture { expanded.toggle() }
-            if expanded {
+            if expanded, group.isBranches {
+                VStack(spacing: 0) {
+                    ForEach(group.removed) { r in
+                        BranchRecordRow(group: group, record: r)
+                        if r.id != group.removed.last?.id { Divider() }
+                    }
+                }
+                .modifier(RecordCard())
+            } else if expanded {
                 let special = group.backups + group.devices.filter { d in !group.backups.contains(d) }
                 let rest = group.removed.filter { r in !special.contains(r) }
                 VStack(spacing: 0) {
@@ -99,9 +133,7 @@ private struct GroupRow: View {
                         .padding(.horizontal, 14).padding(.vertical, 10)
                     }
                 }
-                .background(.background, in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(.separator))
-                .padding(.leading, 138).padding(.trailing, 16).padding(.bottom, 14)
+                .modifier(RecordCard())
             }
         }
         .background(expanded ? Color.secondary.opacity(0.06) : .clear)
@@ -117,12 +149,23 @@ private struct GroupRow: View {
         let one = count == 1
         switch section {
         case .worktrees: return one ? appString("worktree") : appString("worktrees")
+        case .branches: return one ? appString("branch") : appString("branches")
         case .android: return one ? appString("Android item") : appString("Android items")
         case .ios: return one ? appString("simulator") : appString("simulators")
         case .xcode: return one ? appString("Xcode item") : appString("Xcode items")
         case .gradle: return one ? appString("toolchain version") : appString("toolchain versions")
         default: return one ? appString("item") : appString("items")
         }
+    }
+}
+
+/// The card a clean's records are on.
+private struct RecordCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(.background, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.separator))
+            .padding(.leading, 138).padding(.trailing, 16).padding(.bottom, 14)
     }
 }
 
@@ -180,14 +223,20 @@ private struct HistorySheet: View {
         VStack(alignment: .leading, spacing: 14) {
             switch model.historyAction {
             case .idle: EmptyView()
-            case .confirmRestore(let r): ConfirmRestore(record: r)
+            case .confirmRestore(let r): if r.isBranch { ConfirmRestoreBranch(record: r) } else { ConfirmRestore(record: r) }
             case .restoring(let r), .recreating(let r):
                 HStack { ProgressView().controlSize(.small); Text("Working on \(r.name)…") }
             case .restored(let r, let result): RestoreDone(record: r, result: result)
-            case .restoreFailed(let r, let failure): RestoreFailed(record: r, failure: failure)
+            case .restoreFailed(let r, let failure):
+                if r.isBranch { RestoreBranchFailed(record: r, failure: failure) } else { RestoreFailed(record: r, failure: failure) }
             case .confirmRecreate(let r): ConfirmRecreate(record: r)
             case .recreated(let r, let result): Recreated(record: r, result: result)
             case .recreateFailed(let r, let message): RecreateFailed(record: r, message: message)
+            case .confirmDeleteCopies(let records):
+                ConfirmDeleteCopies(group: model.historyGroups.first { $0.removed.contains(records[0]) }, records: records)
+            case .deletingCopies(let records):
+                HStack { ProgressView().controlSize(.small); Text("Deleting \(records.count) saved copies…") }
+            case .deleteCopiesFailed(let message): DeleteCopiesFailed(message: message)
             }
         }
         .padding(22)

@@ -59,6 +59,8 @@ public struct CleanProgress: Hashable, Sendable {
         self.freeBefore = freeBefore
     }
 
+    /// These are branches: they free nothing and have a sheet of their own.
+    public var isBranches: Bool { items.contains(where: \.isBranch) }
     public var current: Item? { items.first { $0.id == currentID } }
     public var doneCount: Int { outcomes.count }
     public var totalBytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
@@ -145,6 +147,16 @@ public struct CleanSummary: Hashable, Sendable {
             return text
         }
         .joined(separator: "\n\n") + (error.map { "\n\n" + $0 } ?? "") + (logs[""].map { "\n" + $0 } ?? "")
+    }
+
+    /// These were branches: they free nothing and have a sheet of their own.
+    public var isBranches: Bool { items.contains(where: \.isBranch) }
+
+    /// Branches left alone, with what changed since the scan.
+    public var skippedBranches: [(item: Item, skip: CleanResult.Skipped)] {
+        skippedItems.map { item, reason in
+            (item, result.skipped.first { $0.id == item.id } ?? .init(id: item.id, name: item.name, reason: reason))
+        }
     }
 
     public var removedCount: Int { result.removed.count }

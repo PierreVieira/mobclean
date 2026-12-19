@@ -36,7 +36,7 @@ public struct ScanProblem: Codable, Hashable, Sendable {
         case moreToReview
     }
 
-    public var impact: Impact { code == "simctl_failed" ? .notChecked : .moreToReview }
+    public var impact: Impact { ["simctl_failed", "branches_failed"].contains(code) ? .notChecked : .moreToReview }
 
     /// What "Ignore" remembers it by: the same problem in the same repository comes
     /// back with every scan, its message not always word for word.
@@ -87,7 +87,9 @@ public struct ScanReport: Hashable, Sendable {
 
     private mutating func index() {
         bySection = Dictionary(grouping: items, by: \.section).mapValues { list in
-            list.sorted { ($0.verdict, -$0.bytes, $0.name) < ($1.verdict, -$1.bytes, $1.name) }
+            // Branches have no size: the ones committed to last come first.
+            func newest(_ i: Item) -> TimeInterval { -(i.facts.headDate?.timeIntervalSince1970 ?? 0) }
+            return list.sorted { ($0.verdict, -$0.bytes, newest($0), $0.name) < ($1.verdict, -$1.bytes, newest($1), $1.name) }
         }
     }
 
@@ -106,7 +108,7 @@ public struct ScanReport: Hashable, Sendable {
             var problems: [Lenient<ScanProblem>]?
         }
         let env = try decoder.decode(Envelope.self, from: data)
-        return ScanReport(items: (env.items ?? []).compactMap(\.value).filter { $0.category != SidebarSection.branchCategory },
+        return ScanReport(items: (env.items ?? []).compactMap(\.value),
                           problems: (env.problems ?? []).compactMap(\.value), finishedAt: finishedAt)
     }
 
@@ -126,8 +128,8 @@ public struct ScanReport: Hashable, Sendable {
         return (remove, review)
     }
 
-    /// Nothing to clean: no REMOVE and no REVIEW items.
-    public var isClean: Bool { !items.contains { $0.verdict != .keep } }
+    /// Nothing to clean: no REMOVE and no REVIEW items. Branches don't count: they take no space.
+    public var isClean: Bool { !items.contains { $0.verdict != .keep && !$0.isBranch } }
 }
 
 /// One element of a list that is dropped, not fatal, when it can't be decoded.

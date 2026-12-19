@@ -52,7 +52,8 @@ REMOVE frees 33.7G. REVIEW holds 4.8G more (--include-review).
   `refs/mobclean/*` before the folder goes; branches of unmerged work are kept.
 - **Finished branches, one by one.** Local branches with no worktree whose PR merged, or that hold
   nothing new, are listed too. Being old is never enough. They take no space, so a plain `clean`
-  leaves them alone: you delete one by its id, never on GitHub, and `restore` brings it back.
+  leaves them alone: you delete one by its id, or tick it in the app, never on GitHub, and
+  `restore` brings it back.
 
 ## Install
 
@@ -238,6 +239,8 @@ mobclean restore ID                   # under its name
 mobclean restore ID --branch NEW      # when the name is in use
 mobclean delete-copies ID             # it can't be restored afterwards; --all for every branch
 ```
+
+The app does the same from History, for worktrees and branches.
 
 ### History
 

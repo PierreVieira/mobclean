@@ -39,6 +39,7 @@ struct OverviewScreen: View {
                         }
                     }
                 }
+                TidyUp()
             }
             .padding(28)
         }
@@ -70,6 +71,43 @@ struct OverviewScreen: View {
             .background(.background, in: .rect(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(.separator))
             .contentShape(.rect)
+        }
+    }
+}
+
+/// Finished branches, apart from the sizes: they take almost no space. Nothing when there
+/// are none.
+struct TidyUp: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.findsBranches, let s = model.branchSummary, s.toTidy > 0 {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Tidy up").fontWeight(.semibold)
+                Button { model.section = .branches } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: SidebarSection.branches.symbol).font(.title3).foregroundStyle(Color.accentColor)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Group {
+                                if s.finished == 0 { Text("\(s.review) branches need a look") }
+                                else if s.review == 0 { Text("\(s.finished) branches are finished") }
+                                else { Text(verbatim: appString("\(s.finished) branches are finished") + ", " + appString("\(s.review) need a look")) }
+                            }
+                            .fontWeight(.semibold)
+                            Text("Left in \(s.repositoriesToTidy) repositories after their tasks ended. They take almost no space.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("Show branches").fontWeight(.semibold).foregroundStyle(Color.accentColor)
+                    }
+                    .padding(16)
+                    .background(.background, in: .rect(cornerRadius: 16))
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(.separator))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("overview.tidyUp")
+            }
         }
     }
 }
@@ -133,7 +171,9 @@ struct EmptyScreen: View {
                 Text("Your Mac is clean").font(.largeTitle.bold())
                 Group {
                     if let at = model.report?.finishedAt {
-                        Text("Nothing left by finished tasks or old toolchains. Scanned ") + Text(at, format: .relative(presentation: .named)) + Text(".")
+                        (model.findsBranches && (model.branchSummary?.toTidy ?? 0) > 0
+                            ? Text("Nothing that takes space is left by finished tasks or old toolchains. Scanned ")
+                            : Text("Nothing left by finished tasks or old toolchains. Scanned ")) + Text(at, format: .relative(presentation: .named)) + Text(".")
                     }
                 }
                 .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 460)
@@ -164,6 +204,7 @@ struct EmptyScreen: View {
                 .frame(maxWidth: 520)
                 .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 18))
             }
+            TidyUp().frame(maxWidth: 520)
             HStack {
                 Button("Scan Again") { model.startScan() }.buttonStyle(.glass)
                 NavigationLink(value: KeptWhyRoute()) { Text("See What’s Kept and Why") }
@@ -184,7 +225,7 @@ struct KeptWhyScreen: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let kept = (model.report?.items ?? []).filter { $0.verdict == .keep }
+        let kept = (model.report?.items ?? []).filter { $0.verdict == .keep && !$0.isBranch }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {

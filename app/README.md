@@ -63,6 +63,9 @@ The `app` workflow in `.github/workflows/app.yml` runs all of this on a macOS ru
 - **The CLI** otherwise: the binary named by `MOBCLEAN_CLI`, or `mobclean` on the `PATH`, in
   `/opt/homebrew/bin`, `/usr/local/bin` or `~/go/bin`. Bundling the CLI inside the app comes later.
 
+`Fixtures/branches*` hold the finished branches: the whole flow (`branches`), two that changed since
+the scan (`branches-skipped`), no GitHub (`branches-no-github`) and nothing to tidy (`branches-none`).
+
 To run the app on fixtures from Xcode, add `-fixtures $(SRCROOT)/Fixtures/standard` to the scheme's
 launch arguments.
 

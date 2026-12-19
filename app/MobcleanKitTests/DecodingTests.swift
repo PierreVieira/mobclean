@@ -17,13 +17,14 @@ struct DecodingTests {
         #expect(first.section == .worktrees)
     }
 
-    @Test func branchesAreLeftOutUntilTheyHaveScreens() throws {
+    @Test func branchesHaveTheirOwnSection() throws {
         let scan = #"{"items":[{"id":"b","category":"Git branches","verdict":"REMOVE"},{"id":"w","category":"Git worktrees","verdict":"REMOVE"}],"problems":[{"code":"gh_missing","categories":["Git worktrees","Git branches"]}]}"#
         let report = try ScanReport.decode(Data(scan.utf8))
-        #expect(report.items.map(\.id) == ["w"])
-        #expect(report.problems.first?.sections == [.worktrees])
+        #expect(report.items(in: .branches).map(\.id) == ["b"])
+        #expect(report.items(in: .worktrees).map(\.id) == ["w"])
+        #expect(report.problems.first?.sections == [.worktrees, .branches])
         let history = #"[{"time":"2026-12-19T10:00:00Z","event":"removed","id":"b","category":"Git branches","name":"x"}]"#
-        #expect(try HistoryRecord.decodeList(Data(history.utf8)).isEmpty)
+        #expect(try HistoryRecord.decodeList(Data(history.utf8)).first?.isBranch == true)
     }
 
     @Test func legacyBareArray() throws {

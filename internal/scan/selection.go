@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // categoryKeys are fixed, so rewording a category's heading keeps its IDs.
@@ -49,6 +50,8 @@ type Skip struct {
 	Worktree string `json:"worktree,omitempty"`
 	// Head is, for new_commit, the commit the branch is at now.
 	Head string `json:"head,omitempty"`
+	// HeadDate is when that commit was made.
+	HeadDate *time.Time `json:"head_date,omitempty"`
 }
 
 // Select picks what clean removes. With no IDs: the REMOVE items, and the
@@ -85,7 +88,7 @@ func Select(items []*Item, ids []string, includeReview bool) (targets []*Item, s
 			s.ID, s.Name = id, it.Name
 			skipped = append(skipped, s)
 		case commit != "" && !strings.HasPrefix(it.head, strings.ToLower(commit)):
-			s := newCommitSkip(it.head)
+			s := newCommitSkip(it.head, it.Details.HeadDate)
 			s.ID, s.Name = id, it.Name
 			skipped = append(skipped, s)
 		case it.Verdict == Keep && !it.recreated:

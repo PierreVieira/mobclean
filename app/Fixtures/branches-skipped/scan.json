@@ -1,0 +1,294 @@
+{
+  "repos": [
+    "/Users/me/StudioProjects/bible-planner-mobile-client",
+    "/Users/me/StudioProjects/blitz-split"
+  ],
+  "items": [
+    {
+      "id": "br-reader-pinch-zoom",
+      "category": "Git branches",
+      "name": "feature/reader-pinch-zoom",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client",
+      "bytes": 0,
+      "verdict": "REMOVE",
+      "reason": "PR #998 merged",
+      "reason_code": "pr_merged",
+      "details": {
+        "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+        "branch": "feature/reader-pinch-zoom",
+        "head": "a41f09c000000000000000000000000000000000",
+        "head_date": "2026-12-12T15:10:00Z",
+        "last_active": "2026-12-12T15:10:00Z",
+        "commits_ahead": 9,
+        "only_local": 0,
+        "on_remote": false,
+        "pr": {
+          "number": 998,
+          "url": "https://github.com/me/bible-planner/pull/998",
+          "state": "MERGED",
+          "merged_at": "2026-12-12T16:02:11Z"
+        },
+        "commits_after_merge": 0
+      }
+    },
+    {
+      "id": "br-streak-milestone",
+      "category": "Git branches",
+      "name": "fix/streak-milestone",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client",
+      "bytes": 0,
+      "verdict": "REMOVE",
+      "reason": "PR #1001 merged",
+      "reason_code": "pr_merged",
+      "details": {
+        "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+        "branch": "fix/streak-milestone",
+        "head": "c09e7d2000000000000000000000000000000000",
+        "head_date": "2026-12-14T11:30:00Z",
+        "last_active": "2026-12-14T11:30:00Z",
+        "commits_ahead": 3,
+        "only_local": 0,
+        "on_remote": false,
+        "pr": {
+          "number": 1001,
+          "url": "https://github.com/me/bible-planner/pull/1001",
+          "state": "MERGED",
+          "merged_at": "2026-12-14T13:00:00Z"
+        },
+        "commits_after_merge": 0
+      }
+    },
+    {
+      "id": "br-bump-versions",
+      "category": "Git branches",
+      "name": "chore/bump-versions",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client",
+      "bytes": 0,
+      "verdict": "REMOVE",
+      "reason": "PR #987 merged",
+      "reason_code": "pr_merged",
+      "details": {
+        "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+        "branch": "chore/bump-versions",
+        "head": "51b8e3f000000000000000000000000000000000",
+        "head_date": "2026-12-05T10:00:00Z",
+        "last_active": "2026-12-05T10:00:00Z",
+        "commits_ahead": 1,
+        "only_local": 0,
+        "on_remote": false,
+        "pr": {
+          "number": 987,
+          "url": "https://github.com/me/bible-planner/pull/987",
+          "state": "MERGED",
+          "merged_at": "2026-12-05T12:00:00Z"
+        },
+        "commits_after_merge": 0
+      }
+    },
+    {
+      "id": "br-qr-invite",
+      "category": "Git branches",
+      "name": "feature/qr-invite",
+      "path": "/Users/me/StudioProjects/blitz-split",
+      "bytes": 0,
+      "verdict": "REMOVE",
+      "reason": "PR #212 merged",
+      "reason_code": "pr_merged",
+      "details": {
+        "repo": "/Users/me/StudioProjects/blitz-split",
+        "branch": "feature/qr-invite",
+        "head": "e7740aa000000000000000000000000000000000",
+        "head_date": "2026-11-28T10:00:00Z",
+        "last_active": "2026-11-28T10:00:00Z",
+        "commits_ahead": 7,
+        "only_local": 0,
+        "on_remote": false,
+        "pr": {
+          "number": 212,
+          "url": "https://github.com/me/blitz-split/pull/212",
+          "state": "MERGED",
+          "merged_at": "2026-11-28T12:00:00Z"
+        },
+        "commits_after_merge": 0
+      }
+    },
+    {
+      "id": "br-currency-rounding",
+      "category": "Git branches",
+      "name": "fix/currency-rounding",
+      "path": "/Users/me/StudioProjects/blitz-split",
+      "bytes": 0,
+      "verdict": "REMOVE",
+      "reason": "no commits beyond origin/main",
+      "reason_code": "no_commits_idle",
+      "details": {
+        "repo": "/Users/me/StudioProjects/blitz-split",
+        "branch": "fix/currency-rounding",
+        "head": "0d93c16000000000000000000000000000000000",
+        "head_date": "2026-11-18T10:00:00Z",
+        "last_active": "2026-11-18T10:00:00Z",
+        "commits_ahead": 0,
+        "only_local": 0,
+        "on_remote": false
+      }
+    },
+    {
+      "id": "br-offline-audio",
+      "category": "Git branches",
+      "name": "feature/offline-audio",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client",
+      "bytes": 0,
+      "verdict": "REVIEW",
+      "reason": "PR #991 merged, but 2 commit(s) came after it",
+      "reason_code": "commits_after_merge",
+      "details": {
+        "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+        "branch": "feature/offline-audio",
+        "head": "9b2e6f1000000000000000000000000000000000",
+        "head_date": "2026-12-10T10:00:00Z",
+        "last_active": "2026-12-10T10:00:00Z",
+        "commits_ahead": 12,
+        "only_local": 0,
+        "on_remote": true,
+        "pr": {
+          "number": 991,
+          "url": "https://github.com/me/bible-planner/pull/991",
+          "state": "MERGED",
+          "merged_at": "2026-12-08T12:00:00Z"
+        },
+        "commits_after_merge": 2
+      }
+    },
+    {
+      "id": "br-web-wasm",
+      "category": "Git branches",
+      "name": "spike/web-wasm",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client",
+      "bytes": 0,
+      "verdict": "REVIEW",
+      "reason": "no PR, untouched for 127d",
+      "reason_code": "no_pr_idle",
+      "details": {
+        "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+        "branch": "spike/web-wasm",
+        "head": "7d20b1e000000000000000000000000000000000",
+        "head_date": "2026-08-14T10:00:00Z",
+        "last_active": "2026-08-14T10:00:00Z",
+        "commits_ahead": 6,
+        "only_local": 6,
+        "on_remote": false
+      }
+    },
+    {
+      "id": "br-receipt-scan",
+      "category": "Git branches",
+      "name": "feature/receipt-scan",
+      "path": "/Users/me/StudioProjects/blitz-split",
+      "bytes": 0,
+      "verdict": "REVIEW",
+      "reason": "PR #205 closed without merging",
+      "reason_code": "pr_closed",
+      "details": {
+        "repo": "/Users/me/StudioProjects/blitz-split",
+        "branch": "feature/receipt-scan",
+        "head": "f61c0b9000000000000000000000000000000000",
+        "head_date": "2026-10-17T10:00:00Z",
+        "last_active": "2026-10-17T10:00:00Z",
+        "commits_ahead": 4,
+        "only_local": 0,
+        "on_remote": true,
+        "pr": {
+          "number": 205,
+          "url": "https://github.com/me/blitz-split/pull/205",
+          "state": "CLOSED"
+        }
+      }
+    },
+    {
+      "id": "br-main-bible",
+      "category": "Git branches",
+      "name": "main",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client",
+      "bytes": 0,
+      "verdict": "KEEP",
+      "reason": "the default branch",
+      "reason_code": "default_branch",
+      "details": {
+        "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+        "branch": "main",
+        "head": "1f02c7d000000000000000000000000000000000",
+        "head_date": "2026-12-19T09:02:00Z",
+        "last_active": "2026-12-19T09:02:00Z",
+        "commits_ahead": 0,
+        "only_local": 0,
+        "on_remote": true
+      }
+    },
+    {
+      "id": "br-main-blitz",
+      "category": "Git branches",
+      "name": "main",
+      "path": "/Users/me/StudioProjects/blitz-split",
+      "bytes": 0,
+      "verdict": "KEEP",
+      "reason": "the default branch",
+      "reason_code": "default_branch",
+      "details": {
+        "repo": "/Users/me/StudioProjects/blitz-split",
+        "branch": "main",
+        "head": "8ac41e0000000000000000000000000000000000",
+        "head_date": "2026-12-18T20:40:00Z",
+        "last_active": "2026-12-18T20:40:00Z",
+        "commits_ahead": 0,
+        "only_local": 0,
+        "on_remote": true
+      }
+    },
+    {
+      "id": "br-shared-audio-cache",
+      "category": "Git branches",
+      "name": "feature/shared-audio-cache",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client",
+      "bytes": 0,
+      "verdict": "KEEP",
+      "reason": "PR #1012 open",
+      "reason_code": "pr_open",
+      "details": {
+        "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+        "branch": "feature/shared-audio-cache",
+        "head": "44b0d1e000000000000000000000000000000000",
+        "head_date": "2026-12-18T17:20:00Z",
+        "last_active": "2026-12-18T17:20:00Z",
+        "commits_ahead": 5,
+        "only_local": 0,
+        "on_remote": true,
+        "pr": {
+          "number": 1012,
+          "url": "https://github.com/me/bible-planner/pull/1012",
+          "state": "OPEN"
+        }
+      }
+    },
+    {
+      "id": "br-1-4",
+      "category": "Git branches",
+      "name": "release/1.4",
+      "path": "/Users/me/StudioProjects/blitz-split",
+      "bytes": 0,
+      "verdict": "KEEP",
+      "reason": "always kept (release/*)",
+      "reason_code": "always_keep",
+      "details": {
+        "repo": "/Users/me/StudioProjects/blitz-split",
+        "branch": "release/1.4",
+        "head": "c3f9a82000000000000000000000000000000000",
+        "head_date": "2026-11-28T12:00:00Z",
+        "last_active": "2026-11-28T12:00:00Z",
+        "commits_ahead": 2,
+        "only_local": 0,
+        "on_remote": true
+      }
+    }
+  ],
+  "problems": []
+}

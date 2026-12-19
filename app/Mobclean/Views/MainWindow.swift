@@ -53,6 +53,7 @@ private struct Detail: View {
                 case .overview:
                     if model.report?.isClean == true { EmptyScreen() } else { OverviewScreen() }
                 case .history: HistoryScreen()
+                case .branches: BranchScreen()
                 case .agent where model.items(in: .agent).isEmpty: NothingLeftByAgents()
                 default: CategoryScreen(section: model.section)
                     }
@@ -99,7 +100,7 @@ private struct Sidebar: View {
                     .tag(SidebarSection.overview)
                     .accessibilityIdentifier("sidebar.overview")
                 Section("Agent tasks") {
-                    ForEach(SidebarSection.categories.filter { $0.group == .agentTasks }) { SidebarRow(section: $0) }
+                    ForEach(SidebarSection.categories.filter { $0.group == .agentTasks && ($0 != .branches || model.findsBranches) }) { SidebarRow(section: $0) }
                 }
                 Section("Toolchains") {
                     ForEach(SidebarSection.categories.filter { $0.group == .toolchains }) { SidebarRow(section: $0) }
@@ -250,6 +251,7 @@ extension SidebarSection {
         switch self {
         case .overview: "Overview"
         case .worktrees: "Git worktrees"
+        case .branches: "Git branches"
         case .android: "Android emulators"
         case .ios: "iOS simulators"
         case .xcode: "Xcode"

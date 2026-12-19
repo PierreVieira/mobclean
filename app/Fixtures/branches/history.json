@@ -1,0 +1,142 @@
+[
+  {
+    "time": "2026-12-17T21:10:04Z",
+    "event": "removed",
+    "id": "br-skia-charts",
+    "category": "Git branches",
+    "name": "spike/skia-charts",
+    "path": "/Users/me/StudioProjects/bible-planner-mobile-client",
+    "bytes": 0,
+    "backup_ref": "refs/mobclean/branches/spike-skia-charts-br-skia-charts-20261217-181004",
+    "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+    "branch": "spike/skia-charts",
+    "head": "b62fa90000000000000000000000000000000000",
+    "reason_code": "no_pr_idle",
+    "details": {
+      "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+      "branch": "spike/skia-charts",
+      "head": "b62fa90000000000000000000000000000000000",
+      "head_date": "2026-07-02T10:00:00Z",
+      "last_active": "2026-07-02T10:00:00Z",
+      "commits_ahead": 4,
+      "only_local": 4,
+      "on_remote": false
+    },
+    "restorable": true
+  },
+  {
+    "time": "2026-12-17T21:10:03Z",
+    "event": "removed",
+    "id": "br-dark-icons",
+    "category": "Git branches",
+    "name": "feature/dark-icons",
+    "path": "/Users/me/StudioProjects/blitz-split",
+    "bytes": 0,
+    "backup_ref": "refs/mobclean/branches/feature-dark-icons-br-dark-icons-20261217-181003",
+    "repo": "/Users/me/StudioProjects/blitz-split",
+    "branch": "feature/dark-icons",
+    "head": "3e81d07000000000000000000000000000000000",
+    "reason_code": "pr_merged",
+    "details": {
+      "repo": "/Users/me/StudioProjects/blitz-split",
+      "branch": "feature/dark-icons",
+      "head": "3e81d07000000000000000000000000000000000",
+      "head_date": "2026-11-30T10:00:00Z",
+      "last_active": "2026-11-30T10:00:00Z",
+      "commits_ahead": 2,
+      "only_local": 0,
+      "on_remote": false,
+      "pr": {
+        "number": 209,
+        "url": "https://github.com/me/blitz-split/pull/209",
+        "state": "MERGED",
+        "merged_at": "2026-12-01T12:00:00Z"
+      },
+      "commits_after_merge": 0
+    },
+    "restorable": true
+  },
+  {
+    "time": "2026-12-17T21:10:02Z",
+    "event": "removed",
+    "id": "br-web-wasm",
+    "category": "Git branches",
+    "name": "spike/web-wasm",
+    "path": "/Users/me/StudioProjects/bible-planner-mobile-client",
+    "bytes": 0,
+    "backup_ref": "refs/mobclean/branches/spike-web-wasm-br-web-wasm-20261217-181002",
+    "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+    "branch": "spike/web-wasm",
+    "head": "5c17aa3000000000000000000000000000000000",
+    "reason_code": "no_pr_idle",
+    "details": {
+      "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+      "branch": "spike/web-wasm",
+      "head": "5c17aa3000000000000000000000000000000000",
+      "head_date": "2026-07-20T10:00:00Z",
+      "last_active": "2026-07-20T10:00:00Z",
+      "commits_ahead": 3,
+      "only_local": 3,
+      "on_remote": false
+    },
+    "restorable": true
+  },
+  {
+    "time": "2026-11-20T21:10:02Z",
+    "event": "removed",
+    "id": "br-old-crash",
+    "category": "Git branches",
+    "name": "fix/old-crash",
+    "path": "/Users/me/StudioProjects/bible-planner-mobile-client",
+    "bytes": 0,
+    "backup_ref": "refs/mobclean/branches/fix-old-crash-br-old-crash-20261120-181002",
+    "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+    "branch": "fix/old-crash",
+    "head": "d0417be000000000000000000000000000000000",
+    "reason_code": "pr_merged",
+    "details": {
+      "repo": "/Users/me/StudioProjects/bible-planner-mobile-client",
+      "branch": "fix/old-crash",
+      "head": "d0417be000000000000000000000000000000000",
+      "head_date": "2026-11-02T10:00:00Z",
+      "last_active": "2026-11-02T10:00:00Z",
+      "commits_ahead": 1,
+      "only_local": 0,
+      "on_remote": false,
+      "pr": {
+        "number": 940,
+        "url": "https://github.com/me/bible-planner/pull/940",
+        "state": "MERGED",
+        "merged_at": "2026-11-02T12:00:00Z"
+      },
+      "commits_after_merge": 0
+    },
+    "restorable": false
+  },
+  {
+    "time": "2026-12-15T18:02:11-03:00",
+    "event": "removed",
+    "id": "wt-bp-hero",
+    "category": "Git worktrees",
+    "name": "bp-hero",
+    "path": "~/StudioProjects/bible-planner-mobile-client/.claude/worktrees/bp-hero",
+    "bytes": 9300000000,
+    "backup_ref": "refs/mobclean/bp-hero-20261215-180211",
+    "branch": "feature/bp-hero"
+  },
+  {
+    "time": "2026-12-15T18:02:13-03:00",
+    "event": "removed",
+    "id": "avd-BiblePlanner_bp_hero",
+    "category": "Android emulators",
+    "name": "BiblePlanner_bp_hero",
+    "path": "~/.android/avd/BiblePlanner_bp_hero.avd",
+    "bytes": 13100000000,
+    "device": {
+      "kind": "android-emulator",
+      "recreate": "mobclean recreate avd-BiblePlanner_bp_hero",
+      "manual": "sdkmanager 'system-images;android-36;google_apis_playstore;arm64-v8a' && avdmanager create avd -n 'BiblePlanner_bp_hero' -k 'system-images;android-36;google_apis_playstore;arm64-v8a'",
+      "note": "mobclean recreate brings it back empty with every setting of config; it needs its system image installed."
+    }
+  }
+]

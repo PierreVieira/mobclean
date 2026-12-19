@@ -334,7 +334,7 @@ func TestABranchThatChangedSinceTheScanIsSkipped(t *testing.T) {
 				beforeRefDelete = c.race
 			}
 			s := skipOf(t, it.Delete())
-			if s.ReasonCode != c.code || (c.code == CodeNewCommit && s.Head != next) || (c.code == CodeCheckedOut && s.Worktree != wt) {
+			if s.ReasonCode != c.code || (c.code == CodeNewCommit && (s.Head != next || s.HeadDate == nil)) || (c.code == CodeCheckedOut && s.Worktree != wt) {
 				t.Errorf("skip %+v", s)
 			}
 			if got := mustGit(t, repo, "rev-parse", "refs/heads/task"); got != c.at {

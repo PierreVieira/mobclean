@@ -54,4 +54,15 @@ struct PluralTests {
         #expect(text("pt-BR") { appString("\(1) safe to remove, \(2) to check") } == "1 seguro para remover, 2 para conferir")
         #expect(text("es") { appString("\(3) safe to remove, \(1) to check") } == "3 seguros para quitar, 1 para revisar")
     }
+
+    @Test func branches() {
+        #expect(text("en") { appString("\(1) local branches in \(2) repositories") } == "1 local branch in 2 repositories")
+        #expect(text("pt-BR") { appString("\(11) local branches in \(1) repositories") } == "11 branches locais em 1 repositório")
+        #expect(text("es") { appString("\(1) finished, \(7) for review") } == "1 terminada, 7 para revisar")
+        #expect(text("en") { appString("\(0) of \(1) branches deleted") } == "0 of 1 branch deleted")
+        #expect(text("pt-BR") { appString("\(2) for your review and \(1) kept.") } == "2 para sua revisão e 1 mantido.")
+        #expect(text("pt-BR") { appString("Delete \(1) branches?") } == "Apagar 1 branch?")
+        #expect(text("en") { appString("\("x") has \(1) commits that exist only on this Mac.") } == "x has 1 commit that exists only on this Mac.")
+        #expect(text("es") { appString("Show the \(3) kept branches") } == "Mostrar las 3 ramas conservadas")
+    }
 }

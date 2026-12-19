@@ -90,6 +90,7 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
     /// The section of the app this item is listed in.
     public var section: SidebarSection { SidebarSection(category: category, path: path) }
 
-    /// Whether the user can pick it for cleaning: KEEP items never go.
-    public var isSelectable: Bool { verdict != .keep }
+    /// Whether the user can pick it for cleaning: KEEP items never go, nor a branch whose
+    /// commit isn't known, since it couldn't be checked again before it goes.
+    public var isSelectable: Bool { verdict != .keep && !(isBranch && facts.head == nil) }
 }
