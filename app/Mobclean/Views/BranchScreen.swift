@@ -6,6 +6,9 @@ import SwiftUI
 /// They take no space, so nothing here shows a size.
 struct BranchScreen: View {
     @Environment(AppModel.self) private var model
+    /// Missing where only this screen is drawn (renders).
+    @Environment(OnboardingModel.self) private var onboarding: OnboardingModel?
+    @State private var gitHub: GitHubStatus?
     @State private var filter: Verdict?
     @State private var showsKept = false
 
@@ -34,6 +37,7 @@ struct BranchScreen: View {
             }
         }
         .navigationTitle(Text(SidebarSection.branches.titleResource))
+        .task(id: model.report?.finishedAt) { gitHub = await model.scanner.gitHubStatus() }
     }
 
     private func empty(_ summary: BranchSummary) -> some View {
@@ -59,7 +63,7 @@ struct BranchScreen: View {
         return VStack(spacing: 0) {
             header
             Divider()
-            if model.branchesLackPullRequests { noGitHub }
+            if let gap = model.pullRequestGap(gitHub: gitHub, hasToken: onboarding?.signIn == .signedIn) { noPullRequests(gap) }
             HStack(spacing: 0) {
                 Group {
                     if items.isEmpty {
@@ -115,14 +119,16 @@ struct BranchScreen: View {
         .padding(.horizontal, 20).padding(.vertical, 14)
     }
 
-    private var noGitHub: some View {
+    private func noPullRequests(_ gap: PullRequestGap) -> some View {
         HStack(spacing: 14) {
             Image(systemName: "exclamationmark.triangle").font(.title3).foregroundStyle(.orange)
-            Text("mobclean can’t see your pull requests.").bold()
+            (gap == .notConnected ? Text("mobclean can’t see your pull requests.") : Text("mobclean couldn’t read the pull requests of some repositories.")).bold()
                 + Text(verbatim: " ") + Text("A squash-merged branch looks the same as unmerged work, so those are left for you to review.")
             Spacer()
-            OpenSettingsButton(pane: .gitHub) { Text("Connect GitHub…") }.buttonStyle(.glassProminent)
-                .accessibilityIdentifier("branches.connectGitHub")
+            if gap == .notConnected {
+                OpenSettingsButton(pane: .gitHub) { Text("Connect GitHub…") }.buttonStyle(.glassProminent)
+                    .accessibilityIdentifier("branches.connectGitHub")
+            }
         }
         .padding(14)
         .background(.orange.opacity(0.15), in: .rect(cornerRadius: 16))
@@ -155,7 +161,7 @@ private struct BranchRow: View {
                     VerdictPill(verdict: item.verdict)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name).fontWeight(.semibold).lineLimit(1)
-                        Text(verbatim: BranchText.short(item, keeps: model.preferences?.alwaysKeepPattern(for: item.name)) + " · " + item.repositoryName)
+                        Text(verbatim: BranchText.short(item, keeps: model.alwaysKeepPattern(for: item)) + " · " + item.repositoryName)
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
@@ -179,7 +185,7 @@ private struct BranchDetailPane: View {
     let item: Item
 
     var body: some View {
-        let keeps = model.preferences?.alwaysKeepPattern(for: item.name)
+        let keeps = model.alwaysKeepPattern(for: item)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -188,8 +194,7 @@ private struct BranchDetailPane: View {
                     Text(item.facts.repo ?? item.path).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                         .textSelection(.enabled)
                 }
-                Text(BranchText.why(item, keeps: keeps)).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 14))
+                Text(BranchText.why(item, keeps: keeps)).factCard()
                     .accessibilityIdentifier("detail.why")
                 if let warning = BranchText.warning(item) {
                     (Text("Before you delete it: ").bold().foregroundStyle(.orange) + Text(warning))

@@ -12,8 +12,8 @@ public struct BranchSummary: Hashable, Sendable {
     public var all: Int { finished + review + kept }
     public var toTidy: Int { finished + review }
 
-    public init(_ report: ScanReport) {
-        let items = report.items(in: .branches)
+    /// `items` are branches.
+    init(_ items: [Item]) {
         finished = items.count { $0.verdict == .remove }
         review = items.count { $0.verdict == .review }
         kept = items.count { $0.verdict == .keep }
@@ -24,7 +24,7 @@ public struct BranchSummary: Hashable, Sendable {
 }
 
 extension AppModel {
-    public var branchSummary: BranchSummary? { report.map(BranchSummary.init) }
+    public var branchSummary: BranchSummary? { report?.branches }
 
     /// The user wants finished branches looked for.
     public var findsBranches: Bool { preferences?.findBranches ?? true }
@@ -32,11 +32,44 @@ extension AppModel {
     /// The last scan looked for them: without it, an empty list says nothing.
     public var branchesWereScanned: Bool { !(lastScanOptions?.noBranches ?? false) }
 
-    /// mobclean couldn't read a repository's pull requests, so a branch that was squash
-    /// merged can't be told from unmerged work.
-    public var branchesLackPullRequests: Bool {
-        // With no remote there is no pull request to see: connecting GitHub wouldn't help.
-        items(in: .branches).contains { $0.reasonCode == "merge_unknown" && $0.facts.onRemote != nil }
+    /// Why a squash-merged branch can't be told from unmerged work in some repository; nil
+    /// when every one's pull requests were read. `gitHub` is the GitHub CLI's status (nil:
+    /// not known yet) and `hasToken` whether the user signed in from the app.
+    public func pullRequestGap(gitHub: GitHubStatus?, hasToken: Bool) -> PullRequestGap? {
+        // With no remote there is no pull request to see.
+        guard items(in: .branches).contains(where: { $0.reasonCode == "merge_unknown" && $0.facts.onRemote != nil }) else { return nil }
+        let connected = switch preferences?.gitHub ?? .cli {
+        case .none: false
+        case .browser: hasToken
+        case .cli: report?.problems.contains { $0.code == "gh_missing" } != true && gitHub?.signedIn != false
+        }
+        return connected ? .unreadable : .notConnected
+    }
+
+    /// The entry of the always keep list that keeps this branch, when that is why it is kept.
+    public func alwaysKeepPattern(for item: Item) -> String? {
+        item.reasonCode == "always_keep" ? preferences?.alwaysKeepPattern(for: item.name) : nil
+    }
+}
+
+/// Why pull requests couldn't be read.
+public enum PullRequestGap: Hashable, Sendable {
+    /// GitHub isn't connected: connecting it fixes it.
+    case notConnected
+    /// It is, but a repository's couldn't be read: not on GitHub, no access, or offline.
+    case unreadable
+}
+
+extension Sequence where Element == Item {
+    /// Whether these are branches, which free nothing and have sheets of their own.
+    var hasBranches: Bool { contains(where: \.isBranch) }
+
+    /// What one clean may take of these: no KEEP item, and never branches together with
+    /// what takes space, which go first.
+    var cleanable: [Item] {
+        let picked = filter(\.isSelectable)
+        let sized = picked.filter { !$0.isBranch }
+        return sized.isEmpty ? picked : sized
     }
 }
 
@@ -51,7 +84,22 @@ public enum BranchPattern {
 }
 
 /// How long ago a branch got its last commit, short: "Today", "7 days", "4 months".
+@MainActor
 public enum BranchAge {
+    /// Making a formatter is slow, and a list asks for one per row.
+    private static var formatters: [String: DateComponentsFormatter] = [:]
+
+    private static func formatter(_ calendar: Calendar, _ unit: NSCalendar.Unit) -> DateComponentsFormatter {
+        let key = "\(calendar.identifier) \(AppLocale.current.identifier) \(unit.rawValue)"
+        if let cached = formatters[key] { return cached }
+        let f = DateComponentsFormatter()
+        f.calendar = calendar
+        f.unitsStyle = .full
+        f.allowedUnits = unit
+        formatters[key] = f
+        return f
+    }
+
     public static func string(_ date: Date, now: Date = .now, calendar base: Calendar = .current) -> String {
         var calendar = base
         calendar.locale = AppLocale.current
@@ -59,17 +107,13 @@ public enum BranchAge {
         if days <= 0 { return kitString("Today") }
         if days == 1 { return kitString("Yesterday") }
         let unit: NSCalendar.Unit = days < 14 ? .day : days < 30 ? .weekOfMonth : days < 365 ? .month : .year
-        let f = DateComponentsFormatter()
-        f.calendar = calendar
-        f.unitsStyle = .full
-        f.allowedUnits = unit
         let count: DateComponents = switch unit {
         case .day: DateComponents(day: days)
         case .weekOfMonth: DateComponents(weekOfMonth: days / 7)
         case .month: DateComponents(month: min(11, days / 30))
         default: DateComponents(year: days / 365)
         }
-        return f.string(from: count) ?? ""
+        return formatter(calendar, unit).string(from: count) ?? ""
     }
 }
 

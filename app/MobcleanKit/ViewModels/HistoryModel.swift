@@ -45,7 +45,8 @@ public struct HistoryGroup: Hashable, Sendable, Identifiable {
             if restoredLocally.contains(r.id) { return true }
             if r.device != nil { return recreated.contains { $0.time > r.time && $0.name == r.name } }
             if let ref = r.backupRef { return restored.contains { $0.backupRef == ref } }
-            return restored.contains { $0.time > r.time && $0.name == r.name }
+            // A branch restored under a worktree's name doesn't bring its folder back.
+            return restored.contains { $0.time > r.time && $0.name == r.name && $0.isBranch == r.isBranch }
         }
         var groups: [HistoryGroup] = []
         for r in removals {
@@ -99,6 +100,8 @@ public struct RestoreFailure: Hashable, Sendable {
     public var log: String
     /// The folder the failed attempt used, so a retry keeps it.
     public var path: String?
+    /// The branch name it asked for, so a retry starts from it.
+    public var branch: String?
 
     public init(message: String, log: String = "", path: String? = nil) {
         self.message = message
@@ -113,8 +116,9 @@ public struct RestoreFailure: Hashable, Sendable {
         }
     }
 
-    @MainActor public init(_ error: Error, path: String?) {
+    @MainActor public init(_ error: Error, path: String?, branch: String? = nil) {
         self.init(message: AppModel.message(error), log: AppModel.log(error), path: path)
+        self.branch = branch
         guard case .restoreRefused(let code, _, let existing)? = error as? ScannerError else { return }
         switch (code, existing) {
         case ("branch_exists", let existing?): kind = .branchExists(existing)
@@ -147,13 +151,14 @@ extension AppModel {
             if r.warning != nil { restoredLocally.insert(record.id) }
             if record.isBranch {
                 restoredBranch = r
+                branchesRestoredNow.insert(record.id)
                 listRestored(r, of: record)
                 historyAction = .idle
             } else {
                 historyAction = .restored(record, r)
             }
         } catch {
-            historyAction = .restoreFailed(record, RestoreFailure(error, path: path))
+            historyAction = .restoreFailed(record, RestoreFailure(error, path: path, branch: branch))
         }
         await refreshDiskAndHistory()
     }
@@ -200,8 +205,9 @@ extension AppModel {
 
     /// The last scan, or a restore since, lists a branch at this deleted one's commit:
     /// there is nothing to bring back. Being restored once isn't enough, since the branch
-    /// may be gone again.
+    /// may be gone again. Before any scan, only a restore since the app opened is known.
     public func isListedNow(_ record: HistoryRecord) -> Bool {
+        guard report != nil else { return branchesRestoredNow.contains(record.id) }
         guard let head = record.head else { return false }
         return items(in: .branches).contains { $0.facts.head == head && ($0.facts.repo ?? $0.path) == (record.repo ?? record.path) }
     }

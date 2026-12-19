@@ -146,8 +146,7 @@ struct ItemDetailPane: View {
                     Text(item.path).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                         .textSelection(.enabled)
                 }
-                Text(ReasonText.why(item)).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 14))
+                Text(ReasonText.why(item)).factCard()
                     .accessibilityIdentifier("detail.why")
                 if let warning = ReasonText.warning(item) {
                     (Text("Before you remove it: ").bold().foregroundStyle(.orange) + Text(warning))

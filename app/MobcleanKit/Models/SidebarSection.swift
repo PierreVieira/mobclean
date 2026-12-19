@@ -59,6 +59,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
 
     /// Branches with no worktree.
     public static let branchCategory = "Git branches"
+    static func isBranch(_ category: String) -> Bool { category == branchCategory }
 
     /// SF Symbol of the section.
     public var symbol: String {

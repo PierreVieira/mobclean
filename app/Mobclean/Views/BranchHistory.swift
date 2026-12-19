@@ -73,9 +73,7 @@ struct ConfirmRestoreBranch: View {
                 .foregroundStyle(.secondary)
         }
         .containerID("restoreBranch.confirm")
-        FactCard {
-            FactGrid(rows: facts)
-        }
+        FactGrid(rows: facts).factCard()
         HStack {
             Spacer()
             Button("Cancel") { model.dismissHistoryAction() }.keyboardShortcut(.cancelAction)
@@ -130,9 +128,8 @@ struct RestoreBranchFailed: View {
             }
         }
         if let existing {
-            FactCard {
-                FactGrid(rows: [("Commit to restore", shortCommit(record.head ?? "—")), ("Existing branch is at", shortCommit(existing.head))])
-            }
+            FactGrid(rows: [("Commit to restore", shortCommit(record.head ?? "—")), ("Existing branch is at", shortCommit(existing.head))])
+                .factCard()
         }
         HStack {
             Spacer()
@@ -147,7 +144,7 @@ struct RestoreBranchFailed: View {
             }
         }
         .controlSize(.large)
-        .onAppear { name = (existing?.branch ?? record.name) + "-restored" }
+        .onAppear { name = failure.branch ?? record.name + "-restored" }
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -215,12 +212,10 @@ struct DeleteCopiesFailed: View {
     }
 }
 
-private struct FactCard<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content
-            .padding(12)
+extension View {
+    /// The quiet card facts and explanations are on.
+    func factCard() -> some View {
+        padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 14))
     }

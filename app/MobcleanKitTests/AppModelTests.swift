@@ -452,7 +452,7 @@ struct AppModelTests {
         await model.scan()
         #expect(model.lastScanOptions == ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"]))
         await model.clean([model.safeItems[0]])
-        #expect(await stub.cleanOptions == [ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"], noFetch: true)])
+        #expect(await stub.cleanOptions == [ScanOptions(scanDirs: ["/p"], devicePrefixes: ["App_"], noFetch: true, noBranches: true)])
     }
 
     @Test func cancelPutsBackAFailedState() async throws {

@@ -208,7 +208,7 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     /// A deleted branch's saved commit is still there.
     public var restorable: Bool?
 
-    public var isBranch: Bool { category == SidebarSection.branchCategory }
+    public var isBranch: Bool { SidebarSection.isBranch(category) }
     /// What `restore` is told: a branch can be deleted more than once, so its saved
     /// commit names which deletion.
     public var restoreID: String { isBranch ? backupRef ?? itemID : itemID }

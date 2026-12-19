@@ -12469,6 +12469,22 @@
         }
       }
     },
+    "A branch’s name has no spaces.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El nombre de una rama no tiene espacios."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O nome de um branch não tem espaços."
+          }
+        }
+      }
+    },
     "A deleted branch stays saved in its repository, under refs/mobclean, until you delete its saved copy here.": {
       "localizations": {
         "es": {
@@ -13457,6 +13473,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Já não existe mais."
+          }
+        }
+      }
+    },
+    "It is already in the list.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya está en la lista."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já está na lista."
           }
         }
       }
@@ -14769,6 +14801,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "O mobclean não vê seus pull requests."
+          }
+        }
+      }
+    },
+    "mobclean couldn’t read the pull requests of some repositories.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean no pudo leer los pull requests de algunos repositorios."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean não conseguiu ler os pull requests de alguns repositórios."
           }
         }
       }

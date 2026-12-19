@@ -92,7 +92,7 @@ extension Item {
     }
 
     /// A local branch with no worktree: it takes no space, and goes only by its own delete.
-    public var isBranch: Bool { category == SidebarSection.branchCategory }
+    public var isBranch: Bool { SidebarSection.isBranch(category) }
 
     /// What `clean --id` gets. A branch is named with the commit the user saw, so one
     /// that got another since the scan is kept.

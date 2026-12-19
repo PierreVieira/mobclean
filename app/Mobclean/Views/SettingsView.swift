@@ -278,14 +278,20 @@ struct AlwaysKeepEditor: View {
                     .labelsHidden().textFieldStyle(.roundedBorder)
                     .onSubmit(add)
                     .accessibilityIdentifier("alwaysKeep.field")
-                Button("Add", action: add).disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Add", action: add).disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || issue != nil)
                     .accessibilityIdentifier("alwaysKeep.add")
+            }
+            if let issue {
+                Text(issue == .hasSpaces ? "A branch’s name has no spaces." : "It is already in the list.")
+                    .font(.caption).foregroundStyle(.orange)
+                    .accessibilityIdentifier("alwaysKeep.issue")
             }
             HStack {
                 Button("Restore Defaults") { prefs.alwaysKeepBranches = Preferences.defaultAlwaysKeep }.buttonStyle(.link)
                     .disabled(prefs.alwaysKeepBranches == Preferences.defaultAlwaysKeep)
                 Spacer()
                 Button("Done") { add(); done() }.keyboardShortcut(.defaultAction).buttonStyle(.glassProminent)
+                    .disabled(issue != nil)
                     .accessibilityIdentifier("alwaysKeep.done")
             }
         }
@@ -293,6 +299,8 @@ struct AlwaysKeepEditor: View {
         .frame(width: 460)
         .containerID("alwaysKeep.editor")
     }
+
+    private var issue: Preferences.AlwaysKeepIssue? { prefs.alwaysKeepIssue(draft) }
 
     private func add() {
         if prefs.addAlwaysKeep(draft) { draft = "" }

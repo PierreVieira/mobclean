@@ -244,9 +244,18 @@ public final class Preferences {
     @discardableResult
     public func addAlwaysKeep(_ raw: String) -> Bool {
         let p = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !p.isEmpty, !p.contains(where: \.isWhitespace), !alwaysKeepBranches.contains(p) else { return false }
+        guard !p.isEmpty, alwaysKeepIssue(p) == nil else { return false }
         alwaysKeepBranches.append(p)
         return true
+    }
+
+    /// Why a name or pattern can't be added.
+    public enum AlwaysKeepIssue: Sendable { case hasSpaces, alreadyListed }
+
+    public func alwaysKeepIssue(_ raw: String) -> AlwaysKeepIssue? {
+        let p = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if p.contains(where: \.isWhitespace) { return .hasSpaces }
+        return alwaysKeepBranches.contains(p) ? .alreadyListed : nil
     }
 
     public func removeAlwaysKeep(_ p: String) { alwaysKeepBranches.removeAll { $0 == p } }

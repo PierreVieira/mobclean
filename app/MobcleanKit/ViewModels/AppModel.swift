@@ -72,6 +72,8 @@ public final class AppModel {
     public internal(set) var historyAction: HistoryAction = .idle
     /// The branch restored last: History says it is back, above the list.
     public internal(set) var restoredBranch: RestoreResult?
+    /// Deleted branches restored since the app opened, by record id.
+    var branchesRestoredNow: Set<String> = []
     /// An update's notes, when one was found: What's New shows them.
     public var whatsNew: ReleaseNotes?
     /// The item shown in the detail pane, per section.
@@ -186,7 +188,9 @@ public final class AppModel {
 
     /// One line per category while scanning: done, running or waiting.
     public var scanSteps: [SectionStep] {
-        let current = scanSectionsReached.last
+        // Branches take no space, so they have no step here: theirs shows as the worktrees'.
+        let reached = scanSectionsReached.last
+        let current = reached == .branches && !scanSectionsReached.contains(.worktrees) ? .worktrees : reached
         let progress: ScanProgress? = if case .scanning(let p) = scanState { p } else { nil }
         return SidebarSection.sized.filter { $0 != .agent }.map { s in
             if s == current {
@@ -259,9 +263,7 @@ public final class AppModel {
 
     /// Starts removing exactly these items. KEEP items never go.
     public func startClean(_ items: [Item]) {
-        // Branches and what takes space never go in one clean: each has its own sheet.
-        let branches = items.first?.isBranch ?? false
-        let picked = items.filter { $0.isSelectable && $0.isBranch == branches }.sorted { ($0.bytes, $1.name) > ($1.bytes, $0.name) }
+        let picked = items.cleanable.sorted { ($0.bytes, $1.name) > ($1.bytes, $0.name) }
         guard !picked.isEmpty, canClean else { return }
         scanJustFinished = false
         let stop = ProcessInterrupt()
@@ -313,6 +315,8 @@ public final class AppModel {
         // again, with the folders and prefixes the scan used.
         var opts = lastScanOptions ?? effectiveOptions
         opts.noFetch = true
+        // Only deleting branches needs them read again.
+        opts.noBranches = !start.items.hasBranches
         // What the sheet said about branches is what happens: today's choice.
         opts.keepBranches = effectiveOptions.keepBranches
         // A branch the user chose to always keep since the scan is kept.
@@ -456,7 +460,7 @@ public final class AppModel {
 
     /// Asks the main window to confirm cleaning these items.
     public func requestCleanConfirmation(of items: [Item]) {
-        let picked = items.filter(\.isSelectable)
+        let picked = items.cleanable
         guard !picked.isEmpty, canClean else { return }
         scanJustFinished = false
         pendingConfirmation = picked

@@ -60,7 +60,7 @@ public struct CleanProgress: Hashable, Sendable {
     }
 
     /// These are branches: they free nothing and have a sheet of their own.
-    public var isBranches: Bool { items.contains(where: \.isBranch) }
+    public var isBranches: Bool { items.hasBranches }
     public var current: Item? { items.first { $0.id == currentID } }
     public var doneCount: Int { outcomes.count }
     public var totalBytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
@@ -150,7 +150,7 @@ public struct CleanSummary: Hashable, Sendable {
     }
 
     /// These were branches: they free nothing and have a sheet of their own.
-    public var isBranches: Bool { items.contains(where: \.isBranch) }
+    public var isBranches: Bool { items.hasBranches }
 
     /// Branches left alone, with what changed since the scan.
     public var skippedBranches: [(item: Item, skip: CleanResult.Skipped)] {

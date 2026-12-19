@@ -67,9 +67,40 @@ struct BranchTests {
         let s = try #require(model.branchSummary)
         #expect(s.finished == 5 && s.review == 3 && s.kept == 4 && s.all == 12 && s.toTidy == 8)
         #expect(s.repositories == 2 && s.repositoriesToTidy == 2)
-        #expect(model.findsBranches && model.branchesWereScanned && !model.branchesLackPullRequests)
-        #expect(try await scanned("branches-no-github").0.branchesLackPullRequests)
+        #expect(model.findsBranches && model.branchesWereScanned && model.pullRequestGap(gitHub: nil, hasToken: false) == nil)
         #expect(try await scanned("branches-none").0.branchSummary?.toTidy == 0)
+    }
+
+    @Test func whyPullRequestsAreMissing() async throws {
+        let signedIn = GitHubStatus(installed: true, signedIn: true), signedOut = GitHubStatus(installed: true, signedIn: false)
+        // gh isn't installed, whatever its status says.
+        #expect(try await scanned("branches-no-github").0.pullRequestGap(gitHub: signedIn, hasToken: false) == .notConnected)
+        var r = try report("branches-no-github")
+        r.problems = []
+        let prefs = freshPreferences()
+        let stub = StubScanner()
+        await stub.set(scan: .success(r))
+        let model = AppModel(scanner: stub, preferences: prefs)
+        await model.scan()
+        // Connected: a repository that isn't on GitHub, or no network.
+        #expect(model.pullRequestGap(gitHub: signedIn, hasToken: false) == .unreadable)
+        #expect(model.pullRequestGap(gitHub: nil, hasToken: false) == .unreadable)
+        #expect(model.pullRequestGap(gitHub: signedOut, hasToken: false) == .notConnected)
+        prefs.gitHub = .browser
+        #expect(model.pullRequestGap(gitHub: nil, hasToken: true) == .unreadable && model.pullRequestGap(gitHub: signedIn, hasToken: false) == .notConnected)
+        prefs.gitHub = .none
+        #expect(model.pullRequestGap(gitHub: signedIn, hasToken: true) == .notConnected)
+    }
+
+    @Test func theBranchesPhaseShowsAsTheWorktrees() async throws {
+        let stub = StubScanner()
+        await stub.holdNextScan()
+        let model = AppModel(scanner: stub)
+        model.startScan()
+        try await eventually { await stub.isHolding }
+        model.receive(ScanProgress(phase: "branches"), generation: model.scanGeneration)
+        #expect(model.scanSteps.filter { $0.status == .running }.map(\.section) == [.worktrees])
+        await stub.release()
     }
 
     @Test func unlistedBranchesAreAProblemThatCantBeIgnored() {
@@ -83,8 +114,12 @@ struct BranchTests {
         let (model, stub) = try await scanned()
         let branches = model.checkedItems(in: .branches)
         await stub.holdNextClean()
-        // What takes space is never in a branches' clean.
-        model.startClean(branches + model.safeItems)
+        // Mixed, the sheet and the clean take the same ones: what takes space.
+        #expect((branches + model.safeItems).cleanable == model.safeItems)
+        model.requestCleanConfirmation(of: branches + model.safeItems)
+        #expect(model.confirmation?.isBranches == false && model.confirmation?.items.count == 8)
+        model.closeCleanSheet()
+        model.startClean(branches)
         try await eventually { await stub.isHolding }
         #expect(model.menuBarState == .normal && model.isCleaning && !model.canClean)
         await stub.release()
@@ -94,6 +129,10 @@ struct BranchTests {
         #expect(model.items(in: .branches).count == 7 && model.items(in: .worktrees).count == 7)
         guard case .finished(let s) = model.cleanState else { Issue.record("not finished"); return }
         #expect(s.isBranches && s.removedCount == 5 && model.showsCleanSheet)
+        await model.clean(Array(model.safeItems.prefix(1)))
+        // Only deleting branches reads them again.
+        #expect(await stub.cleanOptions.map(\.noBranches) == [false, true])
+        model.closeCleanSheet()
         #expect(model.menuBarState == .normal)
     }
 
@@ -153,6 +192,7 @@ struct BranchTests {
         #expect(kept.verdict == .keep && kept.reasonCode == "always_keep" && !model.isChecked(kept))
         #expect(prefs.alwaysKeepBranches == ["main", "develop", "release/*", "fix/streak-milestone"])
         #expect(prefs.alwaysKeepPattern(for: "release/1.4") == "release/*" && prefs.alwaysKeepPattern(for: "x") == nil)
+        #expect(model.alwaysKeepPattern(for: kept) == "fix/streak-milestone" && model.alwaysKeepPattern(for: item) == nil)
         #expect(model.scanState == .finished(model.report!))
         // The scan ran before: the clean is told anyway.
         await model.clean(Array(model.checkedItems(in: .branches).prefix(1)))
@@ -176,6 +216,7 @@ struct BranchTests {
         let o = p.scanOptions
         #expect(!o.noBranches && o.branchIdle == nil && o.alwaysKeep == nil)
         #expect(!p.addAlwaysKeep("  ") && !p.addAlwaysKeep("a b") && !p.addAlwaysKeep("main") && p.addAlwaysKeep(" hotfix/* "))
+        #expect(p.alwaysKeepIssue("a b") == .hasSpaces && p.alwaysKeepIssue(" main ") == .alreadyListed && p.alwaysKeepIssue("") == nil)
         p.removeAlwaysKeep("develop")
         p.branchIdleDays = 30
         p.findBranches = false
@@ -212,6 +253,9 @@ struct BranchTests {
         #expect(groups[0].savedCopies.map(\.name) == ["a", "b"] && groups[0].wasBroughtBack(groups[0].removed[1]))
         #expect(groups[0].backups.isEmpty && groups[0].canRestore && groups[0].counts.map(\.section) == [.branches])
         #expect(groups[1].backups.count == 1 && groups[1].canRestore)
+        // A branch restored under a removed worktree's name doesn't bring the worktree back.
+        let folder = HistoryRecord(time: Date(timeIntervalSince1970: 1_700_000_000), itemID: "w2", category: "Git worktrees", name: "b")
+        #expect(HistoryGroup.groups([back, folder])[0].broughtBack.isEmpty)
     }
 
     @Test func historyRecords() throws {
@@ -241,6 +285,15 @@ struct BranchTests {
         #expect(model.restoredBranch == nil)
     }
 
+    @Test func restoreBeforeAnyScan() async {
+        let stub = StubScanner()
+        await stub.set(restore: .success(RestoreResult(name: "x", id: "new", path: "/r/app", repo: "/r/app", branch: "x")))
+        let model = AppModel(scanner: stub)
+        #expect(!model.isListedNow(record("x")))
+        await model.restore(record("x"))
+        #expect(model.isListedNow(record("x")))
+    }
+
     @Test func restoreRefusals() async throws {
         let stdout = #"{"error":"a branch named x already exists","error_code":"branch_exists","existing":{"branch":"x","head":"92e9194a7","head_date":"2026-12-18T09:12:40Z"}}"#
         let cli = CLIScanner(locator: .fake, runner: FakeRunner(status: 1, stdout: stdout))
@@ -253,7 +306,10 @@ struct BranchTests {
         await stub.set(restore: .failure(refused))
         await model.restore(record("x"))
         guard case .restoreFailed(_, let f) = model.historyAction else { Issue.record("not failed"); return }
-        #expect(f.kind == .branchExists(existing))
+        #expect(f.kind == .branchExists(existing) && f.branch == nil)
+        await model.restore(record("x"), branch: "typed")
+        guard case .restoreFailed(_, let again) = model.historyAction else { Issue.record("not failed"); return }
+        #expect(again.branch == "typed")
         #expect(RestoreFailure(ScannerError.restoreRefused(code: "saved_copy_gone", message: "m", existing: nil), path: nil).kind == .savedCopyGone)
         #expect(RestoreFailure(ScannerError.restoreRefused(code: "new_code", message: "m", existing: nil), path: nil).kind == .other)
     }

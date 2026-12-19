@@ -77,6 +77,8 @@ public struct ScanReport: Hashable, Sendable {
     public var log: String = ""
     /// Items per section, sorted for showing: grouped once per report, not per render.
     private var bySection: [SidebarSection: [Item]] = [:]
+    /// The branches' figures, worked out with them.
+    public private(set) var branches = BranchSummary([])
 
     public init(items: [Item], problems: [ScanProblem] = [], finishedAt: Date = .now) {
         self.items = items
@@ -91,6 +93,7 @@ public struct ScanReport: Hashable, Sendable {
             func newest(_ i: Item) -> TimeInterval { -(i.facts.headDate?.timeIntervalSince1970 ?? 0) }
             return list.sorted { ($0.verdict, -$0.bytes, newest($0), $0.name) < ($1.verdict, -$1.bytes, newest($1), $1.name) }
         }
+        branches = BranchSummary(bySection[.branches] ?? [])
     }
 
     /// Decodes `scan --json`: an array of items (the documented contract), or an object
