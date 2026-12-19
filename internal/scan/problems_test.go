@@ -14,7 +14,7 @@ func TestFetchTimesOutAndKeepsGoing(t *testing.T) {
 	mustGit(t, repo, "config", "protocol.ext.allow", "always")
 	mustGit(t, repo, "remote", "set-url", "origin", "ext::sleep 30")
 	start := time.Now()
-	p := fetch(repo, 500*time.Millisecond)
+	p := fetch(nil, repo, 500*time.Millisecond)
 	if p == nil || p.Code != ProblemFetchTimeout || p.Repo != repo || len(p.Categories) != 1 || p.Categories[0] != CatWorktree {
 		t.Fatalf("problem %+v, want a fetch_timeout for the repository", p)
 	}
@@ -26,10 +26,10 @@ func TestFetchTimesOutAndKeepsGoing(t *testing.T) {
 func TestFetchThatFailsIsAProblemToo(t *testing.T) {
 	repo := newRepo(t)
 	mustGit(t, repo, "remote", "set-url", "origin", t.TempDir()+"/no-such-remote.git")
-	if p := fetch(repo, time.Minute); p == nil || p.Code != ProblemFetchFailed {
+	if p := fetch(nil, repo, time.Minute); p == nil || p.Code != ProblemFetchFailed {
 		t.Fatalf("problem %+v, want fetch_failed", p)
 	}
-	if p := fetch(newRepo(t), time.Minute); p != nil {
+	if p := fetch(nil, newRepo(t), time.Minute); p != nil {
 		t.Fatalf("a working fetch is no problem: %+v", p)
 	}
 }
@@ -40,14 +40,14 @@ func TestFetchThatFailsIsAProblemToo(t *testing.T) {
 func TestFetchSkipsARepositoryWithoutOrigin(t *testing.T) {
 	repo := newRepo(t)
 	mustGit(t, repo, "remote", "remove", "origin")
-	if p := fetch(repo, time.Minute); p != nil {
+	if p := fetch(nil, repo, time.Minute); p != nil {
 		t.Fatalf("problem %+v, want none: there is no origin to fetch", p)
 	}
 	mustGit(t, repo, "remote", "add", "upstream", t.TempDir()+"/no-such-remote.git")
-	if p := fetch(repo, time.Minute); p != nil {
+	if p := fetch(nil, repo, time.Minute); p != nil {
 		t.Fatalf("problem %+v, want none: only origin is fetched", p)
 	}
-	if probs := fetchAll([]string{repo}, time.Minute, nil); len(probs) != 0 {
+	if probs := fetchAll([]string{repo}, Options{FetchTimeout: time.Minute}); len(probs) != 0 {
 		t.Fatalf("problems %+v, want none", probs)
 	}
 }
@@ -58,7 +58,7 @@ func TestFetchOfABrokenRepositoryIsStillAProblem(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(repo, ".git", "config"), []byte("[broken"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if p := fetch(repo, time.Minute); p == nil || p.Code != ProblemFetchFailed {
+	if p := fetch(nil, repo, time.Minute); p == nil || p.Code != ProblemFetchFailed {
 		t.Fatalf("problem %+v, want fetch_failed", p)
 	}
 }
@@ -82,7 +82,7 @@ func TestFetchAllRunsTogetherAndKeepsTheOrder(t *testing.T) {
 		repos = append(repos, repo)
 	}
 	start := time.Now()
-	probs := fetchAll(repos, time.Second, nil)
+	probs := fetchAll(repos, Options{FetchTimeout: time.Second})
 	if took := time.Since(start); took > 2500*time.Millisecond {
 		t.Fatalf("took %s: three timeouts one after the other, not together", took)
 	}

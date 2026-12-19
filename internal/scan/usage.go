@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"context"
 	"io/fs"
 	"path/filepath"
 	"syscall"
@@ -102,10 +103,13 @@ func freedTogether(sets ...*usage) int64 {
 	return total
 }
 
-// measureUsage walks a folder (or file) without following links.
-func measureUsage(root string) *usage {
+// measureUsage walks a folder (or file) without following links, until ctx is done.
+func measureUsage(ctx context.Context, root string) *usage {
 	u := newUsage()
 	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if ctx.Err() != nil {
+			return fs.SkipAll
+		}
 		if err != nil {
 			return nil
 		}

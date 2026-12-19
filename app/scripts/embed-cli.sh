@@ -10,7 +10,11 @@ set -euo pipefail
 repo="$(cd "$SRCROOT/.." && pwd)"
 dest="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
 work="$DERIVED_FILE_DIR/mobclean-cli"
-mkdir -p "$dest" "$work"
+resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+mkdir -p "$dest" "$work" "$resources"
+
+# The licenses of the Go modules inside the CLI go with it.
+cp "$repo/THIRD_PARTY_LICENSES.md" "$resources/"
 
 # An app started from Xcode gets a short PATH; look where Go usually is.
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/usr/local/go/bin"

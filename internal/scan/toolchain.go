@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"context"
 	"github.com/PierreVieira/mobclean/internal/gitx"
 	"os"
 	"path/filepath"
@@ -20,7 +21,7 @@ func scanToolchain(repos []string, procs ProcessIndex, opts Options, now time.Ti
 	items = append(items, scanStudioVersions()...)
 	items = append(items, scanSystemImages(note)...)
 	discover := func() []string {
-		dirs := discoverGradleProjects()
+		dirs := discoverGradleProjects(opts.Context)
 		if len(dirs) == 0 && spotlightOff() {
 			note(Problem{Code: ProblemSpotlightOff, Categories: []Category{CatToolchain},
 				Message: "Spotlight indexing is off on the startup disk: only the scanned repositories count as using a Gradle version, so a version another project uses may be listed (turn it on with sudo mdutil -i on /)"})
@@ -247,11 +248,11 @@ func fileExists(path string) bool {
 // discoverGradleProjects asks Spotlight for every Gradle wrapper on the Mac, so
 // a version counts as used when any project uses it, not only a scanned one.
 // Nil when Spotlight cannot answer (not macOS, indexing off).
-func discoverGradleProjects() []string {
+func discoverGradleProjects(ctx context.Context) []string {
 	if !gitx.HasCommand("mdfind") {
 		return nil
 	}
-	out, err := gitx.Run("", nil, "mdfind", "kMDItemFSName == 'gradle-wrapper.properties'")
+	out, err := gitx.RunContext(ctx, "", 0, "mdfind", "kMDItemFSName == 'gradle-wrapper.properties'")
 	if err != nil {
 		return nil
 	}

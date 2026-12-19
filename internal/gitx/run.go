@@ -49,9 +49,21 @@ func RunTimeout(dir string, timeout time.Duration, name string, args ...string) 
 	return run(runOpts{timeout: timeout}, dir, nil, name, args...)
 }
 
+// RunContext is RunTimeout that also stops the command, and what it started,
+// once ctx is done. A nil ctx is never done: it is then RunTimeout as it is, and
+// with no timeout the command stays in the terminal's group, where Ctrl-C
+// reaches it.
+func RunContext(ctx context.Context, dir string, timeout time.Duration, name string, args ...string) (string, error) {
+	if ctx == nil {
+		return RunTimeout(dir, timeout, name, args...)
+	}
+	return run(runOpts{ctx: ctx, timeout: timeout}, dir, nil, name, args...)
+}
+
 type runOpts struct {
 	shielded bool
 	timeout  time.Duration
+	ctx      context.Context // nil: nothing but the timeout stops it
 }
 
 // shieldedGroup is the process group of the shielded command running now, 0
@@ -69,6 +81,10 @@ func SignalShielded(sig syscall.Signal) {
 
 func run(o runOpts, dir string, env []string, name string, args ...string) (string, error) {
 	ctx := context.Background()
+	if o.ctx != nil {
+		ctx = o.ctx
+	}
+	stoppable := o.timeout > 0 || o.ctx != nil
 	if o.timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, o.timeout)
@@ -76,11 +92,11 @@ func run(o runOpts, dir string, env []string, name string, args ...string) (stri
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
-	ownGroup := o.shielded || o.timeout > 0
+	ownGroup := o.shielded || stoppable
 	if ownGroup {
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	}
-	if o.timeout > 0 {
+	if stoppable {
 		// With Setpgid, the group's id is the child's pid.
 		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
 		cmd.WaitDelay = 2 * time.Second
@@ -100,7 +116,7 @@ func run(o runOpts, dir string, env []string, name string, args ...string) (stri
 		if o.shielded {
 			shieldedGroup.Store(0)
 		}
-		if o.timeout > 0 && ctx.Err() != nil {
+		if stoppable && ctx.Err() != nil {
 			// Why: whatever ignored SIGTERM, or outlived git, goes now.
 			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 		}

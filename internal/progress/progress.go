@@ -66,12 +66,16 @@ var Kinds = []string{PhaseStart, PhaseEnd, Measured, CleanStart, ItemStarted, It
 type Reporter struct {
 	mu     sync.Mutex
 	w      io.Writer
+	to     func(Event) // takes the events instead of w, when not nil
 	now    func() time.Time
 	broken bool // a write failed: the reader is gone, so stop writing
 }
 
 // New writes events to w.
 func New(w io.Writer) *Reporter { return &Reporter{w: w, now: time.Now} }
+
+// NewFunc gives events to f, one at a time, for a caller in the same process.
+func NewFunc(f func(Event)) *Reporter { return &Reporter{to: f, now: time.Now} }
 
 // Emit writes one event, stamped with the time. Safe from several goroutines.
 func (r *Reporter) Emit(e Event) {
@@ -86,6 +90,10 @@ func (r *Reporter) Emit(e Event) {
 		return
 	}
 	e.Time = r.now().UTC().Truncate(time.Second)
+	if r.to != nil {
+		r.to(e)
+		return
+	}
 	b, err := json.Marshal(e)
 	if err != nil {
 		return
