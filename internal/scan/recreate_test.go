@@ -82,7 +82,7 @@ func TestRecreatedKeepCanStillBeRemovedByID(t *testing.T) {
 	if targets, _ := Select([]*Item{it}, nil, true); len(targets) != 0 {
 		t.Fatal("a recreated device is never removed by a plain clean")
 	}
-	if targets, skipped := Select([]*Item{it}, []string{"new"}, false); len(targets) != 1 || len(skipped) != 0 {
+	if targets, skipped := Select([]*Item{it}, named(t, "new"), false); len(targets) != 1 || len(skipped) != 0 {
 		t.Fatal("naming it by --id removes it")
 	}
 }

@@ -117,7 +117,8 @@ mobclean clean --id 76e3f6c8e293@b0edce0  # a branch, only if it is still at tha
 | `--branch-idle 2160h` | List a branch with no PR for review once untouched this long (90 days); `0`: never. |
 | `--always-keep P` | Branches never to suggest (repeatable; `*` is any text). Replaces the default: `main`, `develop`, `release/*`. |
 | `--all` | Also list devices and DerivedData that are kept, and branches checked out in a worktree. |
-| `--id ID` | `clean`: remove exactly this item, by the `id` a scan printed (repeatable, or comma-separated). The only way to delete a branch; `ID@COMMIT` skips it if it has a new commit. See [Scripts and apps](#scripts-and-apps). |
+| `--id ID` | `clean`: remove exactly this item, by the `id` a scan printed (repeatable, or comma-separated). The only way to delete a branch; `ID@COMMIT` skips it if it has a new commit. `ID=VERDICT:REASON_CODE` skips the item if its verdict or reason changed since you saw it. See [Scripts and apps](#scripts-and-apps). |
+| `--agent NAME` | `clean`: record in the history which AI agent asked. Every `--id` must then say what was approved, as `ID=VERDICT:REASON_CODE`. |
 | `--fetch-timeout 60s` | Stop a repository's `git fetch` when it takes longer than this, and go on with the last fetch. Repositories are fetched four at a time. With a limit, the fetch can't ask for a password on the terminal: use an ssh agent or a credential helper. `0`: no limit. |
 | `--no-discover` | Count only the scanned repositories as Gradle users, not every project Spotlight finds. |
 

@@ -102,10 +102,11 @@ const (
 	CodeKept         ReasonCode = "kept"
 	CodeNotRemovable ReasonCode = "not_removable"
 	CodeNewCommit    ReasonCode = "new_commit"
+	CodeChanged      ReasonCode = "changed"
 )
 
 // SkipCodes lists every code of a skipped id.
-var SkipCodes = []ReasonCode{CodeNotFound, CodeKept, CodeNotRemovable, CodeNewCommit, CodeCheckedOut}
+var SkipCodes = []ReasonCode{CodeNotFound, CodeKept, CodeNotRemovable, CodeNewCommit, CodeCheckedOut, CodeChanged}
 
 // codeVerdicts is the verdict each code always comes with (before a
 // downgrade): one table for the list, the tests and the docs.
