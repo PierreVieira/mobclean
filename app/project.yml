@@ -116,6 +116,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Mobclean
 schemes:
+  # Testing it (Cmd-U included) runs only the unit tests, which open no window.
   Mobclean:
     build:
       targets:
@@ -127,10 +128,19 @@ schemes:
         - MobcleanKit
       targets:
         - MobcleanKitTests
-        - MobcleanUITests
-        - MobcleanViewTests
     run:
       config: Debug
+  # The tests that launch the app. The UI tests take over the mouse and the keyboard, so they
+  # have a scheme of their own, for CI (.github/workflows/app.yml).
+  MobcleanE2E:
+    build:
+      targets:
+        Mobclean: all
+        MobcleanKit: all
+    test:
+      targets:
+        - MobcleanUITests
+        - MobcleanViewTests
   MobcleanKit:
     build:
       targets:

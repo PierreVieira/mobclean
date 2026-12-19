@@ -39,16 +39,18 @@ xcodebuild test -project Mobclean.xcodeproj -scheme MobcleanKit -destination 'pl
 scripts/coverage-gate.sh build/unit.xcresult 80
 ```
 
-End-to-end tests (they launch the app; the e2e harness points it at `Fixtures/`):
+The end-to-end tests run in CI, on every pull request. They launch the app (on `Fixtures/`) and
+take over the mouse and the keyboard, so they have a scheme of their own, `MobcleanE2E`, and testing
+the `Mobclean` scheme runs only the unit tests. To debug one locally, name it:
 
 ```bash
-xcodebuild test -project Mobclean.xcodeproj -scheme Mobclean -only-testing:MobcleanUITests -destination 'platform=macOS'
+xcodebuild test -project Mobclean.xcodeproj -scheme MobcleanE2E -only-testing:MobcleanUITests/SmokeTests -destination 'platform=macOS'
 ```
 
 To look at the screens without a screen recording permission, render them off-screen into a folder:
 
 ```bash
-TEST_RUNNER_SCREENSHOT_DIR=/tmp/mobclean-shots xcodebuild test -project Mobclean.xcodeproj -scheme Mobclean -only-testing:MobcleanViewTests -destination 'platform=macOS'
+TEST_RUNNER_SCREENSHOT_DIR=/tmp/mobclean-shots xcodebuild test -project Mobclean.xcodeproj -scheme MobcleanE2E -only-testing:MobcleanViewTests -destination 'platform=macOS'
 ```
 
 The `app` workflow in `.github/workflows/app.yml` runs all of this on a macOS runner.
