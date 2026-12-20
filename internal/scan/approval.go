@@ -109,12 +109,17 @@ func ParseTargets(args []string, agent *string) ([]Target, error) {
 	if len(args) == 0 {
 		return nil, errors.New("--agent needs --id: an agent's clean removes only the items approved")
 	}
-	// Why: the name is printed on terminals, one record per line.
-	if *agent == "" || len(*agent) > 100 || !utf8.ValidString(*agent) || strings.TrimSpace(*agent) != *agent ||
-		strings.ContainsFunc(*agent, func(r rune) bool { return !unicode.IsPrint(r) }) {
+	if !isAgentName(*agent) {
 		return nil, errors.New("--agent must be a connection's name, such as claude-code: up to 100 bytes, with no control characters")
 	}
 	return targets, nil
+}
+
+// isAgentName tells whether s can be recorded as an agent's connection.
+func isAgentName(s string) bool {
+	// Why: the name is printed on terminals, one record per line.
+	return s != "" && len(s) <= 100 && utf8.ValidString(s) && strings.TrimSpace(s) == s &&
+		!strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) })
 }
 
 // SetAgent notes which agent connection asked for the items, for the history.

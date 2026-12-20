@@ -12,6 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/PierreVieira/mobclean/internal/applink"
 	"github.com/PierreVieira/mobclean/internal/report"
 	"github.com/PierreVieira/mobclean/internal/scan"
 )
@@ -37,9 +38,19 @@ type ScanInput struct {
 	All            bool     `json:"all,omitempty" jsonschema:"also list what is kept and normally left out: devices tied to no task, DerivedData of existing projects, branches checked out in a worktree"`
 }
 
-// request checks what the agent asked and finds the repositories.
-func (in ScanInput) request() (request, error) {
+// request checks what the agent asked and finds the repositories. Without any
+// folder named, they are the ones the user set in the app, if there is one.
+func (in ScanInput) request(app applink.ScanSettings) (request, error) {
 	req := request{All: in.All}
+	if len(in.Repos) == 0 && len(in.ScanDirs) == 0 {
+		if dirs := existing(app.Folders); len(dirs) > 0 {
+			in.ScanDirs, req.FromApp = dirs, true
+			if len(in.DevicePrefixes) == 0 {
+				// Why: a prefix names the tasks of the app's projects.
+				in.DevicePrefixes = slices.DeleteFunc(slices.Clone(app.DevicePrefixes), func(p string) bool { return p == "" })
+			}
+		}
+	}
 	repos, err := folders("repos", in.Repos)
 	if err != nil {
 		return req, err
@@ -78,6 +89,18 @@ func (in ScanInput) request() (request, error) {
 		}
 	}
 	return req, nil
+}
+
+// existing leaves out the folders that can't be read now, as the app's scan does
+// (a disk that is not mounted).
+func existing(dirs []string) []string {
+	var out []string
+	for _, d := range dirs {
+		if _, err := folders("", []string{d}); err == nil {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 func folders(field string, dirs []string) ([]string, error) {
@@ -176,8 +199,7 @@ type HistoryOutput struct {
 	Records []scan.HistoryRecord `json:"records"`
 }
 
-// addTools lists the tools. Each one only reads: a tool that removes, restores
-// or recreates needs the approval of issue #41 first.
+// addTools lists the tools that only read.
 func (s *server) addTools(srv *mcp.Server) {
 	// reads marks a tool as read-only; online, as one that asks GitHub.
 	reads := func(online bool) *mcp.ToolAnnotations {
@@ -186,18 +208,26 @@ func (s *server) addTools(srv *mcp.Server) {
 	}
 	mcp.AddTool(srv, &mcp.Tool{Name: "scan", Title: "Scan this Mac", Annotations: reads(true),
 		Description: "Find what mobclean could remove from this Mac, and why: git worktrees, finished branches, Android emulators, iOS simulators, DerivedData, Xcode leftovers, old toolchains and agent data. Removes nothing. " +
-			"Pass the project folders; without repos or scan_dirs it scans only the repository of the folder the server was started in. It reads pull requests from GitHub with gh, but runs no git fetch, as that would change the repositories: branches are compared with what was last fetched. " +
+			"Pass the project folders; without repos or scan_dirs it scans the ones set in the mobclean app or, without the app, the repository of the folder the server was started in. It reads pull requests from GitHub with gh, but runs no git fetch, as that would change the repositories: branches are compared with what was last fetched. " +
 			"A long scan returns status \"running\" and a scan_id to pass to scan_status." + untrustedInItems}, s.scan)
 	mcp.AddTool(srv, &mcp.Tool{Name: "scan_status", Title: "Check a scan", Annotations: reads(false),
 		Description: "Wait for a scan that was still running, or read the next page of a finished one, by its scan_id." + untrustedInItems}, s.status)
 	mcp.AddTool(srv, &mcp.Tool{Name: "explain_item", Title: "Explain an item", Annotations: reads(false),
 		Description: "Everything mobclean knows about one item of a scan made in this session: its verdict and what that means, the facts behind it, the other items of its task, and what the scan could not read about it." + untrustedInItems}, s.explain)
 	mcp.AddTool(srv, &mcp.Tool{Name: "history", Title: "Read the history", Annotations: reads(false),
-		Description: "What mobclean removed, recreated and restored on this Mac, newest first. To undo a removal, the user runs mobclean restore or mobclean recreate with the record's id." + untrustedInItems}, s.history)
+		Description: "What mobclean removed, recreated and restored on this Mac, newest first, and the requests of agents the user denied or let expire. To undo a removal, the user runs mobclean restore or mobclean recreate with the record's id." + untrustedInItems}, s.history)
 }
 
 func (s *server) scan(ctx context.Context, _ *mcp.CallToolRequest, in ScanInput) (*mcp.CallToolResult, *ScanOutput, error) {
-	req, err := in.request()
+	var app applink.ScanSettings
+	if read := s.cfg.appSettings(); read != nil {
+		// Why: without them a scan falls back to the server's folder, as it
+		// does when the app has no folders yet.
+		if settings, err := read(); err == nil {
+			app = settings.Scan
+		}
+	}
+	req, err := in.request(app)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -241,6 +271,9 @@ func (s *server) answer(ctx context.Context, j *job, offset int) (*mcp.CallToolR
 		hints = append(hints, "No git repository was scanned, so worktrees and branches are missing: call scan with repos or scan_dirs.")
 	} else {
 		hints = append(hints, "Worktrees and branches were compared with the last git fetch of each repository; mobclean scan, in a terminal, fetches first.")
+	}
+	if j.in.FromApp {
+		hints = append(hints, "No folder was named, so the project folders set in the mobclean app were scanned.")
 	}
 	if next > 0 {
 		hints = append(hints, fmt.Sprintf("There are more items: call scan_status with this scan_id and offset %d.", next))

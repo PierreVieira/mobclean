@@ -479,7 +479,7 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `time` | string | When it happened. |
-| `event` | string | `removed` (by `clean`), `recreated` (by `recreate`) or `restored` (by `restore`). |
+| `event` | string | `removed` (by `clean`), `recreated` (by `recreate`) or `restored` (by `restore`); `denied` or `expired`, a [request of an agent](#requests-that-removed-nothing) that removed nothing. Expect others in later versions. |
 | `id` | string | The item's id when it was removed; for `recreated` and `restored`, the id of the new device, worktree or branch. Every deletion of one branch has the same id; `backup_ref` tells them apart. |
 | `category`, `name`, `path` | string | As in the scan, at that time. |
 | `bytes` | int64 | What it freed; `0` for `recreated` and `restored`. |
@@ -494,10 +494,34 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 | `agent` | string | *omitempty.* The agent connection that asked for it, from `clean --agent` (records from 1.0 on). Missing when no agent did. |
 | `approved` | object | *omitempty.* What the user approved, when `clean --id` [stated it](#stating-what-was-approved) (records from 1.0 on). |
 | `approved.verdict`, `approved.reason_code` | string | The item's verdict and reason code then, which were still so when it went. |
+| `items` | array of object | *omitempty.* What a denied or expired request asked to remove: `id` and, when the app's scan had ended, `category`, `name`, `path`, `bytes`, `verdict` and `reason_code`. |
 | `restorable` | bool | *omitempty.* Set on every deleted branch's record: whether its saved commit is still there. `false` once `delete-copies` deleted it; missing while its repository can't be read (moved, or on a disk that is not mounted), which says nothing about the copy. Offer a restore only when `true`. Read from git each time, not stored. |
 
 Exit codes: 0 when the history was read (missing file: `[]`); 1 when it can't be read, with the
 message on stderr and nothing on stdout; 2 on a usage error (text on stderr).
+
+### Requests that removed nothing
+
+An agent's request the user denied, or did not answer in 10 minutes, is one record: `event`, the
+`agent`, the request's `id` (`req-` and letters and digits, so never an item's) and its `items`.
+`category`, `name` and `path` are empty and `bytes` is 0.
+
+```json
+{
+  "time": "2026-12-19T09:02:11Z", "event": "denied", "id": "req-5f0c8e1d2f3a4b5c", "agent": "codex",
+  "category": "", "name": "", "path": "", "bytes": 0,
+  "items": [{"id": "56dfee93291d", "category": "iOS simulators", "name": "iPhone 17", "verdict": "REVIEW", "reason_code": "sim_idle"}]
+}
+```
+
+The app writes it, through a command made for it alone:
+
+```bash
+mobclean record-request '{"event": "denied", "id": "req-5f0c8e1d2f3a4b5c", "agent": "codex", "items": [{"id": "56dfee93291d"}]}'
+```
+
+It adds the time. Exit codes: 0 when recorded, 1 when the history can't be written, 2 for a record
+with a missing, wrong or unknown field.
 
 ## restore ID|NAME --json
 

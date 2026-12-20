@@ -27,8 +27,10 @@ fi
 # runs on every build (it can't list Go's inputs for Xcode), so this check is what keeps
 # incremental builds fast.
 identity="${EXPANDED_CODE_SIGN_IDENTITY:--}"
+# The app looks for this identifier in the signature of who uses its socket (docs/agent-socket.md).
+identifier="io.github.pierrevieira.mobclean.cli"
 stamp="$( (cd "$repo" && find . -path ./app -prune -o -path ./spikes -prune -o \( -name '*.go' -o -name go.mod -o -name go.sum -o -path './internal/legal/texts/*.md' \) -print \
-  | LC_ALL=C sort | xargs shasum; echo "$MARKETING_VERSION $identity $CONFIGURATION") | shasum | cut -d' ' -f1)"
+  | LC_ALL=C sort | xargs shasum; echo "$MARKETING_VERSION $identity $identifier $CONFIGURATION") | shasum | cut -d' ' -f1)"
 if [ -x "$dest/mobclean" ] && [ "$(cat "$work/stamp" 2>/dev/null)" = "$stamp" ]; then
   echo "mobclean CLI unchanged, kept"
   exit 0
@@ -42,7 +44,7 @@ done
 lipo -create -output "$dest/mobclean" "$work/mobclean-arm64" "$work/mobclean-amd64"
 
 # Xcode signs the app after this phase, but not executables a script puts in Helpers.
-flags=(--force --options runtime --sign "$identity")
+flags=(--force --options runtime --identifier "$identifier" --sign "$identity")
 if [ "$identity" != "-" ] && [ "${CONFIGURATION}" != "Debug" ]; then flags+=(--timestamp); fi
 codesign "${flags[@]}" "$dest/mobclean"
 echo "$stamp" > "$work/stamp"
