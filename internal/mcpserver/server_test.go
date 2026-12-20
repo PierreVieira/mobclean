@@ -17,6 +17,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/PierreVieira/mobclean/internal/applink"
 	"github.com/PierreVieira/mobclean/internal/progress"
 	"github.com/PierreVieira/mobclean/internal/scan"
 )
@@ -479,7 +480,7 @@ func TestRequestKeepsTheOrder(t *testing.T) {
 	}
 	ask := func(prefixes []string, repos ...string) request {
 		t.Helper()
-		r, err := ScanInput{Repos: repos, DevicePrefixes: prefixes}.request()
+		r, err := ScanInput{Repos: repos, DevicePrefixes: prefixes}.request(applink.ScanSettings{})
 		if err != nil {
 			t.Fatal(err)
 		}

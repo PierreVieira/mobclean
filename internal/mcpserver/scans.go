@@ -38,6 +38,8 @@ type request struct {
 	Repos          []string
 	DevicePrefixes []string
 	All            bool
+	// FromApp: the agent named no folder, so these are the app's.
+	FromApp bool
 }
 
 // options are the command line's defaults with what the agent asked.

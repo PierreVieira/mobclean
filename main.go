@@ -42,7 +42,7 @@ Usage:
   mobclean restore ID       bring a removed worktree back, with its uncommitted work,
                             or a deleted branch, at its commit
   mobclean delete-copies    delete the saved commits of deleted branches (ID, or --all)
-  mobclean mcp              serve AI agents over MCP, on stdin and stdout (reads only)
+  mobclean mcp              serve AI agents over MCP, on stdin and stdout (removes nothing itself)
   mobclean privacy          the privacy policy, in your language (--lang en, pt-BR or es)
   mobclean terms            the terms of use
   mobclean version
@@ -101,6 +101,9 @@ func main() {
 	}
 	if cmd == "mcp" {
 		os.Exit(mcpserver.Main(args, version))
+	}
+	if cmd == "record-request" {
+		os.Exit(recordRequest(args))
 	}
 	if cmd == "delete-copies" {
 		os.Exit(deleteCopies(args))
@@ -387,6 +390,14 @@ func history(asJSON bool) int {
 		return 0
 	}
 	for _, r := range recs {
+		if r.Event == scan.EventDenied || r.Event == scan.EventExpired {
+			how := "you did not allow it"
+			if r.Event == scan.EventExpired {
+				how = "it expired"
+			}
+			fmt.Printf("%s  %-8s %s asked to remove items (%d): %s, and nothing was removed\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Agent, len(r.Items), how)
+			continue
+		}
 		if r.Event == scan.EventRecreated {
 			fmt.Printf("%s  %-8s %s  (%s, recreated)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category)
 			continue

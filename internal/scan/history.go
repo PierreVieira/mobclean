@@ -91,11 +91,12 @@ func readIni(path string) map[string]string {
 	return out
 }
 
-// HistoryRecord is one item clean removed, or a device recreate made again.
+// HistoryRecord is one item clean removed, a device recreate made again, or an
+// agent's request that removed nothing.
 type HistoryRecord struct {
 	Time time.Time `json:"time"`
-	// Event is EventRemoved, EventRecreated or EventRestored (records before
-	// 0.7.0 have none: removed).
+	// Event is EventRemoved, EventRecreated, EventRestored, EventDenied or
+	// EventExpired (records before 0.7.0 have none: removed).
 	Event     string        `json:"event"`
 	ID        string        `json:"id"`
 	Category  Category      `json:"category"`
@@ -122,40 +123,41 @@ type HistoryRecord struct {
 	// when the caller of clean stated it.
 	Agent    string    `json:"agent,omitempty"`
 	Approved *Approval `json:"approved,omitempty"`
+	// Items are what a denied or expired request asked to remove. ID is then the
+	// request's, and Category, Name and Path are empty.
+	Items []RequestedItem `json:"items,omitempty"`
 	// Restorable is whether a deleted branch's saved commit is still there.
 	// Nil when its repository could not be read. Read from git when the history is shown (MarkRestorable), never stored.
 	Restorable *bool `json:"restorable,omitempty"`
 }
 
-// HistoryPath is where clean keeps what it removed: one JSON record per line.
-// MOBCLEAN_HOME moves it (tests, several setups). Without a home folder there
-// is no stable place for it, so callers get an error instead of a relative path.
-func HistoryPath() (string, error) {
+// DataDir is mobclean's folder. MOBCLEAN_HOME moves it (tests, several setups).
+// Without a home folder there is no stable place for it, so callers get an error
+// instead of a relative path.
+func DataDir() (string, error) {
 	if d := os.Getenv("MOBCLEAN_HOME"); d != "" {
-		return filepath.Join(d, "history.jsonl"), nil
+		return d, nil
 	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("no place for the history: %w (set MOBCLEAN_HOME)", err)
+		return "", fmt.Errorf("no place for mobclean's files: %w (set MOBCLEAN_HOME)", err)
 	}
-	return filepath.Join(dir, "mobclean", "history.jsonl"), nil
+	return filepath.Join(dir, "mobclean"), nil
+}
+
+// HistoryPath is where clean keeps what it removed: one JSON record per line.
+func HistoryPath() (string, error) {
+	dir, err := DataDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "history.jsonl"), nil
 }
 
 // AppendHistory records a removed item.
 func AppendHistory(it *Item, now time.Time) error { return appendRecord(it, EventRemoved, now) }
 
 func appendRecord(it *Item, event string, now time.Time) error {
-	path, err := HistoryPath()
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
 	rec := HistoryRecord{Time: JSONTime(now), Event: event, ID: it.ID, Category: it.Category, Name: it.Name, Path: it.Path,
 		Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device, Agent: it.agent, Approved: it.approved}
 	if it.Category == CatWorktree {
@@ -167,6 +169,22 @@ func appendRecord(it *Item, event string, now time.Time) error {
 			d := it.Details
 			rec.ReasonCode, rec.Details, rec.GitConfig = it.ReasonCode, &d, it.gitConfig
 		}
+	}
+	return writeRecord(rec)
+}
+
+// writeRecord adds one line to the history.
+func writeRecord(rec HistoryRecord) error {
+	path, err := HistoryPath()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
 	}
 	if err := json.NewEncoder(f).Encode(rec); err != nil {
 		f.Close()

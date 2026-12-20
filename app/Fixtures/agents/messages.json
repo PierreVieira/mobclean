@@ -1,0 +1,28 @@
+{
+  "hello": {"v": 1, "type": "hello", "nonce": "5f0c8e1d2f3a4b5c6d7e8f9001122334"},
+  "calls": [
+    {"v": 1, "nonce": "5f0c8e1d2f3a4b5c6d7e8f9001122334", "op": "clean", "connection": "claude-code", "ids": ["7f263ec25c13", "76e3f6c8e293"]},
+    {"v": 1, "nonce": "5f0c8e1d2f3a4b5c6d7e8f9001122334", "op": "status", "connection": "claude-code", "request_id": "req-0123456789abcdef", "wait_ms": 45000}
+  ],
+  "replies": [
+    {"v": 1, "type": "reply", "error": {"code": "not_connected", "message": "codex is not connected to mobclean"}},
+    {"v": 1, "type": "reply", "request": {"id": "req-0123456789abcdef", "state": "checking", "expires_at": "2026-12-19T15:10:00Z", "items": []}},
+    {"v": 1, "type": "reply", "request": {"id": "req-0123456789abcdef", "state": "refused", "expires_at": "2026-12-19T15:10:00Z", "reason": "unknown_ids", "items": [], "unknown_ids": ["ffffffffffff"]}},
+    {"v": 1, "type": "reply", "request": {"id": "req-0123456789abcdef", "state": "failed", "expires_at": "2026-12-19T15:10:00Z", "reason": "scan_failed", "message": "mobclean exited with status 1.", "items": []}},
+    {"v": 1, "type": "reply", "request": {
+      "id": "req-0123456789abcdef", "state": "done", "expires_at": "2026-12-19T15:10:00Z", "freed_bytes": 3400000000,
+      "items": [
+        {"id": "7f263ec25c13", "name": "remove-compose", "category": "Git worktrees", "bytes": 3400000000, "verdict": "REMOVE", "reason_code": "pr_merged", "reason": "PR #1011 merged", "outcome": "removed"},
+        {"id": "76e3f6c8e293", "name": "shared-strings", "category": "Git worktrees", "bytes": 1800000000, "verdict": "REMOVE", "reason_code": "pr_merged", "reason": "PR #1008 merged", "outcome": "skipped", "outcome_code": "changed", "outcome_text": "it changed since it was approved",
+         "now": {"verdict": "REVIEW", "reason_code": "unpushed_commits", "reason": "1 commit not pushed"}},
+        {"id": "aaaaaaaaaaaa", "name": "mac-app-sandbox", "category": "Git worktrees", "bytes": 2100000000, "verdict": "REVIEW", "reason_code": "no_pr", "reason": "no PR", "outcome": "not_approved"}
+      ],
+      "problems": [{"code": "fetch_failed", "message": "git fetch of /Users/me/app failed", "path": "/Users/me/app"}]
+    }}
+  ],
+  "settings": {
+    "version": 1,
+    "connections": [{"id": "claude-code", "name": "Claude Code"}],
+    "scan": {"folders": ["~/StudioProjects"], "device_prefixes": ["MyApp_"]}
+  }
+}

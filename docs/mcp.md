@@ -1,9 +1,9 @@
 # mobclean mcp
 
 `mobclean mcp` is an [MCP](https://modelcontextprotocol.io) server over stdin and stdout. An agent
-starts it as a subprocess; it opens no network port and needs no account. Its tools only read: removing,
-restoring and recreating will need the user's approval in the app
-([issue #41](https://github.com/PierreVieira/mobclean/issues/41)), and no such tool exists yet.
+starts it as a subprocess; it opens no network port and needs no account. It removes nothing itself:
+`clean` asks the Mac app, where the user decides. Restoring and recreating will work the same way
+([issue #41](https://github.com/PierreVieira/mobclean/issues/41)).
 
 ```bash
 mobclean mcp [--agent NAME]
@@ -11,6 +11,19 @@ mobclean mcp [--agent NAME]
 
 `--agent` says which connection this is (`claude-code`, `codex`): lowercase letters, digits and single
 hyphens, 64 characters at most. Nothing is decided from the name the client reports over the protocol.
+
+Which tools there are depends on where the command is:
+
+| | `scan`, `scan_status`, `explain_item`, `history` | `clean`, `clean_status` |
+| --- | --- | --- |
+| The command on its own (`go install`) | Yes, whatever `--agent` says | Not listed: there is no app to ask |
+| The one inside `mobclean.app` (Homebrew's cask links it), with `--agent` | When the app knows the connection | Listed; they answer when the app knows the connection |
+| That one, without `--agent` | Yes | Not listed: the app couldn't say who asks |
+
+The app's connections are read again before every call, from
+[a file the app writes](agent-socket.md#what-the-app-keeps). An agent the user disconnects loses every
+tool on its next call. When the file can't be read, no agent has access.
+
 A usage error exits 2, with the message on stderr. The server exits 0 when the client closes stdin, or on
 SIGINT or SIGTERM, and stops the scan it was running, with its commands.
 
@@ -29,6 +42,8 @@ agent so.
 | `scan` | `repos`, `scan_dirs`, `device_prefixes`, `all`: the [scan's flags](cli-json.md#scan---json), all optional. Folders are absolute, or start with `~/`. The order of the prefixes counts, as in the command. | A scan (below) |
 | `scan_status` | `scan_id`, and `offset` for another page | A scan (below) |
 | `explain_item` | `id` of an item, and optionally the `scan_id` to look in (default: the newest scan that has it) | `scan_id`, `scanned_at`, the `item`, `verdict_meaning`, `linked` (the task's other items, whole) and the `problems` that affect its category |
+| `clean` | `ids`: 1 to 200, as a scan returned them. Nothing else: names, sizes and reasons come from the app's scan | A request (below) |
+| `clean_status` | `request_id` | A request (below) |
 | `history` | `limit` (20 by default, 100 at most) and `offset` | `total`, `next_offset` and `records`, as in [history --json](cli-json.md#history---json) without `device.config` |
 
 A scan:
@@ -44,9 +59,48 @@ A scan:
 | `result` | When done: the object of `scan --json`, with at most 50 `items`. |
 | `next_offset` | *omitempty.* There are more items: pass it to `scan_status` as `offset`. |
 
-Without `repos` or `scan_dirs`, a scan covers the repository of the folder the agent started the server
-in, and the machine-wide folders. With no repository there, worktrees and branches are missing and
+Without `repos` or `scan_dirs`, a scan covers the machine-wide folders and the project folders set in the
+app, with its device prefixes unless the agent gives its own. Without the app, or with no folder set
+there that can be read, it covers the repository of the folder the agent started the server in. With no repository there, worktrees and branches are missing and
 `hint` says so.
+
+## Asking to remove
+
+`clean` sends the ids to the app and waits up to 45 seconds. The app scans again, with a `git fetch`,
+and shows the user what that scan found; items to REVIEW arrive unticked. The user ticks, and the app
+removes. The request closes 10 minutes after it was made. A request:
+
+| Field | Meaning |
+| --- | --- |
+| `request_id` | Names the request for `clean_status`. Missing when the app was never reached. |
+| `status` | Below. |
+| `reason` | *omitempty.* Why, for `refused`, `failed` and `app_unavailable`. |
+| `hint` | What the status means, and what to do next. |
+| `expires_at` | *omitempty.* When it closes by itself, while `checking` or `waiting`. |
+| `items` | *omitempty.* Each item as the app's scan has it: `id`, `name`, `category`, `bytes`, `verdict`, `reason_code`, `reason`. Once over, `outcome`, `outcome_code`, `outcome_text` and `now` too. |
+| `unknown_ids` | *omitempty.* Ids the app's scan doesn't list. |
+| `problems` | *omitempty.* What the app's scan could not read, such as a `git fetch` that failed. |
+| `freed_bytes` | *omitempty.* |
+
+| `status` | Meaning | Removed |
+| --- | --- | --- |
+| `checking`, `waiting`, `removing` | Not over: call `clean_status`, which waits up to 45 seconds again | |
+| `done` | The clean ended | What has the outcome `removed` |
+| `denied` | The user did not allow it | Nothing |
+| `expired` | 10 minutes went by | Nothing |
+| `canceled` | The user disconnected the agent | Nothing |
+| `refused` | `unknown_ids`: some id isn't in the app's scan, and that refuses all of them. `nothing_to_remove`: the app's scan keeps every item | Nothing |
+| `app_unavailable` | `not_running`, `not_ready` (its setup isn't finished), `not_trusted` (the open app and the server don't belong together: another program, another copy, or a server from before an update) or `no_answer` | Nothing, unless the app already had the request: `hint` says so |
+| `failed` | `scan_failed`: the app could not scan | Nothing |
+| `failed` | `clean_failed`: the clean broke halfway | Maybe something: see `history` |
+
+Outcomes: `removed`, `failed`, `skipped`, `not_approved` (left out by the user), `not_reached` (the user
+stopped the clean) and `kept` (mobclean never removes it). An item skipped with `outcome_code`
+`changed` was no longer as the user approved it; `now` has its decision. The app does not try it again:
+the agent has to ask again.
+
+Canceling a call, or ending the session, doesn't cancel the request: the user can still answer it. The
+way to the app, who may use it and what that protects from are in [agent-socket.md](agent-socket.md).
 
 ## Long scans
 
