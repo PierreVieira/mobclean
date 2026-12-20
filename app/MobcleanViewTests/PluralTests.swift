@@ -65,4 +65,15 @@ struct PluralTests {
         #expect(text("en") { appString("\("x") has \(1) commits that exist only on this Mac.") } == "x has 1 commit that exists only on this Mac.")
         #expect(text("es") { appString("Show the \(3) kept branches") } == "Mostrar las 3 ramas conservadas")
     }
+
+    @Test func agents() {
+        #expect(text("en") { appString("\("Codex") wants to remove \(1) items") } == "Codex wants to remove 1 item")
+        #expect(text("pt-BR") { appString("\("Codex") wants to remove \(3) items") } == "O Codex quer remover 3 itens")
+        #expect(text("es") { appString("Freed \("2 GB"), \(1) items kept") } == "2 GB liberados, 1 elemento conservado")
+        #expect(text("pt-BR") { appString("\(1) of \(4) done") } == "1 de 4 feito")
+        #expect(text("en") { appString("Removed \(0) of \(1) items") } == "Removed 0 of 1 item")
+        #expect(text("es") { appString("\(2) requests are waiting for you") } == "2 solicitudes te están esperando")
+        // A name with markup or a format in it stays as it is.
+        #expect(text("pt-BR") { appString("\("**a** %@ %lld") changed after you approved it.") } == "**a** %@ %lld mudou depois que você aprovou.")
+    }
 }

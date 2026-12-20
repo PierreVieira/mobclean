@@ -78,12 +78,26 @@ launch arguments.
 
 `AgentService` listens for `mobclean mcp` from launch, except in tests and on fixtures. `AgentRequests`
 holds each request: it scans again with a `git fetch`, waits for the user for 10 minutes from the
-request's arrival, and runs the clean. Screens read `requests`, and call `setTicked`, `approve` and
-`deny`; nothing else leads to a removal. `AgentStore` keeps the connected agents, in `agents.json`.
-Their scans and cleans and the user's wait for each other (`WorkGate`), so one can start late.
+request's arrival, and runs the clean. Their scans and cleans and the user's wait for each other
+(`WorkGate`), so one can start late. `AgentStore` keeps the connected agents, in `agents.json`.
 
-No screen shows requests or connects agents yet
-([issue #41](https://github.com/PierreVieira/mobclean/issues/41)), so no agent has access.
+`AgentReview` is what the screens go through: the menu bar panel (`AgentPanel`) and the sheet over the
+main window with the full list (`AgentSheet`). It keeps two rules, so use it and not `AgentRequests`
+to approve:
+
+- A request that arrives never replaces what an open panel shows: it waits in a row at its end.
+- Only what was on screen, as it was, can be approved, and only after a second there. No key approves.
+
+A notification says when a request is ready, and only opens it. When `mobclean mcp` finds the app closed
+it opens it with `--opened-for-agent`: no window shows, and the notification says why it opened. Names
+from the disk are shown with `Text(verbatim:)`, never as a localized key.
+
+For previews and e2e, `MOBCLEAN_FIXTURE_REQUESTS=<file>` makes the requests of a JSON file arrive
+(`Fixtures/agents/`). It only works on fixtures, whose scanner removes nothing real, and each request
+still waits for the buttons: there is no switch that approves.
+
+Nothing connects an agent yet ([issue #41](https://github.com/PierreVieira/mobclean/issues/41)), so no
+agent has access.
 
 ## Privacy policy and terms
 

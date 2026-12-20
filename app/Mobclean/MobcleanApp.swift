@@ -18,9 +18,14 @@ struct MobcleanApp: App {
                 .environment(app.model)
                 .environment(app.onboarding)
                 .environment(app.preferences)
+                .environment(app.review)
                 .environment(app)
+                .modifier(KeepsOpenWindow(app: app))
         }
         .defaultSize(width: 1280, height: 820)
+        // Opened for an agent, it stays out of the way: the notification and the menu bar
+        // icon lead to the request.
+        .defaultLaunchBehavior(app.opensQuietly ? .suppressed : .automatic)
         .commands {
             UpdateCommands(updates: app.updates)
             LegalCommands(model: app.legal)
@@ -41,9 +46,13 @@ struct MobcleanApp: App {
             MenuBarPanel()
                 .appLanguage(app.preferences.language)
                 .environment(app.model)
+                .environment(app.review)
+                .environment(\.reviewRequest, ReviewRequestAction { app.showRequest($0) })
         } label: {
             MenuBarIconView(style: app.preferences.menuBarIcon, busy: app.isBusy,
-                            used: app.model.disk?.usedFraction ?? 0)
+                            used: app.model.disk?.usedFraction ?? 0,
+                            waiting: app.review?.requests.waiting.count ?? 0)
+                .modifier(KeepsOpenWindow(app: app))
         }
         .menuBarExtraStyle(.window)
 
@@ -62,7 +71,35 @@ struct MobcleanApp: App {
 /// Closing the last window leaves the menu bar icon and the background scans running.
 /// SwiftUI's own answer depends on how many `Window` scenes the app declares: with one, it quits.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Something is being removed, for the user or for an agent.
+    @MainActor static var isRemoving: @MainActor () -> Bool = { false }
+    /// Says why mobclean doesn't quit; replaced in tests.
+    @MainActor static var explain: @MainActor () -> Void = {
+        let alert = NSAlert()
+        alert.messageText = appString("mobclean is removing items")
+        alert.informativeText = appString("Quitting now could leave one half removed. Wait for it to end, or choose Stop After This Item, and then quit.")
+        alert.runModal()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard Self.isRemoving() else { return .terminateNow }
+        // Not from inside this call: macOS waits for its answer.
+        Task { @MainActor in Self.explain() }
+        return .terminateCancel
+    }
+}
+
+/// Keeps the way to open the main window for a click on a notification, which comes
+/// from outside any view. Both the window and the menu bar icon do it: either can be off.
+private struct KeepsOpenWindow: ViewModifier {
+    let app: AppEnvironment
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        content.onAppear { app.openMainWindow = { openWindow(id: WindowID.main) } }
+    }
 }
 
 enum WindowID {
@@ -89,7 +126,15 @@ struct RootView: View {
                 }
             }
         }
+        // Over onboarding too, which can be open again. It waits for the sheets of the main
+        // window; nothing but the user puts it up.
+        .sheet(item: Binding(get: { model.showsCleanSheet || model.historyAction != .idle ? nil : app.review?.reviewing.map(ReviewedRequest.init) },
+                             set: { if $0 == nil { app.review?.closeReview() } })) { r in
+            if let review = app.review { AgentSheet(review: review, id: r.id) }
+        }
     }
+
+    private struct ReviewedRequest: Identifiable { let id: String }
 }
 
 /// Everything the app is made of, put together once per launch.
@@ -115,6 +160,15 @@ final class AppEnvironment {
     private let updaterDelegate: UpdaterDelegate
     /// What agents ask; nil in tests and fixtures, which must not touch the real files.
     let agents: AgentService?
+    /// What the screens show of it.
+    let review: AgentReview?
+    /// A request of an agent opened the app, which was closed. It only changes what is
+    /// said and that no window shows; anybody can pass the argument.
+    private let openedForAgent: Bool
+    var opensQuietly: Bool { openedForAgent && preferences.onboarded && preferences.showInMenuBar }
+    /// Told by the views, which alone can open a window.
+    @ObservationIgnored var openMainWindow: (() -> Void)?
+    private let notificationClicks = NotificationClicks()
     private var started = false
 
     init(environment launch: [String: String] = ProcessInfo.processInfo.environment) {
@@ -169,12 +223,33 @@ final class AppEnvironment {
         notifications = quiet ? FixtureNotifications(environment: environment) : SystemNotifications()
         notificationPrompt = NotificationPrompt(preferences: preferences, authorizer: notifications)
         postsNotifications = !quiet
-        let agents = quiet ? nil : CLILocator.bundledPath.map {
-            AgentService(scanner: scanner, preferences: preferences, helper: URL(fileURLWithPath: $0))
+        let agents: AgentService? = if let fixture = scanner as? FixtureScanner {
+            // e2e: requests that arrive from a file, and are answered by clicking like any other.
+            environment["MOBCLEAN_FIXTURE_REQUESTS"].flatMap {
+                try? AgentService(scanner: fixture, preferences: preferences, requests: URL(fileURLWithPath: $0))
+            }
+        } else if quiet {
+            nil
+        } else {
+            CLILocator.bundledPath.map { AgentService(scanner: scanner, preferences: preferences, helper: URL(fileURLWithPath: $0)) }
         }
         self.agents = agents
+        review = agents.map { [model] in
+            AgentReview(requests: $0.requests) {
+                switch model.menuBarState {
+                case .cleaning, .cleaned, .cleanNeedsAttention: true
+                default: false
+                }
+            }
+        }
+        openedForAgent = ProcessInfo.processInfo.arguments.contains("--opened-for-agent")
         agents?.requests.onCleaned = { [weak model] ids in Task { await model?.removedForAgent(ids) } }
         agents?.requests.onRecorded = { [weak model] in Task { await model?.refreshDiskAndHistory() } }
+        agents?.requests.onWaiting = { [weak self] r in Task { await self?.notifyWaiting(r) } }
+        agents?.requests.onNotWaiting = { [weak self] id in self?.withdrawNotification(id) }
+        notificationClicks.onRequest = { [weak self] id in self?.showRequest(id) }
+        if !quiet { notificationClicks.listen() }
+        AppDelegate.isRemoving = { [weak self] in self?.isRemoving ?? false }
         delegate.isBusy = { [weak self] in self?.isBusy ?? false }
         applyAppearance()
         trackChoices()
@@ -196,8 +271,11 @@ final class AppEnvironment {
         return e
     }
 
+    /// Something is being removed: quitting waits for it.
+    var isRemoving: Bool { model.isCleaning || agents?.requests.isRemoving == true }
+
     /// Something is being scanned or removed, for the user or for an agent.
-    var isBusy: Bool { model.isScanning || model.isCleaning || agents?.requests.isRemoving == true }
+    var isBusy: Bool { model.isScanning || isRemoving }
 
     /// Runs for the app's life: the launch scan and background scans at the pace the
     /// user chose, and the low-space warning.
@@ -253,13 +331,48 @@ final class AppEnvironment {
                      body: appString("\(summary.removeCount) items. Open mobclean to clean them."))
     }
 
+    /// A request is ready to be answered. The notification only leads to it.
+    private func notifyWaiting(_ r: AgentRequest) async {
+        let wasClosed = openedForAgent && agents?.requests.requests.first?.id == r.id
+        let items = appString("\(r.ids.count) items.")
+        await notify(id: NotificationClicks.prefix + r.id, title: appString("\(r.agent.displayName) wants to clean"),
+                     body: wasClosed
+                         ? items + " " + appString("mobclean was closed, so it opened to ask you. Nothing is removed until you answer.")
+                         : items + " " + appString("Nothing is removed until you answer."),
+                     category: NotificationClicks.category)
+        // Answered while macOS was asked about the permission.
+        if agents?.requests.request(r.id)?.state != .waiting { withdrawNotification(r.id) }
+    }
+
+    private func withdrawNotification(_ id: String) {
+        guard postsNotifications else { return }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [NotificationClicks.prefix + id])
+    }
+
+    /// Opens the main window on a request: from the menu bar, or from its notification.
+    func showRequest(_ id: String) {
+        review?.review(id)
+        model.acknowledgeScan()
+        NSApp.activate()
+        if let openMainWindow {
+            openMainWindow()
+        } else {
+            // No view was on screen yet to say how: what a click on the Dock icon does.
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: .init())
+        }
+    }
+
     /// Posts a notification, if the user allowed them.
-    private func notify(id: String, title: String, body: String) async {
+    private func notify(id: String, title: String, body: String, category: String? = nil) async {
         guard postsNotifications, await notifications.status() == .authorized else { return }
         let center = UNUserNotificationCenter.current()
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
+        if let category {
+            notificationClicks.nameActions()
+            content.categoryIdentifier = category
+        }
         try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 
@@ -287,16 +400,39 @@ struct MenuBarIconView: View {
     let style: MenuBarIcon
     let busy: Bool
     let used: Double
+    /// Requests of agents to answer: a dot on the icon.
+    var waiting = 0
 
     var body: some View {
         Group {
-            if style == .diskRing && !busy {
+            if waiting > 0 {
+                Image(nsImage: Self.waiting(style: style, used: used))
+            } else if style == .diskRing && !busy {
                 Image(nsImage: Self.ring(used: used))
             } else {
                 Image(systemName: busy ? "bubbles.and.sparkles.fill" : "bubbles.and.sparkles")
             }
         }
-        .accessibilityLabel("mobclean")
+        .accessibilityLabel(Text(verbatim: waiting > 0 ? "mobclean, " + appString("\(waiting) requests are waiting for you") : "mobclean"))
+    }
+
+    /// The icon with a dot at its corner, as a template image.
+    @MainActor
+    static func waiting(style: MenuBarIcon, used: Double) -> NSImage {
+        let renderer = ImageRenderer(content: Group {
+            if style == .diskRing {
+                Ring(fraction: used, label: nil, lineWidth: 2.2, diameter: 13)
+            } else {
+                Image(systemName: "bubbles.and.sparkles").font(.system(size: 14))
+            }
+        }
+        .padding(.trailing, 5)
+        .overlay(alignment: .topTrailing) { Circle().frame(width: 6, height: 6) }
+        .foregroundStyle(.black).tint(.black))
+        renderer.scale = 2
+        let image = renderer.nsImage ?? NSImage()
+        image.isTemplate = true
+        return image
     }
 
     /// The panel's Ring, as a template image: menu bar labels draw images, not views.
@@ -308,6 +444,42 @@ struct MenuBarIconView: View {
         let image = renderer.nsImage ?? NSImage()
         image.isTemplate = true
         return image
+    }
+}
+
+/// Where a click on a notification goes. Nothing in a notification approves anything: it
+/// only opens the request.
+final class NotificationClicks: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+    static let prefix = "agent-request."
+    static let category = "agent-request"
+    private static let notNow = "not-now"
+
+    @MainActor var onRequest: @MainActor (String) -> Void = { _ in }
+
+    /// Set at launch, so the click that opens the app is told too.
+    func listen() { UNUserNotificationCenter.current().delegate = self }
+
+    /// The buttons, in the language the app is in.
+    func nameActions() {
+        let actions = [UNNotificationAction(identifier: "review", title: appString("Review…"), options: .foreground),
+                       UNNotificationAction(identifier: Self.notNow, title: appString("Not Now"))]
+        UNUserNotificationCenter.current().setNotificationCategories([.init(identifier: Self.category, actions: actions, intentIdentifiers: [])])
+    }
+
+    /// The request a response opens; nil when the user put it off, or it isn't about one.
+    static func request(notification: String, action: String) -> String? {
+        guard notification.hasPrefix(prefix), action != notNow, action != UNNotificationDismissActionIdentifier else { return nil }
+        return String(notification.dropFirst(prefix.count))
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard let id = Self.request(notification: response.notification.request.identifier, action: response.actionIdentifier) else { return }
+        await onRequest(id)
+    }
+
+    /// With mobclean in front, only a request shows: the others have said nothing then so far.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        notification.request.identifier.hasPrefix(Self.prefix) ? [.banner, .list, .sound] : []
     }
 }
 
@@ -440,10 +612,11 @@ extension EnvironmentValues {
 struct NotificationQuestion: ViewModifier {
     let prompt: NotificationPrompt
     @Environment(AppModel.self) private var model
+    @Environment(AgentReview.self) private var review: AgentReview?
     @Environment(\.openURL) private var openURL
 
     func body(content: Content) -> some View {
-        let free = !model.showsCleanSheet && model.historyAction == .idle && model.whatsNew == nil
+        let free = !model.showsCleanSheet && model.historyAction == .idle && model.whatsNew == nil && review?.reviewing == nil
         content
             .task { await prompt.check() }
             .alert(prompt.question == .denied ? "Notifications are off for mobclean" : "Turn on notifications?",

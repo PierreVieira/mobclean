@@ -317,7 +317,9 @@ private final class Clock {
         #expect(model.requests.count == AgentRequests.keptFinished)
         let last = try #require(model.requests.last)
         model.dismiss(last.id)
-        #expect(model.request(last.id) == nil)
+        // Off the screens, and still there for its agent.
+        #expect(model.request(last.id)?.isDismissed == true)
+        #expect(await model.settled(last.id, agent: "claude-code", wait: .zero)?.state == last.state)
     }
 
     @Test func anAgentSeesOnlyItsRequests() async throws {

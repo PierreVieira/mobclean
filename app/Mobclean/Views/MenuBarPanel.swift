@@ -4,28 +4,28 @@ import SwiftUI
 /// The menu bar panel: one layout per state of `MenuBarState`.
 struct MenuBarPanel: View {
     @Environment(AppModel.self) private var model
+    @Environment(AgentReview.self) private var review: AgentReview?
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     @State private var shownLog: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            switch model.menuBarState {
-            case .firstScan: FirstScanContent()
-            case .scanning: ScanningContent()
-            case .scanFailed(let message, let log, let last): ScanFailedContent(message: message, log: log, last: last, showLog: { shownLog = $0 })
-            case .scanComplete: ScanCompleteContent()
-            case .normal: NormalContent()
-            case .nothingToClean: NothingToCleanContent()
-            case .cleaning(let p): CleaningContent(progress: p)
-            case .cleaned(let s): CleanedContent(summary: s)
-            case .cleanNeedsAttention(let s): CleanAttentionContent(summary: s, showLog: { shownLog = $0 })
+            if let review, review.panel != .own {
+                AgentPanel(review: review)
+            } else {
+                ownContent
             }
+            if let review, !review.notInPanel.isEmpty { OtherRequestsRow(review: review) }
         }
         .padding(16)
         .frame(width: 372)
         // "Scan complete" is shown once; the next time the panel opens it shows the results.
-        .onDisappear { model.acknowledgeScan() }
+        .onAppear { review?.panelOpened() }
+        .onDisappear {
+            model.acknowledgeScan()
+            review?.panelClosed()
+        }
         .environment(\.openMain, OpenMainAction { section in
             if let section { model.section = section }
             model.acknowledgeScan()
@@ -34,6 +34,21 @@ struct MenuBarPanel: View {
         .environment(\.showSettings, ShowSettingsAction { bringToFront { openSettings() } })
         .sheet(item: Binding(get: { shownLog.map(LogText.init) }, set: { shownLog = $0?.text })) { log in
             LogSheet(text: log.text)
+        }
+    }
+
+    /// The user's own scans and cleans.
+    @ViewBuilder private var ownContent: some View {
+        switch model.menuBarState {
+        case .firstScan: FirstScanContent()
+        case .scanning: ScanningContent()
+        case .scanFailed(let message, let log, let last): ScanFailedContent(message: message, log: log, last: last, showLog: { shownLog = $0 })
+        case .scanComplete: ScanCompleteContent()
+        case .normal: NormalContent()
+        case .nothingToClean: NothingToCleanContent()
+        case .cleaning(let p): CleaningContent(progress: p)
+        case .cleaned(let s): CleanedContent(summary: s)
+        case .cleanNeedsAttention(let s): CleanAttentionContent(summary: s, showLog: { shownLog = $0 })
         }
     }
 
@@ -611,7 +626,7 @@ struct Card<Content: View>: View {
     }
 }
 
-private struct Notice<Content: View>: View {
+struct Notice<Content: View>: View {
     let tint: Color
     let symbol: String
     @ViewBuilder let content: Content
@@ -647,7 +662,7 @@ struct Ring: View {
     }
 }
 
-private struct Badge: View {
+struct Badge: View {
     let symbol: String
     let tint: Color
     var size: CGFloat = 58

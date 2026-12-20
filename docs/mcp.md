@@ -68,7 +68,13 @@ there that can be read, it covers the repository of the folder the agent started
 
 `clean` sends the ids to the app and waits up to 45 seconds. The app scans again, with a `git fetch`,
 and shows the user what that scan found; items to REVIEW arrive unticked. The user ticks, and the app
-removes. The request closes 10 minutes after it was made. A request:
+removes. The request closes 10 minutes after it was made.
+
+A closed app is opened by `clean`, in the background: the very app this command is inside of. It has 10
+seconds to answer; after that, or with its setup unfinished, the request is refused and nothing is
+removed. `clean_status` opens nothing, as an app that quit has forgotten its requests.
+
+A request:
 
 | Field | Meaning |
 | --- | --- |
@@ -90,7 +96,7 @@ removes. The request closes 10 minutes after it was made. A request:
 | `expired` | 10 minutes went by | Nothing |
 | `canceled` | The user disconnected the agent | Nothing |
 | `refused` | `unknown_ids`: some id isn't in the app's scan, and that refuses all of them. `nothing_to_remove`: the app's scan keeps every item | Nothing |
-| `app_unavailable` | `not_running`, `not_ready` (its setup isn't finished), `not_trusted` (the open app and the server don't belong together: another program, another copy, or a server from before an update) or `no_answer` | Nothing, unless the app already had the request: `hint` says so |
+| `app_unavailable` | `not_running` (closed, and it could not be opened in time), `not_ready` (its setup isn't finished), `not_trusted` (the open app and the server don't belong together: another program, another copy, or a server from before an update) or `no_answer` | Nothing, unless the app already had the request: `hint` says so |
 | `failed` | `scan_failed`: the app could not scan | Nothing |
 | `failed` | `clean_failed`: the clean broke halfway | Maybe something: see `history` |
 

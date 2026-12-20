@@ -22,11 +22,31 @@ public final class AgentService {
     @ObservationIgnored private let retry: Duration
     @ObservationIgnored private var socket: AgentSocket?
     @ObservationIgnored private var watchesFolders = false
+    @ObservationIgnored private var fixtures: [FixtureRequest] = []
     @ObservationIgnored private var starting: Task<Void, Never>?
 
     /// `helper` is the CLI inside the app: the only program that can ask.
     public convenience init(scanner: any ScannerClient, preferences: Preferences, helper: URL, directory: URL = MobcleanFolder.url()) {
         self.init(scanner: scanner, preferences: preferences, directory: directory, check: .bundled(helper: helper))
+    }
+
+    /// For previews and e2e: the requests of a JSON file arrive as if agents had sent them,
+    /// and wait for the user like any other. It listens to nobody and keeps its files in a
+    /// temporary folder. It takes a `FixtureScanner` only, which removes nothing real.
+    public convenience init(scanner: FixtureScanner, preferences: Preferences, requests file: URL) throws {
+        let fixtures = try JSONDecoder().decode([FixtureRequest].self, from: Data(contentsOf: file))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mobclean-agents-\(UUID().uuidString)", isDirectory: true)
+        self.init(scanner: scanner, preferences: preferences, directory: folder, check: PeerCheck { _ in "fixtures answer nobody" })
+        socket = nil
+        self.fixtures = fixtures
+        for f in fixtures where store.connection(f.agent.id) == nil { try store.connect(f.agent) }
+    }
+
+    struct FixtureRequest: Decodable {
+        var agent: AgentConnection
+        var ids: [String]
+        /// How long after the launch it arrives.
+        var after_ms: Int?
     }
 
     init(scanner: any ScannerClient, preferences: Preferences, directory: URL, check: PeerCheck, retry: Duration = .seconds(15)) {
@@ -43,6 +63,13 @@ public final class AgentService {
 
     /// Takes requests from now on, and tells servers the project folders.
     public func start() {
+        for f in fixtures {
+            Task {
+                try? await Task.sleep(for: .milliseconds(f.after_ms ?? 0))
+                _ = try? requests.submit(ids: f.ids, from: f.agent)
+            }
+        }
+        fixtures = []
         guard starting == nil, let socket else { return }
         starting = Task { [weak self, retry] in
             while !Task.isCancelled {

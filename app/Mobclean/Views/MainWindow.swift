@@ -5,6 +5,7 @@ import SwiftUI
 /// sheet over it.
 struct MainWindow: View {
     @Environment(AppModel.self) private var model
+    @Environment(AgentReview.self) private var review: AgentReview?
     /// Installs the update What's New is about; nil when updates aren't on.
     var updaterInstall: (() -> Void)? = nil
 
@@ -22,7 +23,7 @@ struct MainWindow: View {
         }
         // What's New waits for the other sheets, and only Later puts it away: hiding it
         // for a clean sheet keeps the notes.
-        .sheet(item: Binding(get: { model.showsCleanSheet || model.historyAction != .idle ? nil : model.whatsNew.map(WhatsNewItem.init) },
+        .sheet(item: Binding(get: { model.showsCleanSheet || model.historyAction != .idle || review?.reviewing != nil ? nil : model.whatsNew.map(WhatsNewItem.init) },
                              set: { _ in })) { item in
             WhatsNewSheet(notes: item.notes, install: updaterInstall)
         }
@@ -111,6 +112,7 @@ private struct Sidebar: View {
                         .accessibilityIdentifier("sidebar.history")
                 }
             }
+            AgentSidebarCard().padding([.horizontal, .top], 12)
             if let disk = model.disk {
                 DiskCard(disk: disk).padding(12)
             }

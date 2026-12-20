@@ -16,6 +16,11 @@ longer one the app can't listen, and the server answers `app_unavailable`.
 One copy of the app listens at a time: the one that holds a lock (`flock`) on `agents.lock`, next to
 it. The lock ends with the process, so after a crash the next app replaces the socket left behind.
 
+When nobody listens, a server with a new request runs `open -g -a` with the path of the app it is
+inside of and `--args --opened-for-agent`, and tries the socket again for 10 seconds in all. Whatever
+answers is checked as usual. The argument only says why the app opened. `open` hands its environment on,
+so it gets just the home, the user, the language and `$MOBCLEAN_HOME`, never the agent's.
+
 ## Messages
 
 Each message is a JSON object on one line, ended by a newline. A call is at most 64 KiB long and a

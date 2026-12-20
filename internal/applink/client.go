@@ -15,6 +15,10 @@ import (
 const (
 	// answerTimeout is how long the app has to answer, waits aside.
 	answerTimeout = 10 * time.Second
+	// openTimeout is how long a closed app has to open and answer, from the call.
+	openTimeout = 10 * time.Second
+	// openRetry is the pause between two tries while the app opens.
+	openRetry = 100 * time.Millisecond
 	// maxSocketPath is what fits in a sockaddr_un on macOS, without its last 0.
 	maxSocketPath = 103
 )
@@ -54,18 +58,27 @@ type Client struct {
 	// Check fails unless the program at the other end is the app. It returns a
 	// mark of that process, which must not change during the connection.
 	Check func(*net.UnixConn) (process string, err error)
+	// Open opens the app, in the background, when it is closed. Nil leaves it closed.
+	Open func(context.Context) error
+
+	// opening holds one token: calls made at once open the app once.
+	opening chan struct{}
+	// timeout is openTimeout, shorter in tests.
+	timeout time.Duration
 }
 
 // NewClient asks the app a command is inside of, at the socket in dir.
 func NewClient(a *App, dir string) *Client {
-	return &Client{Socket: filepath.Join(dir, SocketName), Check: a.check}
+	return &Client{Socket: filepath.Join(dir, SocketName), Check: a.check, Open: a.open,
+		opening: make(chan struct{}, 1), timeout: openTimeout}
 }
 
 // Clean asks the app to remove items, and waits for the user for at most wait.
-// The request goes on in the app when the wait, or ctx, ends first.
+// The request goes on in the app when the wait, or ctx, ends first. A closed app
+// is opened: the time that takes counts in wait.
 func (c *Client) Clean(ctx context.Context, connection string, ids []string, wait time.Duration) (*Request, error) {
 	end := time.Now().Add(wait)
-	l, err := c.dial(ctx)
+	l, err := c.dialOrOpen(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +98,8 @@ func (c *Client) Clean(ctx context.Context, connection string, ids []string, wai
 	return r, nil
 }
 
-// Status waits for a request to end for at most wait, and returns it.
+// Status waits for a request to end for at most wait, and returns it. It opens
+// nothing: an app that quit has forgotten its requests.
 func (c *Client) Status(ctx context.Context, connection, id string, wait time.Duration) (*Request, error) {
 	l, err := c.dial(ctx)
 	if err != nil {
@@ -107,11 +121,67 @@ type link struct {
 	sent    bool
 }
 
-func (c *Client) dial(ctx context.Context) (*link, error) {
+// dialOrOpen dials the app, and opens it first when nothing listens. The app has
+// openTimeout in all to say hello, checked like any other: the program that
+// answers must still be the app around this command.
+func (c *Client) dialOrOpen(ctx context.Context) (*link, error) {
+	l, err := c.dial(ctx)
+	if c.Open == nil || !notRunning(err) || len(c.Socket) > maxSocketPath {
+		return l, err
+	}
+	limit, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	// Why: the call's own end is told apart from the app taking too long.
+	tooLate := func() (*link, error) {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, &Unavailable{Why: NotRunning, Err: fmt.Errorf("the app did not answer %s after it was opened", c.timeout)}
+	}
+	select {
+	case c.opening <- struct{}{}:
+		defer func() { <-c.opening }()
+	case <-limit.Done():
+		return tooLate()
+	}
+	// Another call may have opened it meanwhile.
+	for opened := false; ; opened = true {
+		// Why: the link lives as long as ctx, so only its greeting is under limit.
+		l, err := c.dialBy(ctx, limit)
+		if !notRunning(err) {
+			return l, err
+		}
+		if !opened {
+			if err := c.Open(limit); err != nil && limit.Err() == nil {
+				return nil, &Unavailable{Why: NotRunning, Err: fmt.Errorf("the app could not be opened: %w", err)}
+			}
+		}
+		select {
+		case <-time.After(openRetry):
+		case <-limit.Done():
+			return tooLate()
+		}
+	}
+}
+
+func notRunning(err error) bool {
+	var u *Unavailable
+	return errors.As(err, &u) && u.Why == NotRunning
+}
+
+func (c *Client) dial(ctx context.Context) (*link, error) { return c.dialBy(ctx, ctx) }
+
+// dialBy is dial with an earlier end for the greeting than answerTimeout, when
+// limit has one.
+func (c *Client) dialBy(ctx, limit context.Context) (*link, error) {
 	if len(c.Socket) > maxSocketPath {
 		return nil, &Unavailable{Why: NotRunning, Err: fmt.Errorf("the path of the socket is too long for macOS: %s", c.Socket)}
 	}
-	d := net.Dialer{Timeout: answerTimeout}
+	by := time.Now().Add(answerTimeout)
+	if t, ok := limit.Deadline(); ok && t.Before(by) {
+		by = t
+	}
+	d := net.Dialer{Deadline: by}
 	conn, err := d.DialContext(ctx, "unix", c.Socket)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -121,7 +191,7 @@ func (c *Client) dial(ctx context.Context) (*link, error) {
 	}
 	l := &link{ctx: ctx, conn: conn.(*net.UnixConn), r: bufio.NewReader(conn), check: c.Check}
 	l.stop = context.AfterFunc(ctx, func() { _ = conn.Close() })
-	_ = conn.SetDeadline(time.Now().Add(answerTimeout))
+	_ = conn.SetDeadline(by)
 	var h hello
 	if err := readLine(l.r, MaxCall, &h); err != nil {
 		l.close()

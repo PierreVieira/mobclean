@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -329,5 +331,151 @@ func TestAround(t *testing.T) {
 		if a := Around(p); a != nil {
 			t.Errorf("%s: %+v", p, a)
 		}
+	}
+}
+
+// closedApp is a client whose app listens only once it is opened.
+func closedApp(t *testing.T, timeout time.Duration, open func(socket string) error) *Client {
+	t.Helper()
+	c := &Client{Socket: filepath.Join(folder(t), SocketName), opening: make(chan struct{}, 1), timeout: timeout,
+		Check: func(*net.UnixConn) (string, error) { return "app", nil }}
+	c.Open = func(context.Context) error { return open(c.Socket) }
+	return c
+}
+
+// listen serves the app's socket, at the path the client already has.
+func listen(t *testing.T, path string, serve func(net.Conn)) {
+	l, err := net.Listen("unix", path)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go func() { defer c.Close(); serve(c) }()
+		}
+	}()
+}
+
+func TestAClosedAppIsOpenedOnce(t *testing.T) {
+	var opened atomic.Int32
+	c := closedApp(t, 5*time.Second, func(path string) error {
+		opened.Add(1)
+		// As an app does: open returns before it listens.
+		time.AfterFunc(150*time.Millisecond, func() { listen(t, path, answers(request(Denied))) })
+		return nil
+	})
+	var wg sync.WaitGroup
+	for range 3 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if r, err := c.Clean(t.Context(), "codex", ids, 0); err != nil || r.State != Denied {
+				t.Errorf("%+v %v", r, err)
+			}
+		}()
+	}
+	wg.Wait()
+	if n := opened.Load(); n != 1 {
+		t.Errorf("opened %d times", n)
+	}
+}
+
+func TestAnAppThatDoesNotAnswerIsGivenUpOn(t *testing.T) {
+	// It never listens.
+	c := closedApp(t, 300*time.Millisecond, func(string) error { return nil })
+	start := time.Now()
+	if _, err := c.Clean(t.Context(), "codex", ids, time.Hour); why(t, err).Why != NotRunning || why(t, err).Sent {
+		t.Error(err)
+	}
+	// It listens, and says nothing.
+	quiet := closedApp(t, 300*time.Millisecond, nil)
+	quiet.Open = func(context.Context) error {
+		listen(t, quiet.Socket, func(c net.Conn) { _, _ = c.Read(make([]byte, 1)) })
+		return nil
+	}
+	if _, err := quiet.Clean(t.Context(), "codex", ids, time.Hour); why(t, err).Why != NoAnswer || why(t, err).Sent {
+		t.Error(err)
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("took %s", took)
+	}
+	failed := closedApp(t, time.Minute, func(string) error { return errors.New("no such app") })
+	if _, err := failed.Clean(t.Context(), "codex", ids, 0); why(t, err).Why != NotRunning || !strings.Contains(err.Error(), "no such app") {
+		t.Error(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	gone := closedApp(t, time.Minute, func(string) error { cancel(); return nil })
+	if _, err := gone.Clean(ctx, "codex", ids, 0); !errors.Is(err, context.Canceled) {
+		t.Error(err)
+	}
+}
+
+// TestTheLinkOutlivesTheOpening: the 10 seconds are for the app to answer, not
+// for the user.
+func TestTheLinkOutlivesTheOpening(t *testing.T) {
+	c := closedApp(t, 300*time.Millisecond, nil)
+	c.Open = func(context.Context) error {
+		listen(t, c.Socket, func(conn net.Conn) {
+			_, _ = conn.Write([]byte(greeting))
+			r := bufio.NewReader(conn)
+			_, _ = r.ReadString('\n')
+			_, _ = conn.Write([]byte(request(Waiting) + "\n"))
+			_, _ = r.ReadString('\n')
+			time.Sleep(500 * time.Millisecond)
+			_, _ = conn.Write([]byte(request(Denied) + "\n"))
+		})
+		return nil
+	}
+	if r, err := c.Clean(t.Context(), "codex", ids, 5*time.Second); err != nil || r.State != Denied {
+		t.Errorf("%+v %v", r, err)
+	}
+}
+
+// TestAnOpenedAppIsChecked: opening it makes nobody trusted.
+func TestAnOpenedAppIsChecked(t *testing.T) {
+	c := closedApp(t, 5*time.Second, func(path string) error { listen(t, path, answers(request(Waiting))); return nil })
+	c.Check = func(*net.UnixConn) (string, error) { return "", errors.New("another copy") }
+	if _, err := c.Clean(t.Context(), "codex", ids, 0); why(t, err).Why != NotTrusted || why(t, err).Sent {
+		t.Error(err)
+	}
+	unready := closedApp(t, 5*time.Second, func(path string) error {
+		listen(t, path, answers(`{"v":1,"type":"reply","error":{"code":"not_ready","message":"m"}}`))
+		return nil
+	})
+	if _, err := unready.Clean(t.Context(), "codex", ids, 0); why(t, err).Why != NotReady {
+		t.Error(err)
+	}
+}
+
+func TestOnlyANewRequestOpensTheApp(t *testing.T) {
+	c := closedApp(t, time.Second, func(string) error { t.Error("opened"); return nil })
+	if _, err := c.Status(t.Context(), "codex", "req-01234567", 0); why(t, err).Why != NotRunning {
+		t.Error(err)
+	}
+	// No app could listen there.
+	c.Socket = "/tmp/" + strings.Repeat("a", 100)
+	if _, err := c.Clean(t.Context(), "codex", ids, 0); why(t, err).Why != NotRunning {
+		t.Error(err)
+	}
+}
+
+func TestOpenTakesThisBundleAndLittleOfTheEnvironment(t *testing.T) {
+	a := &App{Path: "/Applications/Other place/mobclean.app"}
+	if got := openArgs(a.Path); !reflect.DeepEqual(got, []string{"-g", "-a", a.Path, "--args", "--opened-for-agent"}) {
+		t.Errorf("%q", got)
+	}
+	got := openEnv([]string{"HOME=/Users/me", "MOBCLEAN_HOME=/data=1", "MOBCLEAN_CLI=/tmp/evil", "MOBCLEAN_FIXTURES=/f",
+		"GH_TOKEN=secret", "PATH=/tmp", "DYLD_INSERT_LIBRARIES=/x"})
+	if !reflect.DeepEqual(got, []string{"PATH=/usr/bin:/bin:/usr/sbin:/sbin", "HOME=/Users/me", "MOBCLEAN_HOME=/data=1"}) {
+		t.Errorf("%q", got)
+	}
+	if c := NewClient(a, "/data"); c.Open == nil || c.timeout != 10*time.Second {
+		t.Errorf("%+v", c)
 	}
 }

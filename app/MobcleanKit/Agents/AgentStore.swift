@@ -22,6 +22,13 @@ public struct AgentConnection: Codable, Hashable, Sendable, Identifiable {
         self.name = name
     }
 
+    /// The name on one short line, for the screens that ask to approve something. The file
+    /// it comes from can be written by others.
+    public var displayName: String {
+        let name = self.name.onOneLine
+        return name.isEmpty ? id : name.count <= 40 ? name : name.prefix(39) + "…"
+    }
+
     /// What `mobclean mcp --agent` takes.
     public static func isValid(id: String) -> Bool {
         id.utf8.count <= 64 && id.range(of: "^[a-z0-9]+(-[a-z0-9]+)*\\z", options: .regularExpression) != nil
@@ -170,5 +177,19 @@ public final class AgentStore {
         let file = try JSONDecoder().decode(File.self, from: data)
         guard file.version == File.version else { throw StoreError.unreadable }
         return file
+    }
+}
+
+extension String {
+    /// Without line breaks and the invisible characters that reorder or hide text: a name
+    /// read from the disk must not look like something else where the user approves it.
+    public var onOneLine: String {
+        let shown = unicodeScalars.map { scalar -> Character in
+            switch scalar.properties.generalCategory {
+            case .control, .format, .lineSeparator, .paragraphSeparator: " "
+            default: Character(scalar)
+            }
+        }
+        return String(shown).split(separator: " ").joined(separator: " ")
     }
 }

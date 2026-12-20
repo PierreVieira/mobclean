@@ -1,0 +1,12 @@
+[
+  {
+    "agent": {"id": "claude-code", "name": "Claude Code"},
+    "ids": [
+      "wt-remove-compose-multiplatform",
+      "wt-watch-page-drag-minimize",
+      "wt-shared-strings",
+      "avd-BiblePlanner_watch_page_drag",
+      "wt-mac-app-sandbox"
+    ]
+  }
+]
