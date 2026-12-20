@@ -73,7 +73,12 @@ public final class AgentReview {
 
     /// An answer the user gave or saw in the panel is put away with it.
     public func panelClosed() {
-        if case .request(let id) = pinned, requests.request(id)?.state == .denied { requests.dismiss(id) }
+        let there: [String] = switch pinned {
+        case .request(let id): [id]
+        case .list(let ids): ids
+        default: []
+        }
+        for id in there where requests.request(id)?.state == .denied { requests.dismiss(id) }
         settled[.panel] = nil
         pinned = nil
     }

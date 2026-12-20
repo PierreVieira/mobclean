@@ -406,7 +406,7 @@ struct MenuBarIconView: View {
     var body: some View {
         Group {
             if waiting > 0 {
-                Image(nsImage: Self.waiting(style: style, used: used))
+                Image(nsImage: Self.waiting(style: busy ? .logo : style, busy: busy, used: used))
             } else if style == .diskRing && !busy {
                 Image(nsImage: Self.ring(used: used))
             } else {
@@ -418,12 +418,12 @@ struct MenuBarIconView: View {
 
     /// The icon with a dot at its corner, as a template image.
     @MainActor
-    static func waiting(style: MenuBarIcon, used: Double) -> NSImage {
+    static func waiting(style: MenuBarIcon, busy: Bool, used: Double) -> NSImage {
         let renderer = ImageRenderer(content: Group {
             if style == .diskRing {
                 Ring(fraction: used, label: nil, lineWidth: 2.2, diameter: 13)
             } else {
-                Image(systemName: "bubbles.and.sparkles").font(.system(size: 14))
+                Image(systemName: busy ? "bubbles.and.sparkles.fill" : "bubbles.and.sparkles").font(.system(size: 14))
             }
         }
         .padding(.trailing, 5)

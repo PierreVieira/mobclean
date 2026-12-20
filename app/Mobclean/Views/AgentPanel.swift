@@ -207,10 +207,14 @@ private struct ListContent: View {
                         }
                     }
                     Spacer()
-                    Button(r.isOpen ? "Review…" : "Show…") { openReview(r.id) }
-                        .buttonStyle(.glass)
-                        .accessibilityLabel(Text(verbatim: appString("Review the request of \(r.agent.displayName)")))
-                        .accessibilityIdentifier("agent.panel.review.\(r.agent.id)")
+                    if hasDetails(r) {
+                        Button(r.isOpen ? "Review…" : "Show…") { openReview(r.id) }
+                            .buttonStyle(.glass)
+                            .accessibilityLabel(Text(verbatim: appString("Review the request of \(r.agent.displayName)")))
+                            .accessibilityIdentifier("agent.panel.review.\(r.agent.id)")
+                    } else {
+                        Button("OK") { review.dismiss(r.id) }.buttonStyle(.glass)
+                    }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 if r.id != requests.last?.id { Divider() }
@@ -218,6 +222,14 @@ private struct ListContent: View {
         }
         .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
         if !unanswered.isEmpty { DenyButton(review: review, ids: unanswered.map(\.id), title: "Don’t Allow Any") }
+    }
+
+    /// The others are told whole by their line.
+    private func hasDetails(_ r: AgentRequest) -> Bool {
+        switch r.state {
+        case .denied, .expired, .canceled: false
+        default: true
+        }
     }
 
     private func lines(_ r: AgentRequest) -> [String] {

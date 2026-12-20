@@ -141,6 +141,18 @@ import Testing
         await requests.idle()
     }
 
+    @Test func denyingAllOfThemLeavesNoneBehind() async throws {
+        let a = try await arrive([T.safe]), b = try await arrive([T.risky], from: codex), c = try await arrive([T.branch], from: codex)
+        requests.cancel(agent: "claude-code")
+        review.panelOpened()
+        review.deny([b.id, c.id])
+        #expect(review.panel == .list([a.id, b.id, c.id]))
+        review.panelClosed()
+        // The one the user didn't end is still news.
+        #expect(review.shown.map(\.id) == [a.id])
+        await requests.idle()
+    }
+
     @Test func endingsArePutAwayOnceSeen() async throws {
         let a = try await arrive([T.safe]), b = try await arrive([T.risky], from: codex), c = try await arrive([T.branch], from: codex)
         review.panelOpened()
