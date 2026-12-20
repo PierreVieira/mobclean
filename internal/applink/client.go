@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"path/filepath"
 	"time"
@@ -24,7 +25,8 @@ type Why string
 const (
 	// NotRunning: nothing listens on the socket.
 	NotRunning Why = "not_running"
-	// NotTrusted: something does, and it is not this command's app.
+	// NotTrusted: something does, and it is not this command's app, or doesn't take
+	// this command for its own.
 	NotTrusted Why = "not_trusted"
 	// NotReady: the app is there, with its setup unfinished.
 	NotReady Why = "not_ready"
@@ -123,6 +125,10 @@ func (c *Client) dial(ctx context.Context) (*link, error) {
 	var h hello
 	if err := readLine(l.r, MaxCall, &h); err != nil {
 		l.close()
+		if errors.Is(err, io.EOF) && ctx.Err() == nil {
+			// The app hangs up without a word on a program it doesn't trust.
+			return nil, &Unavailable{Why: NotTrusted, Err: errors.New("the app refused this program")}
+		}
 		return nil, l.lost(err)
 	}
 	// Why: after the first line, as before it the other end may still be the

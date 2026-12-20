@@ -30,46 +30,54 @@ func toMyself(t *testing.T) *net.UnixConn {
 	return c.(*net.UnixConn)
 }
 
-// bundle makes an app whose program is a copy of the one at path.
-func bundle(t *testing.T, path string) *App {
+// signedAgain is a copy of a program with a signature of its own.
+func signedAgain(t *testing.T, path string) string {
 	t.Helper()
-	a := &App{Path: filepath.Join(t.TempDir(), "mobclean.app")}
-	if err := os.MkdirAll(filepath.Dir(a.executable()), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(a.executable(), b, 0o755); err != nil {
+	out := filepath.Join(t.TempDir(), "mobclean")
+	if err := os.WriteFile(out, b, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return a
+	if msg, err := exec.Command("/usr/bin/codesign", "--force", "--sign", "-", "--identifier", appIdentifier, out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, msg)
+	}
+	return out
 }
 
-// TestCheck runs as the app would: this test is signed ad hoc, by Go's linker.
-func TestCheck(t *testing.T) {
+// TestRuns takes this test's own process for the app: Go's linker signed it ad
+// hoc, so it has no team, as an ad-hoc build of mobclean.
+func TestRuns(t *testing.T) {
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if team, err := ownTeam(); err != nil || team != "" {
-		t.Skipf("this test binary is not signed ad hoc: %q %v", team, err)
+		t.Fatalf("this test binary should have no team: %q %v", team, err)
 	}
 	conn := toMyself(t)
-	mark, err := bundle(t, self).check(conn)
-	if err != nil || mark == "" {
-		t.Errorf("the app itself: %v", err)
+	token, err := peerToken(conn)
+	if err != nil {
+		t.Fatal(err)
 	}
-	// Another program, validly signed, and the same one signed again: other code.
+	if err := runs(&token, self); err != nil {
+		t.Errorf("the program itself: %v", err)
+	}
+	// Another program, and this one signed again: other code.
 	for _, path := range []string{"/bin/ls", self} {
-		other := bundle(t, path)
-		if out, err := exec.Command("/usr/bin/codesign", "--force", "--sign", "-", "--identifier", appIdentifier, other.executable()).CombinedOutput(); err != nil {
-			t.Fatalf("%v: %s", err, out)
+		if err := runs(&token, signedAgain(t, path)); err == nil || !strings.Contains(err.Error(), "failed to satisfy") {
+			t.Errorf("a copy of %s: %v", path, err)
 		}
-		if _, err := other.check(conn); err == nil || !strings.Contains(err.Error(), "failed to satisfy") {
-			t.Errorf("the app has another program (%s), and the peer got %v", path, err)
-		}
+	}
+	other := token
+	other[1]++
+	if err := runs(&other, self); err == nil {
+		t.Error("another user passed")
+	}
+	if mark, err := (&App{Path: t.TempDir()}).check(conn); err == nil || mark != "" {
+		t.Errorf("an app with no program: %q", mark)
 	}
 }
 

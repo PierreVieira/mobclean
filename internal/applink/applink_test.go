@@ -158,9 +158,16 @@ func TestAnotherProgramGetsNothing(t *testing.T) {
 	}
 }
 
+// TestTheAppRefusesThisProgram: it hangs up without a word, as on a server that
+// was running before an update.
+func TestTheAppRefusesThisProgram(t *testing.T) {
+	if _, err := app(t, func(net.Conn) {}).Clean(t.Context(), "codex", ids, 0); why(t, err).Why != NotTrusted || why(t, err).Sent {
+		t.Error(err)
+	}
+}
+
 func TestBadAnswers(t *testing.T) {
 	for name, serve := range map[string]func(net.Conn){
-		"no hello":      func(net.Conn) {},
 		"half a hello":  func(c net.Conn) { _, _ = c.Write([]byte(greeting[:10])) },
 		"not json":      func(c net.Conn) { _, _ = c.Write([]byte("hello\n")) },
 		"long hello":    func(c net.Conn) { _, _ = c.Write(bytes.Repeat([]byte("a"), MaxCall+2)) },

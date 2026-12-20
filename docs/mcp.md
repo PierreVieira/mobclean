@@ -90,7 +90,7 @@ removes. The request closes 10 minutes after it was made. A request:
 | `expired` | 10 minutes went by | Nothing |
 | `canceled` | The user disconnected the agent | Nothing |
 | `refused` | `unknown_ids`: some id isn't in the app's scan, and that refuses all of them. `nothing_to_remove`: the app's scan keeps every item | Nothing |
-| `app_unavailable` | `not_running`, `not_ready` (its setup isn't finished), `not_trusted` (another program, another copy, or a server from before an update) or `no_answer` | Nothing, unless the app already had the request: `hint` says so |
+| `app_unavailable` | `not_running`, `not_ready` (its setup isn't finished), `not_trusted` (the open app and the server don't belong together: another program, another copy, or a server from before an update) or `no_answer` | Nothing, unless the app already had the request: `hint` says so |
 | `failed` | `scan_failed`: the app could not scan | Nothing |
 | `failed` | `clean_failed`: the clean broke halfway | Maybe something: see `history` |
 

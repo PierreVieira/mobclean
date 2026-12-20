@@ -28,7 +28,6 @@ const (
 	csOpsTeamID        = 14
 
 	csValid = 0x1
-	csAdhoc = 0x2
 )
 
 // appIdentifier is the app's bundle id, which its signature carries.
@@ -87,25 +86,22 @@ func runningHash(t *auditToken) (string, error) {
 
 var teamID = regexp.MustCompile(`^[A-Z0-9]{10}$`)
 
-// ownTeam is the Developer ID team this command is signed by, or empty when it
-// is signed ad hoc.
+// ownTeam is the Developer ID team this command is signed by, or empty when its
+// signature names none, as in an ad-hoc build. The kernel leaves the ad-hoc mark
+// out of a running program's flags, so the team is what tells.
 func ownTeam() (string, error) {
-	pid := uintptr(os.Getpid())
-	var flags uint32
-	if _, _, errno := syscall.Syscall6(sysCsops, pid, csOpsStatus, uintptr(unsafe.Pointer(&flags)), unsafe.Sizeof(flags), 0, 0); errno != 0 {
-		return "", errno
-	}
-	if flags&csAdhoc != 0 {
-		return "", nil
-	}
 	// An 8-byte header (a type and the length), then the text.
 	var b [72]byte
-	if _, _, errno := syscall.Syscall6(sysCsops, pid, csOpsTeamID, uintptr(unsafe.Pointer(&b[0])), unsafe.Sizeof(b), 0, 0); errno != 0 {
-		return "", fmt.Errorf("this mobclean has no team in its signature: %w", errno)
+	_, _, errno := syscall.Syscall6(sysCsops, uintptr(os.Getpid()), csOpsTeamID, uintptr(unsafe.Pointer(&b[0])), unsafe.Sizeof(b), 0, 0)
+	if errno == syscall.ENOENT {
+		return "", nil
+	}
+	if errno != 0 {
+		return "", fmt.Errorf("this mobclean's signature can't be read: %w", errno)
 	}
 	team, _, _ := strings.Cut(string(b[8:]), "\x00")
 	if !teamID.MatchString(team) {
-		return "", errors.New("this mobclean's signature has no team")
+		return "", fmt.Errorf("this mobclean's signature has a strange team: %q", team)
 	}
 	return team, nil
 }
@@ -126,19 +122,19 @@ func requirement(hash, team string) string {
 func satisfies(path, requirement string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), answerTimeout)
 	defer cancel()
-	var err error
+	var failed error
 	// Why: the code hash differs per architecture, and the app can run as either
 	// one (Rosetta).
 	for _, arch := range []string{"arm64", "x86_64"} {
-		var out []byte
 		cmd := exec.CommandContext(ctx, "/usr/bin/codesign", "--verify", "--architecture", arch, "-R="+requirement, path)
 		cmd.WaitDelay = time.Second
-		if out, err = cmd.CombinedOutput(); err == nil {
+		out, err := cmd.CombinedOutput()
+		if err == nil {
 			return nil
 		}
-		err = fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+		failed = errors.Join(failed, fmt.Errorf("%s: %w: %s", arch, err, strings.TrimSpace(string(out))))
 	}
-	return err
+	return failed
 }
 
 // check fails unless the other end runs the app around this command.
@@ -153,20 +149,26 @@ func (a *App) check(conn *net.UnixConn) (string, error) {
 	if a.checked == process {
 		return process, nil
 	}
-	if int(t.uid()) != os.Geteuid() {
-		return "", errors.New("the socket belongs to another user")
-	}
-	hash, err := runningHash(&t)
-	if err != nil {
-		return "", fmt.Errorf("the signature of the program on the socket can't be read: %w", err)
-	}
-	team, err := ownTeam()
-	if err != nil {
-		return "", err
-	}
-	if err := satisfies(a.executable(), requirement(hash, team)); err != nil {
+	if err := runs(&t, a.executable()); err != nil {
 		return "", fmt.Errorf("the program on the socket is not %s: %w", a.Path, err)
 	}
 	a.checked = process
 	return process, nil
+}
+
+// runs fails unless the process t runs the program at path, as this user, signed
+// as requirement says.
+func runs(t *auditToken, path string) error {
+	if int(t.uid()) != os.Geteuid() {
+		return errors.New("it is another user's")
+	}
+	hash, err := runningHash(t)
+	if err != nil {
+		return fmt.Errorf("its signature can't be read: %w", err)
+	}
+	team, err := ownTeam()
+	if err != nil {
+		return err
+	}
+	return satisfies(path, requirement(hash, team))
 }

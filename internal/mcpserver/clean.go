@@ -59,7 +59,7 @@ func (s *server) clean(ctx context.Context, _ *mcp.CallToolRequest, in CleanInpu
 		return nil, nil, err
 	}
 	r, err := s.cfg.App.Client.Clean(ctx, s.cfg.Connection.Agent, ids, s.cfg.Wait)
-	return requested(r, err)
+	return s.requested(r, err)
 }
 
 func (s *server) cleanStatus(ctx context.Context, _ *mcp.CallToolRequest, in CleanStatusInput) (*mcp.CallToolResult, *CleanOutput, error) {
@@ -71,14 +71,15 @@ func (s *server) cleanStatus(ctx context.Context, _ *mcp.CallToolRequest, in Cle
 		// Why: the app may go away after it took the request.
 		r = &applink.Request{ID: in.RequestID}
 	}
-	return requested(r, err)
+	return s.requested(r, err)
 }
 
 // requested is a tool's answer about a request. r can be set with an error: the
 // request exists, and the app went away.
-func requested(r *applink.Request, err error) (*mcp.CallToolResult, *CleanOutput, error) {
+func (s *server) requested(r *applink.Request, err error) (*mcp.CallToolResult, *CleanOutput, error) {
 	var gone *applink.Unavailable
 	if errors.As(err, &gone) {
+		s.cfg.Log.Warn("the app can't be asked", "why", gone.Why, "error", gone.Err)
 		out := &CleanOutput{Status: statusUnavailable, Reason: string(gone.Why), Hint: unavailable(gone, r != nil)}
 		if r != nil {
 			out.RequestID = r.ID
@@ -142,7 +143,7 @@ func unavailable(u *applink.Unavailable, asked bool) string {
 	case applink.NotRunning:
 		why = "The mobclean app is not open. Ask the user to open it."
 	case applink.NotTrusted:
-		why = "The program that answered is not the mobclean app this server belongs to. mobclean may have been updated, or another copy of it may be open: ask the user to open only one, and to restart this agent's session."
+		why = "The mobclean app that is open and this server don't belong together. mobclean may have been updated, or another copy of it may be open: ask the user to open only one, and to restart this agent's session."
 	case applink.NotReady:
 		why = "The mobclean app is open, with its setup unfinished. Ask the user to finish it."
 	default:
