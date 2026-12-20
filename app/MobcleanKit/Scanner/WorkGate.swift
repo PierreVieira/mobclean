@@ -1,6 +1,6 @@
 import Foundation
 
-/// Lets one scan or clean run at a time, in the order they came. The user's own and the
+/// Lets one scan, clean or restore run at a time, in the order they came. The user's own and the
 /// ones agents ask for share it: two at once would fetch the same repositories and fight
 /// over git's locks.
 public final class WorkGate: @unchecked Sendable {

@@ -241,6 +241,27 @@ private let anyone = PeerCheck { _ in nil }
         #expect(PeerCheck.bundled(helper: folder.url.appendingPathComponent("no")).refusal(me) != nil)
     }
 
+    /// What the check after each message counts on.
+    @Test func theTokenIsOfWhoUsedTheSocketLast() throws {
+        var fds: [Int32] = [0, 0]
+        try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) == 0)
+        defer { fds.forEach { close($0) } }
+        let before = PeerProcess(socket: fds[0])
+        let other = Process()
+        other.executableURL = URL(fileURLWithPath: "/bin/sh")
+        // It stays until it is read from: the token is of a process that is running.
+        other.arguments = ["-c", "echo x; read line"]
+        other.standardOutput = FileHandle(fileDescriptor: fds[1], closeOnDealloc: false)
+        let input = Pipe()
+        other.standardInput = input
+        try other.run()
+        var byte: UInt8 = 0
+        #expect(read(fds[0], &byte, 1) == 1)
+        #expect(PeerProcess(socket: fds[0]) != before)
+        try input.fileHandleForWriting.close()
+        other.waitUntilExit()
+    }
+
     @Test func anOldTokenOfThisPidIsAnotherProcess() throws {
         var data = try myself().token
         // The pid's version, the last of the token's eight numbers.
@@ -282,6 +303,14 @@ private let anyone = PeerCheck { _ in nil }
         #expect(store.isUnreadable && store.connections.isEmpty)
         #expect(throws: AgentStore.StoreError.unreadable) { try store.connect(claude) }
         #expect(try String(contentsOf: file, encoding: .utf8) == text)
+    }
+
+    @Test func onlyTheVersionMustBeInTheFile() throws {
+        try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
+        try Data(#"{"version":1,"connections":[{"id":"codex","name":"Codex"}],"scan":{}}"#.utf8).write(to: file)
+        #expect(AgentStore(directory: folder.url).connections == [codex])
+        try Data(#"{"version":1}"#.utf8).write(to: file)
+        #expect(!AgentStore(directory: folder.url).isUnreadable)
     }
 
     /// The same messages the command's tests read (internal/applink).
@@ -330,6 +359,21 @@ private let anyone = PeerCheck { _ in nil }
         try s.store.disconnect("claude-code")
         #expect(s.requests.request(id)?.state == .canceled)
         #expect(await s.answer(status).error == .notConnected("claude-code"))
+        #expect(await scanner.approvals.isEmpty)
+    }
+
+    /// Another copy of the app, or an edit, took the connection away.
+    @Test func aConnectionGoneFromTheFileCantBeApproved() async throws {
+        preferences.onboarded = true
+        let s = service()
+        try s.store.connect(claude)
+        await scanner.set(scan: .success(ScanReport(items: [AgentRequestTests.safe])))
+        let id = try #require(await s.answer(AgentCall(connection: "claude-code", operation: .clean(ids: [AgentRequestTests.safe.id]))).request?.id)
+        await s.requests.idle()
+        #expect(s.requests.request(id)?.state == .waiting)
+        try AgentStore(directory: folder.url).disconnect("claude-code")
+        #expect(!s.requests.approve(id))
+        #expect(s.requests.request(id)?.state == .canceled)
         #expect(await scanner.approvals.isEmpty)
     }
 

@@ -42,7 +42,7 @@ struct MobcleanApp: App {
                 .appLanguage(app.preferences.language)
                 .environment(app.model)
         } label: {
-            MenuBarIconView(style: app.preferences.menuBarIcon, busy: app.model.isScanning || app.model.isCleaning,
+            MenuBarIconView(style: app.preferences.menuBarIcon, busy: app.isBusy,
                             used: app.model.disk?.usedFraction ?? 0)
         }
         .menuBarExtraStyle(.window)
@@ -175,9 +175,7 @@ final class AppEnvironment {
         self.agents = agents
         agents?.requests.onCleaned = { [weak model] ids in Task { await model?.removedForAgent(ids) } }
         agents?.requests.onRecorded = { [weak model] in Task { await model?.refreshDiskAndHistory() } }
-        delegate.isBusy = { [weak model, weak agents] in
-            (model.map { $0.isScanning || $0.isCleaning } ?? false) || agents?.requests.isRemoving == true
-        }
+        delegate.isBusy = { [weak self] in self?.isBusy ?? false }
         applyAppearance()
         trackChoices()
         model.onScanFinished = { [weak self] report in Task { await self?.notifyFoundSpaceIfAsked(report) } }
@@ -198,6 +196,9 @@ final class AppEnvironment {
         return e
     }
 
+    /// Something is being scanned or removed, for the user or for an agent.
+    var isBusy: Bool { model.isScanning || model.isCleaning || agents?.requests.isRemoving == true }
+
     /// Runs for the app's life: the launch scan and background scans at the pace the
     /// user chose, and the low-space warning.
     func run() async {
@@ -208,7 +209,7 @@ final class AppEnvironment {
         var lastWarned: Date?
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(15 * 60))
-            if preferences.backgroundScanDue(), !model.isScanning, !model.isCleaning { model.startScan() }
+            if preferences.backgroundScanDue(), !isBusy { model.startScan() }
             // Free space changes without scans (builds): the ring and the warning read it.
             await model.refreshDisk()
             if preferences.warnLowSpace, let disk = model.disk, disk.total > 0,

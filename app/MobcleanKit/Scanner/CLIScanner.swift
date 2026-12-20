@@ -203,7 +203,8 @@ public struct CLIScanner: ScannerClient {
         var args = ["restore", "--json"]
         if let path { args += ["--path", Self.expandTilde(path, home: locator.environment["HOME"] ?? NSHomeDirectory())] }
         if let branch { args += ["--branch", branch] }
-        let out = try await run(args + [id])
+        let command = args + [id]
+        let out = try await gate.run { try await run(command) }
         // Exit 1 with a worktree in the output: it was restored, but not recorded.
         if let r = try? JSONDecoder().decode(RestoreResult.self, from: out.stdout), !r.id.isEmpty {
             return r
@@ -221,7 +222,7 @@ public struct CLIScanner: ScannerClient {
 
     public func deleteCopies(refs: [String]) async throws -> DeleteCopiesResult {
         precondition(!refs.isEmpty, "delete-copies needs refs: the app never deletes every copy at once")
-        let out = try await run(["delete-copies", "--yes", "--json"] + refs)
+        let out = try await gate.run { try await run(["delete-copies", "--yes", "--json"] + refs) }
         // Exit 1 with copies in the output: some went, some couldn't.
         if let r = try? JSONDecoder().decode(DeleteCopiesResult.self, from: out.stdout), r.error == nil { return r }
         throw Self.failure(out)

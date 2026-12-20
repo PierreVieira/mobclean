@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import os
 
 /// The process at the other end of a Unix socket, by its audit token: it names one run of
 /// one program, where a pid can be used again.
@@ -28,9 +29,16 @@ struct PeerCheck: Sendable {
     /// The check of this app: the same Developer ID team in a release; in an ad-hoc
     /// build, the very code in `Contents/Helpers`.
     static func bundled(helper: URL) -> PeerCheck {
-        PeerCheck { peer in
+        // Worked out once: hashing the helper for every call would be wasted work.
+        let known = OSAllocatedUnfairLock<String?>(initialState: nil)
+        return PeerCheck { peer in
             do {
-                return refusal(of: peer, requirement: try ownTeam().map(developerID) ?? codeHash(of: helper))
+                let requirement = try known.withLock { text in
+                    let found = try text ?? ownTeam().map(developerID) ?? codeHash(of: helper)
+                    text = found
+                    return found
+                }
+                return refusal(of: peer, requirement: requirement)
             } catch {
                 return "what to ask of the peer isn't known: \(error)"
             }
@@ -76,7 +84,8 @@ struct PeerCheck: Sendable {
         return hashes.joined(separator: " or ")
     }
 
-    /// The team this app is signed by, or nil when it is signed ad hoc.
+    /// The team this app is signed by, or nil when its signature names none, as in an
+    /// ad-hoc build: then only the helper's own code passes.
     static func ownTeam() throws -> String? {
         var code: SecCode?
         var status = SecCodeCopySelf([], &code)
@@ -85,10 +94,8 @@ struct PeerCheck: Sendable {
         status = SecCodeCopyStaticCode(code, [], &file)
         guard status == errSecSuccess, let file else { throw SigningError(step: "self on disk", status: status) }
         let info = try info(file)
-        if let flags = info[kSecCodeInfoFlags] as? UInt32, SecCodeSignatureFlags(rawValue: flags).contains(.adhoc) { return nil }
-        // Signed some other way: nobody passes, rather than anybody.
-        guard let team = info[kSecCodeInfoTeamIdentifier] as? String,
-              team.range(of: "^[A-Z0-9]{10}\\z", options: .regularExpression) != nil else { throw SigningError(step: "team", status: errSecCSUnsigned) }
+        guard let team = info[kSecCodeInfoTeamIdentifier] as? String else { return nil }
+        guard team.range(of: "^[A-Z0-9]{10}\\z", options: .regularExpression) != nil else { throw SigningError(step: "team", status: errSecCSUnsigned) }
         return team
     }
 

@@ -50,12 +50,33 @@ public final class AgentStore {
                 case folders
                 case devicePrefixes = "device_prefixes"
             }
+
+            init(folders: [String] = [], devicePrefixes: [String] = []) {
+                self.folders = folders
+                self.devicePrefixes = devicePrefixes
+            }
+
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                folders = try c.decodeIfPresent([String].self, forKey: .folders) ?? []
+                devicePrefixes = try c.decodeIfPresent([String].self, forKey: .devicePrefixes) ?? []
+            }
         }
 
         static let version = 1
         var version = File.version
         var connections: [AgentConnection] = []
         var scan = Scan()
+
+        init() {}
+
+        /// Only the version must be there, as for the server.
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            version = try c.decode(Int.self, forKey: .version)
+            connections = try c.decodeIfPresent([AgentConnection].self, forKey: .connections) ?? []
+            scan = try c.decodeIfPresent(Scan.self, forKey: .scan) ?? Scan()
+        }
     }
 
     public private(set) var connections: [AgentConnection] = []
@@ -72,8 +93,10 @@ public final class AgentStore {
         reload()
     }
 
-    /// Reads the file again: another copy of the app can have changed it.
+    /// Reads the file again: another copy of the app can have changed it. An agent that is
+    /// gone from it was disconnected, here too.
     public func reload() {
+        let before = connections
         do {
             file = try read()
             isUnreadable = false
@@ -81,7 +104,9 @@ public final class AgentStore {
             file = File()
             isUnreadable = true
         }
-        if connections != file.connections { connections = file.connections }
+        guard connections != file.connections else { return }
+        connections = file.connections
+        for old in before where connection(old.id) == nil { onDisconnect?(old.id) }
     }
 
     public func connection(_ id: String) -> AgentConnection? { connections.first { $0.id == id } }
@@ -118,9 +143,19 @@ public final class AgentStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let data = try encoder.encode(new)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: url, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        let files = FileManager.default
+        let folder = url.deletingLastPathComponent()
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Private from its first byte, and whole from the first time it has its name.
+        let draft = folder.appendingPathComponent(".agents-\(UUID().uuidString)")
+        guard files.createFile(atPath: draft.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        guard rename(draft.path, url.path) == 0 else {
+            let error = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            try? files.removeItem(at: draft)
+            throw error
+        }
         file = new
         connections = new.connections
     }

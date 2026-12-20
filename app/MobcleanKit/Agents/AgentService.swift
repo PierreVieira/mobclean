@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import os
 
 /// What agents can ask this app, put together: the connections, the socket and the
 /// requests. One for the app's life.
@@ -22,6 +21,7 @@ public final class AgentService {
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let retry: Duration
     @ObservationIgnored private var socket: AgentSocket?
+    @ObservationIgnored private var watchesFolders = false
     @ObservationIgnored private var starting: Task<Void, Never>?
 
     /// `helper` is the CLI inside the app: the only program that can ask.
@@ -35,6 +35,7 @@ public final class AgentService {
         store = AgentStore(directory: directory)
         requests = AgentRequests(scanner: scanner, preferences: preferences)
         store.onDisconnect = { [weak requests] in requests?.cancel(agent: $0) }
+        requests.beforeApproving = { [weak store] in store?.reload() }
         socket = AgentSocket(directory: directory, check: check) { [weak self] call in
             await self?.answer(call) ?? AgentReply(error: .notReady)
         }
@@ -43,19 +44,18 @@ public final class AgentService {
     /// Takes requests from now on, and tells servers the project folders.
     public func start() {
         guard starting == nil, let socket else { return }
-        shareFolders()
         starting = Task { [weak self, retry] in
             while !Task.isCancelled {
                 do {
                     try socket.start()
                     self?.status = .listening
+                    self?.shareFolders()
                     return
                 } catch {
                     let status: Status = error as? AgentSocket.SocketError == .inUse ? .anotherCopy : .failed(String(describing: error))
                     if self?.status != status {
                         self?.status = status
-                        Logger(subsystem: "io.github.pierrevieira.mobclean", category: "agents")
-                            .error("agents can't ask this copy of mobclean: \(String(describing: error), privacy: .public)")
+                        AgentSocket.log.error("agents can't ask this copy of mobclean: \(String(describing: error), privacy: .public)")
                     }
                 }
                 try? await Task.sleep(for: retry)
@@ -70,13 +70,22 @@ public final class AgentService {
         status = .off
     }
 
-    /// A scan that names no folder uses the app's: written now, and when they change.
+    /// A scan that names no folder uses the app's: written now, and when they change. Only
+    /// the copy that answers agents writes them.
     private func shareFolders() {
-        let (folders, prefixes) = withObservationTracking {
-            (preferences.projectFolders, preferences.scanOptions.devicePrefixes)
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.shareFolders() }
+        guard status == .listening else { return }
+        if !watchesFolders {
+            watchesFolders = true
+            withObservationTracking {
+                _ = (preferences.projectFolders, preferences.scanOptions.devicePrefixes)
+            } onChange: { [weak self] in
+                Task { @MainActor in
+                    self?.watchesFolders = false
+                    self?.shareFolders()
+                }
+            }
         }
+        let (folders, prefixes) = (preferences.projectFolders, preferences.scanOptions.devicePrefixes)
         // A damaged file is left alone; `store.isUnreadable` says so.
         try? store.setScan(folders: folders, devicePrefixes: prefixes)
     }

@@ -161,8 +161,10 @@ extension AgentReply.Request {
         case .done(let s):
             summary = s
             freed_bytes = s.result.freedBytes
-            state = s.error == nil ? "done" : "failed"
-            if let error = s.error {
+            // `result.error`: the CLI answered that it couldn't run.
+            let error = s.error ?? s.result.error
+            state = error == nil ? "done" : "failed"
+            if let error {
                 reason = "clean_failed"
                 message = short(error)
             }

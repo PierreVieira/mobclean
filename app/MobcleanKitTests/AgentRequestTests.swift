@@ -260,6 +260,27 @@ private final class Clock {
         #expect(reply.state == "failed" && reply.reason == "clean_failed" && reply.message == "killed")
     }
 
+    @Test func whatTheEventsSaidSurvivesACleanThatDies() async throws {
+        let second = Self.item("eeeeeeeeeeee", .remove, "pr_merged")
+        await scanner.set(cleanThrows: .failed(status: 9, message: "killed"), afterStarting: true)
+        var gone: Set<String> = []
+        model.onCleaned = { gone = $0 }
+        let r = try await checked([Self.safe, second])
+        model.approve(r.id)
+        await model.idle()
+        guard case .done(let summary) = model.request(r.id)?.state else { Issue.record("not done"); return }
+        #expect(gone == [Self.safe.id] && summary.halfway == second.id)
+    }
+
+    @Test func aCleanThatCouldNotRunFailed() async throws {
+        await scanner.set(clean: Self.safe.id, .success(CleanResult(error: "bad flag")))
+        let r = try await checked([Self.safe])
+        model.approve(r.id)
+        await model.idle()
+        let reply = AgentReply.Request(try #require(model.request(r.id)))
+        #expect(reply.state == "failed" && reply.reason == "clean_failed" && reply.message == "bad flag")
+    }
+
     @Test func severalAtOnce() async throws {
         await scanner.set(scan: .success(ScanReport(items: [Self.safe, Self.risky, Self.branch])))
         let a = try model.submit(ids: [Self.safe.id], from: claude)

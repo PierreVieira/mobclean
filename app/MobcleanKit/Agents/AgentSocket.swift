@@ -22,7 +22,7 @@ final class AgentSocket: @unchecked Sendable {
     private var lockFile: Int32 = -1
     private var source: DispatchSourceRead?
     private var connections = 0
-    private static let log = Logger(subsystem: "io.github.pierrevieira.mobclean", category: "agents")
+    static let log = Logger(subsystem: "io.github.pierrevieira.mobclean", category: "agents")
 
     init(directory: URL, check: PeerCheck, patience: Duration = .seconds(10), answer: @escaping @Sendable (AgentCall) async -> AgentReply) {
         self.directory = directory
@@ -148,7 +148,8 @@ final class AgentSocket: @unchecked Sendable {
                 return
             case .ended: return
             }
-            // The socket can be handed to another program after the first check.
+            // The socket can be handed to another program after the first check: the token is
+            // the one of who used it last, and a program run in its place has another one.
             guard PeerProcess(socket: fd) == peer else { return }
             let call: AgentCall
             do {
@@ -159,8 +160,9 @@ final class AgentSocket: @unchecked Sendable {
             }
             guard let reply = wait(for: call, on: fd) else { return }
             var data = AgentMessage.encode(reply)
-            if data.count > AgentMessage.maxReply { data = AgentMessage.encode(AgentReply(error: .tooLarge)) }
-            guard write(data, to: fd) else { return }
+            let fits = data.count <= AgentMessage.maxReply
+            if !fits { data = AgentMessage.encode(AgentReply(error: .tooLarge)) }
+            guard write(data, to: fd), fits else { return }
         }
     }
 

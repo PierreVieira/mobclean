@@ -29,6 +29,9 @@ public final class AgentRequests {
     /// Told when one was denied or expired, and the history has it.
     @ObservationIgnored public var onRecorded: (@MainActor () -> Void)?
 
+    /// Reads the connections again, which cancels the requests of an agent that lost its.
+    @ObservationIgnored var beforeApproving: (@MainActor () -> Void)?
+
     @ObservationIgnored private let scanner: any ScannerClient
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let now: () -> Date
@@ -68,6 +71,7 @@ public final class AgentRequests {
     @discardableResult
     public func approve(_ id: String) -> Bool {
         expireOverdue()
+        beforeApproving?()
         guard let r = request(id), r.state == .waiting, let options = options[id] else { return false }
         let items = r.tickedItems
         let approved = items.compactMap(ApprovedItem.init)
@@ -162,8 +166,9 @@ public final class AgentRequests {
                 guard r.state == .checking else { return }
                 r.checkProgress = nil
                 r.problems = report.problems
-                r.items = r.ids.compactMap { id in report.items.first { $0.id == id } }
-                r.unknownIDs = r.ids.filter { id in !r.items.contains { $0.id == id } }
+                let found = Dictionary(report.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                r.items = r.ids.compactMap { found[$0] }
+                r.unknownIDs = r.ids.filter { found[$0] == nil }
                 r.ticked = Set(r.offered.filter { $0.verdict == .remove }.map(\.id))
                 r.state = !r.unknownIDs.isEmpty ? .refused(.unknownIDs) : r.offered.isEmpty ? .refused(.nothingToRemove) : .waiting
             }
@@ -183,9 +188,12 @@ public final class AgentRequests {
         opts.noBranches = !items.hasBranches
         opts.keepBranches = preferences.scanOptions.keepBranches
         opts.alwaysKeep = preferences.scanOptions.alwaysKeep
+        // Kept as they come: the hops to the main actor can be late when the clean dies.
+        let events = OSAllocatedUnfairLock<[ScanProgress]>(initialState: [])
         let summary: CleanSummary
         do {
             let result = try await scanner.clean(approved: approved, agent: agent, options: opts, stop: stop) { [weak self] e in
+                events.withLock { $0.append(e) }
                 Task { @MainActor in
                     self?.change(id) { r in
                         guard case .removing(var p) = r.state, p.receive(e) else { return }
@@ -196,7 +204,7 @@ public final class AgentRequests {
             summary = CleanSummary(items: items, result: result)
         } catch {
             var progress = CleanProgress(items: items)
-            if case .removing(let p)? = request(id)?.state { progress = p }
+            for e in events.withLock({ $0 }) { _ = progress.receive(e) }
             summary = CleanSummary(interrupted: progress, by: error)
         }
         // What was skipped is reported, never tried again: it isn't what was approved.
@@ -221,8 +229,7 @@ public final class AgentRequests {
                 try await model.scanner.record(RequestRecord(event: event, id: id, agent: r.agent.id, items: items))
                 model.onRecorded?()
             } catch {
-                Logger(subsystem: "io.github.pierrevieira.mobclean", category: "agents")
-                    .error("a request that ended is not in the history: \(AppModel.message(error), privacy: .public)")
+                AgentSocket.log.error("a request that ended is not in the history: \(AppModel.message(error), privacy: .public)")
             }
         }
     }
