@@ -91,13 +91,13 @@ func (in ScanInput) request(app applink.ScanSettings) (request, error) {
 	return req, nil
 }
 
-// existing leaves out the folders that can't be read now, as the app's scan does
-// (a disk that is not mounted).
+// existing are the folders that can be read now, as whole paths. The app's scan
+// leaves the others out too (a disk that is not mounted).
 func existing(dirs []string) []string {
 	var out []string
 	for _, d := range dirs {
-		if _, err := folders("", []string{d}); err == nil {
-			out = append(out, d)
+		if found, err := folders("", []string{d}); err == nil {
+			out = append(out, found...)
 		}
 	}
 	return out

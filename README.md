@@ -269,14 +269,21 @@ for the image and profile only). `history --json` records carry `event`: `remove
 
 `mobclean mcp` lets an AI agent see what mobclean would remove, over
 [MCP](https://modelcontextprotocol.io) on stdin and stdout. It opens no network port, needs no account,
-and only reads: the agent can't remove, restore or recreate anything with it.
+and removes nothing by itself.
 
 ```bash
 claude mcp add --scope user mobclean -- mobclean mcp --agent claude-code
 ```
 
 The agent gets four tools: `scan`, `scan_status` (a scan that takes over 45 seconds, or the next page of
-a long one), `explain_item` and `history`. What they return, names and paths of your projects included,
+a long one), `explain_item` and `history`.
+
+With the Mac app, whose command Homebrew's cask puts on the `PATH`, two things change. The agent has to
+be one the app knows, or every tool refuses it; leave `--agent` out to only read. And it also gets
+`clean` and `clean_status`, which ask for items to be removed: the app scans them again, and removes
+only what you approve there.
+
+What they return, names and paths of your projects included,
 goes to the agent, and so can go to the company that runs its model. See [`docs/mcp.md`](docs/mcp.md).
 
 ## Agent skill

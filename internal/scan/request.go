@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 	"time"
@@ -32,7 +33,13 @@ type RequestedItem struct {
 const maxRequested = 200
 
 // Why: never 12 hex characters, so no command takes a request for an item.
-var requestID = regexp.MustCompile(`^req-[0-9a-z]{8,64}$`)
+var (
+	requestID = regexp.MustCompile(`^req-[0-9a-z]{8,64}$`)
+	itemForm  = regexp.MustCompile(`^[0-9a-f]{12}$`)
+)
+
+// IsItemID tells whether s has the form of an item's id.
+func IsItemID(s string) bool { return itemForm.MatchString(s) }
 
 // IsRequestID tells whether s is the id of an agent's request.
 func IsRequestID(s string) bool { return requestID.MatchString(s) }
@@ -51,7 +58,7 @@ func ParseRequest(text string) (HistoryRecord, error) {
 	if err := dec.Decode(&in); err != nil {
 		return HistoryRecord{}, fmt.Errorf("the record can't be read: %w", err)
 	}
-	if dec.More() {
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return HistoryRecord{}, errors.New("one record at a time")
 	}
 	switch {
@@ -65,8 +72,8 @@ func ParseRequest(text string) (HistoryRecord, error) {
 		return HistoryRecord{}, fmt.Errorf("a request has 1 to %d items, not %d", maxRequested, len(in.Items))
 	}
 	for _, it := range in.Items {
-		if it.ID == "" {
-			return HistoryRecord{}, errors.New("an item has no id")
+		if !IsItemID(it.ID) {
+			return HistoryRecord{}, fmt.Errorf("%q is not the id of an item", it.ID)
 		}
 	}
 	return HistoryRecord{Event: in.Event, ID: in.ID, Agent: in.Agent, Items: in.Items}, nil

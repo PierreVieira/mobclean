@@ -56,6 +56,8 @@ func TestBadRequestRecords(t *testing.T) {
 		"an item's id":     strings.Replace(good, "req-01234567", "aaaaaaaaaaaa", 1),
 		"no agent":         strings.Replace(good, "codex", "", 1),
 		"an escape":        strings.Replace(good, "codex", `\u001b[2J`, 1),
+		"a stray bracket":  good + "]",
+		"a request's id":   strings.Replace(good, "aaaaaaaaaaaa", "req-01234567", 1),
 		"no items":         `{"event":"expired","id":"req-01234567","agent":"codex","items":[]}`,
 		"an unnamed item":  strings.Replace(good, "aaaaaaaaaaaa", "", 1),
 		"an unknown field": strings.Replace(good, `"agent"`, `"bytes":1,"agent"`, 1),

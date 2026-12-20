@@ -184,6 +184,16 @@ func TestCleanRefusesAnythingButIDs(t *testing.T) {
 	}
 }
 
+// TestARequestKeepsItsIDWhenTheWaitFails: it exists in the app, so the agent must
+// be able to ask about it.
+func TestARequestKeepsItsIDWhenTheWaitFails(t *testing.T) {
+	a := newApp(t, inState("checking", ""), `"error":{"code":"not_connected","message":"not connected"}`)
+	out := call[CleanOutput](t, client(t, connected(a)), "clean", map[string]any{"ids": []string{"aaaaaaaaaaaa"}})
+	if out.RequestID != "req-01234567" || out.Status != "checking" || !strings.Contains(out.Hint, "not connected") {
+		t.Errorf("%+v", out)
+	}
+}
+
 // TestDisconnecting takes the connection away during a session: the next call of
 // any tool is refused.
 func TestDisconnecting(t *testing.T) {

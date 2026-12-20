@@ -68,7 +68,8 @@ message, and the user must be the same.
 on disk. The command has no cgo, so it asks the kernel with `csops_audittoken` and gives the hash to
 `/usr/bin/codesign`, with the rest of the requirement.
 
-A build whose signature names no team counts as ad hoc. The app hangs up without a word on a program it
+A build whose signature names no team counts as ad hoc. One signed with a team and no Developer ID
+(Apple Development, say) is refused by both sides: build ad hoc, as the project does. The app hangs up without a word on a program it
 refuses. That is what a server still running from before an update can get; its answer then asks the
 user to restart the agent's session.
 

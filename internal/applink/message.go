@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"time"
 
 	"github.com/PierreVieira/mobclean/internal/scan"
@@ -156,7 +155,6 @@ type Problem struct {
 }
 
 var (
-	itemID  = regexp.MustCompile(`^[0-9a-f]{12}$`)
 	errLong = errors.New("a message is longer than allowed")
 )
 
@@ -165,7 +163,7 @@ func CheckIDs(ids []string) ([]string, error) {
 	var out []string
 	seen := map[string]bool{}
 	for _, id := range ids {
-		if !itemID.MatchString(id) {
+		if !scan.IsItemID(id) {
 			return nil, fmt.Errorf("%q is not an item id: pass the 12-character ids a scan returned", id)
 		}
 		if !seen[id] {

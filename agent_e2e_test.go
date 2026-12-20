@@ -62,8 +62,8 @@ func TestE2EMCPInsideTheApp(t *testing.T) {
 	if res == nil || res.IsError {
 		t.Fatalf("%+v", res)
 	}
-	if out := res.StructuredContent.(map[string]any); out["status"] != "app_unavailable" || out["reason"] != "not_running" {
-		t.Errorf("%v", out)
+	if out, ok := res.StructuredContent.(map[string]any); !ok || out["status"] != "app_unavailable" || out["reason"] != "not_running" {
+		t.Errorf("%v", res.StructuredContent)
 	}
 	if e.git("branch", "--list", "done") == "" {
 		t.Error("the branch is gone")
