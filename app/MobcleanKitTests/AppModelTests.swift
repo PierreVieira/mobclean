@@ -104,6 +104,16 @@ actor StubScanner: ScannerClient {
         return result
     }
 
+    private(set) var approvals: [(arguments: [String], agent: String)] = []
+    func clean(approved: [ApprovedItem], agent: String, options: ScanOptions, stop: ProcessInterrupt?,
+               progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
+        approvals.append((approved.map(\.argument), agent))
+        return try await clean(ids: approved.map(\.id), options: options, stop: stop, progress: progress)
+    }
+
+    private(set) var recorded: [RequestRecord] = []
+    func record(_ request: RequestRecord) async throws { recorded.append(request) }
+
     func history() async throws -> [HistoryRecord] { historyRecords }
     var recreateAnswer: Result<RecreateResult, ScannerError> = .failure(.fixture("none"))
     var restoreAnswer: Result<RestoreResult, ScannerError> = .failure(.fixture("none"))

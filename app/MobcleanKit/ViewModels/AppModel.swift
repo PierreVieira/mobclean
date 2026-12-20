@@ -288,24 +288,7 @@ public final class AppModel {
     }
 
     func receiveClean(_ e: ScanProgress) {
-        guard case .cleaning(var p) = cleanState, let id = e.id, p.items.contains(where: { $0.id == id }) else { return }
-        switch e.event {
-        case "item_started":
-            p.currentID = id
-        case "item_removed":
-            let bytes = e.bytes ?? p.items.first { $0.id == id }?.bytes ?? 0
-            p.outcomes[id] = .removed(.init(id: id, name: e.name ?? "", bytes: bytes))
-            p.freed += bytes
-            if p.currentID == id { p.currentID = nil }
-        case "item_failed":
-            p.outcomes[id] = .failed(e.error ?? "")
-            if p.currentID == id { p.currentID = nil }
-        case "item_skipped":
-            p.outcomes[id] = .skipped(e.error ?? "")
-            if p.currentID == id { p.currentID = nil }
-        default:
-            return
-        }
+        guard case .cleaning(var p) = cleanState, p.receive(e) else { return }
         cleanState = .cleaning(p)
     }
 
@@ -328,36 +311,16 @@ public final class AppModel {
             let r = try await scanner.clean(ids: items.map(\.cleanID), options: opts, stop: stop) { [weak self] e in
                 Task { @MainActor in self?.receiveClean(e) }
             }
-            // The result is the record: every item it names gets its outcome from it.
-            var outcomes: [String: ItemOutcome] = [:]
-            let notReached = Set(r.notReached.map(\.id))
-            for item in items where !notReached.contains(item.id) {
-                outcomes[item.id] = Self.outcome(of: item, in: r)
-            }
-            summary = CleanSummary(items: items, outcomes: outcomes, result: r, stopped: r.stopped)
+            summary = CleanSummary(items: items, result: r)
         } catch {
             // mobclean could not run, or died: what its events said is all there is.
-            let message = Self.message(error)
             var p = start
             if case .cleaning(let latest) = cleanState { p = latest }
-            var halfway: String?
-            if let current = p.currentID {
-                p.outcomes[current] = .failed(kitString("mobclean stopped while removing it: part of it may be gone."))
-                halfway = current
-            }
-            let removed = p.outcomes.compactMap { _, o -> CleanResult.Removed? in if case .removed(let r) = o { r } else { nil } }
-            let result = CleanResult(removed: removed, freedBytes: p.freed, freeBefore: start.freeBefore ?? 0)
-            summary = CleanSummary(items: items, outcomes: p.outcomes, result: result, stopped: false, error: message,
-                                   logs: Self.log(error).isEmpty ? [:] : [halfway ?? "": Self.log(error)], halfway: halfway)
+            summary = CleanSummary(interrupted: p, by: error)
             // If anything was touched, the lists are read again; the summary stays on screen.
-            rescan = !p.outcomes.isEmpty
+            rescan = !summary.outcomes.isEmpty
         }
-        let removedIDs = Set(summary.result.removed.map(\.id))
-        if var r = report {
-            r.items.removeAll { removedIDs.contains($0.id) }
-            update(r)
-        }
-        checked.subtract(removedIDs)
+        dropRemoved(Set(summary.result.removed.map(\.id)))
         if summary.isBranches {
             // A branch that changed is offered again only as the next scan finds it.
             checked.subtract(summary.skippedItems.map(\.item.id))
@@ -374,6 +337,21 @@ public final class AppModel {
         } else {
             await refreshDiskAndHistory()
         }
+    }
+
+    private func dropRemoved(_ ids: Set<String>) {
+        if var r = report, r.items.contains(where: { ids.contains($0.id) }) {
+            r.items.removeAll { ids.contains($0.id) }
+            update(r)
+        }
+        checked.subtract(ids)
+    }
+
+    /// Items went by a request of an agent, not by a clean of this model: the lists, the
+    /// disk and the history follow.
+    public func removedForAgent(_ ids: Set<String>) async {
+        dropRemoved(ids)
+        await refreshDiskAndHistory()
     }
 
     /// What a clean found out about the branches it skipped: one that is gone leaves the
@@ -444,13 +422,6 @@ public final class AppModel {
             return kept
         }
         return r
-    }
-
-    static func outcome(of item: Item, in r: CleanResult) -> ItemOutcome {
-        if let removed = r.removed.first(where: { $0.id == item.id }) { return .removed(removed) }
-        if let failed = r.failed.first(where: { $0.id == item.id }) { return .failed(failed.error) }
-        if let skipped = r.skipped.first(where: { $0.id == item.id }) { return .skipped(skipped.reason) }
-        return .failed(r.error ?? kitString("mobclean did not say what happened to it."))
     }
 
     /// Items waiting for the user to confirm them in the clean sheet.

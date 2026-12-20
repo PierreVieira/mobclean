@@ -1,0 +1,281 @@
+import Foundation
+import Observation
+import os
+
+/// The removals agents ask for, from the moment one arrives to its result. It scans
+/// again before the user sees anything, and runs the clean itself once the user approves.
+///
+/// For the approval screens:
+/// - `requests` has them all, the newest last; `waiting` the ones to answer.
+/// - `onWaiting` says when one is ready to be answered.
+/// - `setTicked`, then `approve`, or `deny`. These are the only way to a removal, and
+///   only the app's own code can call them: no message of the socket does.
+@MainActor
+@Observable
+public final class AgentRequests {
+    /// How long a request waits for the user, from its arrival.
+    public nonisolated static let lifetime: TimeInterval = 10 * 60
+    /// How many can be open at once, in all and for one agent.
+    nonisolated static let maxOpen = 8
+    nonisolated static let maxOpenPerAgent = 3
+    /// How many that are over stay in `requests`.
+    nonisolated static let keptFinished = 20
+
+    public private(set) var requests: [AgentRequest] = []
+    /// Told when a request is ready for the user to answer.
+    @ObservationIgnored public var onWaiting: (@MainActor (AgentRequest) -> Void)?
+    /// Told when a clean ended, with the ids that went.
+    @ObservationIgnored public var onCleaned: (@MainActor (Set<String>) -> Void)?
+    /// Told when one was denied or expired, and the history has it.
+    @ObservationIgnored public var onRecorded: (@MainActor () -> Void)?
+
+    /// Reads the connections again, which cancels the requests of an agent that lost its.
+    @ObservationIgnored var beforeApproving: (@MainActor () -> Void)?
+
+    @ObservationIgnored private let scanner: any ScannerClient
+    @ObservationIgnored private let preferences: Preferences
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private var checks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var expiries: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var stops: [String: ProcessInterrupt] = [:]
+    /// What each request was scanned with: its clean gets the same.
+    @ObservationIgnored private var options: [String: ScanOptions] = [:]
+    /// Not over yet: scans, cleans and records. Tests wait for them.
+    @ObservationIgnored private var work: [UUID: Task<Void, Never>] = [:]
+
+    public init(scanner: any ScannerClient, preferences: Preferences, now: @escaping () -> Date = { .now }) {
+        self.scanner = scanner
+        self.preferences = preferences
+        self.now = now
+    }
+
+    public func request(_ id: String) -> AgentRequest? { requests.first { $0.id == id } }
+    public var open: [AgentRequest] { requests.filter(\.isOpen) }
+    /// The ones the user has to answer, the oldest first.
+    public var waiting: [AgentRequest] { requests.filter { $0.state == .waiting } }
+    /// Something is being removed: the app must not quit or update now.
+    public var isRemoving: Bool { requests.contains { if case .removing = $0.state { true } else { false } } }
+
+    // MARK: What the user decides
+
+    /// Ticks or unticks an item of a request that is waiting.
+    public func setTicked(_ on: Bool, item: String, in id: String) {
+        change(id) { r in
+            guard r.state == .waiting, r.offered.contains(where: { $0.id == item }) else { return }
+            if on { r.ticked.insert(item) } else { r.ticked.remove(item) }
+        }
+    }
+
+    /// The user approved the ticked items, as `request(id)` shows them: they are removed
+    /// now. False, and nothing is, when it isn't waiting any more or nothing is ticked.
+    @discardableResult
+    public func approve(_ id: String) -> Bool {
+        expireOverdue()
+        beforeApproving?()
+        guard let r = request(id), r.state == .waiting, let options = options[id] else { return false }
+        let items = r.tickedItems
+        let approved = items.compactMap(ApprovedItem.init)
+        guard !items.isEmpty, approved.count == items.count else { return false }
+        let stop = ProcessInterrupt()
+        stops[id] = stop
+        expiries.removeValue(forKey: id)?.cancel()
+        change(id) { $0.state = .removing(CleanProgress(items: items)) }
+        run { await $0.clean(id, items, approved, agent: r.agent.id, options, stop) }
+        return true
+    }
+
+    /// The user didn't allow it. Nothing is removed, and the history says so.
+    public func deny(_ id: String) {
+        expireOverdue()
+        close(id, as: .denied, recording: .denied)
+    }
+
+    /// Stops a clean once the item being removed is done.
+    public func stopAfterCurrentItem(_ id: String) {
+        change(id) { r in
+            guard case .removing(var p) = r.state else { return }
+            p.stopRequested = true
+            r.state = .removing(p)
+        }
+        stops[id]?.request()
+    }
+
+    /// Puts a request that is over away.
+    public func dismiss(_ id: String) {
+        requests.removeAll { $0.id == id && !$0.isOpen }
+    }
+
+    /// The agent was disconnected: what it asked and isn't approved yet is canceled.
+    func cancel(agent: String) {
+        for r in requests where r.agent.id == agent { close(r.id, as: .canceled) }
+    }
+
+    // MARK: What agents ask
+
+    /// Takes a request and starts checking it. Asking again for the same items while the
+    /// first request is open gives that one: an agent whose call timed out may do it.
+    func submit(ids: [String], from agent: AgentConnection) throws(AgentError) -> AgentRequest {
+        expireOverdue()
+        if let same = open.first(where: { $0.agent.id == agent.id && Set($0.ids) == Set(ids) }) { return same }
+        guard open.count < Self.maxOpen, open.count(where: { $0.agent.id == agent.id }) < Self.maxOpenPerAgent else { throw .tooManyRequests }
+        let id = "req-" + (0..<16).map { _ in String("0123456789abcdefghijklmnopqrstuvwxyz".randomElement()!) }.joined()
+        let at = now()
+        // Whole seconds, as the agent is told.
+        let expires = Date(timeIntervalSince1970: (at.timeIntervalSince1970 + Self.lifetime).rounded(.down))
+        let r = AgentRequest(id: id, agent: agent, ids: ids, receivedAt: at, expiresAt: expires)
+        requests.append(r)
+        forgetOld()
+        // A scan of its own, with a git fetch: what the agent saw can be older.
+        var opts = preferences.scanOptions
+        opts.noFetch = false
+        options[id] = opts
+        checks[id] = run { await $0.check(id, opts) }
+        expiries[id] = Task { [weak self] in
+            while let self, self.request(id)?.isOpen == true {
+                // In steps: a Mac that slept wakes up past the end.
+                try? await Task.sleep(for: .seconds(min(30, max(0.05, expires.timeIntervalSince(self.now())))))
+                if Task.isCancelled { return }
+                self.expireOverdue()
+            }
+        }
+        return r
+    }
+
+    /// An agent's request, when it ends or `wait` goes by. Nil when it has none by this id.
+    func settled(_ id: String, agent: String, wait: Duration) async -> AgentRequest? {
+        let end = ContinuousClock.now + wait
+        while true {
+            expireOverdue()
+            guard let r = request(id), r.agent.id == agent else { return nil }
+            guard r.isOpen, ContinuousClock.now < end, !Task.isCancelled else { return r }
+            try? await Task.sleep(for: min(.milliseconds(200), end - .now))
+        }
+    }
+
+    // MARK: How it goes
+
+    private func check(_ id: String, _ opts: ScanOptions) async {
+        do {
+            let scanned = try await scanner.scan(options: opts) { [weak self] p in
+                Task { @MainActor in self?.change(id) { if $0.state == .checking { $0.checkProgress = p } } }
+            }
+            guard !Task.isCancelled else { return }
+            let report = AppModel.applyingChoices(scanned, tieDevicesToTasks: preferences.tieDevicesToTasks, gitHub: preferences.gitHub)
+            expireOverdue()
+            change(id) { r in
+                guard r.state == .checking else { return }
+                r.checkProgress = nil
+                r.problems = report.problems
+                let found = Dictionary(report.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                r.items = r.ids.compactMap { found[$0] }
+                r.unknownIDs = r.ids.filter { found[$0] == nil }
+                r.ticked = Set(r.offered.filter { $0.verdict == .remove }.map(\.id))
+                r.state = !r.unknownIDs.isEmpty ? .refused(.unknownIDs) : r.offered.isEmpty ? .refused(.nothingToRemove) : .waiting
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            let message = AppModel.message(error)
+            change(id) { if $0.state == .checking { $0.state = .checkFailed(message) } }
+        }
+        checks[id] = nil
+        guard let r = request(id) else { return }
+        if r.state == .waiting { onWaiting?(r) } else { ended(id) }
+    }
+
+    private func clean(_ id: String, _ items: [Item], _ approved: [ApprovedItem], agent: String, _ scanned: ScanOptions, _ stop: ProcessInterrupt) async {
+        // The same scan as before, with its git fetch: the user can take minutes to answer.
+        var opts = scanned
+        opts.noBranches = !items.hasBranches
+        opts.keepBranches = preferences.scanOptions.keepBranches
+        opts.alwaysKeep = preferences.scanOptions.alwaysKeep
+        // Kept as they come: the hops to the main actor can be late when the clean dies.
+        let events = OSAllocatedUnfairLock<[ScanProgress]>(initialState: [])
+        let summary: CleanSummary
+        do {
+            let result = try await scanner.clean(approved: approved, agent: agent, options: opts, stop: stop) { [weak self] e in
+                events.withLock { $0.append(e) }
+                Task { @MainActor in
+                    self?.change(id) { r in
+                        guard case .removing(var p) = r.state, p.receive(e) else { return }
+                        r.state = .removing(p)
+                    }
+                }
+            }
+            summary = CleanSummary(items: items, result: result)
+        } catch {
+            var progress = CleanProgress(items: items)
+            for e in events.withLock({ $0 }) { _ = progress.receive(e) }
+            summary = CleanSummary(interrupted: progress, by: error)
+        }
+        // What was skipped is reported, never tried again: it isn't what was approved.
+        change(id) { $0.state = .done(summary) }
+        ended(id)
+        onCleaned?(Set(summary.result.removed.map(\.id)))
+    }
+
+    /// Ends a request nobody approved.
+    private func close(_ id: String, as state: AgentRequest.State, recording event: HistoryRecord.Event? = nil) {
+        guard let r = request(id), r.state == .checking || r.state == .waiting else { return }
+        change(id) {
+            $0.state = state
+            $0.checkProgress = nil
+        }
+        checks.removeValue(forKey: id)?.cancel()
+        ended(id)
+        guard let event else { return }
+        let items = r.ids.map { id in RequestedItem(id: id, item: r.items.first { $0.id == id }) }
+        run { model in
+            do {
+                try await model.scanner.record(RequestRecord(event: event, id: id, agent: r.agent.id, items: items))
+                model.onRecorded?()
+            } catch {
+                AgentSocket.log.error("a request that ended is not in the history: \(AppModel.message(error), privacy: .public)")
+            }
+        }
+    }
+
+    func expireOverdue() {
+        let at = now()
+        for r in requests where at >= r.expiresAt { close(r.id, as: .expired, recording: .expired) }
+    }
+
+    private func ended(_ id: String) {
+        expiries.removeValue(forKey: id)?.cancel()
+        stops[id] = nil
+        options[id] = nil
+        forgetOld()
+    }
+
+    private func forgetOld() {
+        var extra = requests.count { !$0.isOpen } - Self.keptFinished
+        requests.removeAll { r in
+            guard extra > 0, !r.isOpen else { return false }
+            extra -= 1
+            return true
+        }
+    }
+
+    private func change(_ id: String, _ edit: (inout AgentRequest) -> Void) {
+        guard let i = requests.firstIndex(where: { $0.id == id }) else { return }
+        var r = requests[i]
+        edit(&r)
+        if r != requests[i] { requests[i] = r }
+    }
+
+    @discardableResult
+    private func run(_ body: @escaping @MainActor (AgentRequests) async -> Void) -> Task<Void, Never> {
+        let key = UUID()
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await body(self)
+            self.work[key] = nil
+        }
+        work[key] = task
+        return task
+    }
+
+    /// Waits for the scans, cleans and records under way.
+    func idle() async {
+        while let task = work.values.first { await task.value }
+    }
+}

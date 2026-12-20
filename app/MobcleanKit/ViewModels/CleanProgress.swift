@@ -59,6 +59,25 @@ public struct CleanProgress: Hashable, Sendable {
         self.freeBefore = freeBefore
     }
 
+    /// Takes one of the CLI's events. False when it says nothing about these items.
+    mutating func receive(_ e: ScanProgress) -> Bool {
+        guard let id = e.id, let item = items.first(where: { $0.id == id }) else { return false }
+        switch e.event {
+        case "item_started":
+            currentID = id
+            return true
+        case "item_removed":
+            let bytes = e.bytes ?? item.bytes
+            outcomes[id] = .removed(.init(id: id, name: e.name ?? "", bytes: bytes))
+            freed += bytes
+        case "item_failed": outcomes[id] = .failed(e.error ?? "")
+        case "item_skipped": outcomes[id] = .skipped(e.error ?? "")
+        default: return false
+        }
+        if currentID == id { currentID = nil }
+        return true
+    }
+
     /// These are branches: they free nothing and have a sheet of their own.
     public var isBranches: Bool { items.hasBranches }
     public var current: Item? { items.first { $0.id == currentID } }
@@ -137,6 +156,35 @@ public struct CleanSummary: Hashable, Sendable {
         self.error = error
         self.logs = logs
         self.halfway = halfway
+    }
+
+    /// A clean that gave its result. The result is the record: every item it names gets
+    /// its outcome from it.
+    init(items: [Item], result: CleanResult) {
+        let notReached = Set(result.notReached.map(\.id))
+        var outcomes: [String: ItemOutcome] = [:]
+        for item in items where !notReached.contains(item.id) { outcomes[item.id] = Self.outcome(of: item, in: result) }
+        self.init(items: items, outcomes: outcomes, result: result, stopped: result.stopped)
+    }
+
+    /// A clean that could not run, or died: what its events said is all there is.
+    @MainActor
+    init(interrupted progress: CleanProgress, by error: Error) {
+        var p = progress
+        let halfway = p.currentID
+        if let halfway { p.outcomes[halfway] = .failed(kitString("mobclean stopped while removing it: part of it may be gone.")) }
+        let removed = p.outcomes.compactMap { _, o -> CleanResult.Removed? in if case .removed(let r) = o { r } else { nil } }
+        let log = AppModel.log(error)
+        self.init(items: p.items, outcomes: p.outcomes,
+                  result: CleanResult(removed: removed, freedBytes: p.freed, freeBefore: p.freeBefore ?? 0),
+                  stopped: false, error: AppModel.message(error), logs: log.isEmpty ? [:] : [halfway ?? "": log], halfway: halfway)
+    }
+
+    static func outcome(of item: Item, in r: CleanResult) -> ItemOutcome {
+        if let removed = r.removed.first(where: { $0.id == item.id }) { return .removed(removed) }
+        if let failed = r.failed.first(where: { $0.id == item.id }) { return .failed(failed.error) }
+        if let skipped = r.skipped.first(where: { $0.id == item.id }) { return .skipped(skipped.reason) }
+        return .failed(r.error ?? kitString("mobclean did not say what happened to it."))
     }
 
     /// The failures, with what mobclean printed, for "Show Log".

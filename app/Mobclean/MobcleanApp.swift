@@ -42,7 +42,7 @@ struct MobcleanApp: App {
                 .appLanguage(app.preferences.language)
                 .environment(app.model)
         } label: {
-            MenuBarIconView(style: app.preferences.menuBarIcon, busy: app.model.isScanning || app.model.isCleaning,
+            MenuBarIconView(style: app.preferences.menuBarIcon, busy: app.isBusy,
                             used: app.model.disk?.usedFraction ?? 0)
         }
         .menuBarExtraStyle(.window)
@@ -113,6 +113,8 @@ final class AppEnvironment {
     /// The updater's state, observed: Settings, the update banner and the app menu use it.
     let updates: UpdaterState
     private let updaterDelegate: UpdaterDelegate
+    /// What agents ask; nil in tests and fixtures, which must not touch the real files.
+    let agents: AgentService?
     private var started = false
 
     init(environment launch: [String: String] = ProcessInfo.processInfo.environment) {
@@ -167,10 +169,17 @@ final class AppEnvironment {
         notifications = quiet ? FixtureNotifications(environment: environment) : SystemNotifications()
         notificationPrompt = NotificationPrompt(preferences: preferences, authorizer: notifications)
         postsNotifications = !quiet
-        delegate.isBusy = { [weak model] in model.map { $0.isScanning || $0.isCleaning } ?? false }
+        let agents = quiet ? nil : CLILocator.bundledPath.map {
+            AgentService(scanner: scanner, preferences: preferences, helper: URL(fileURLWithPath: $0))
+        }
+        self.agents = agents
+        agents?.requests.onCleaned = { [weak model] ids in Task { await model?.removedForAgent(ids) } }
+        agents?.requests.onRecorded = { [weak model] in Task { await model?.refreshDiskAndHistory() } }
+        delegate.isBusy = { [weak self] in self?.isBusy ?? false }
         applyAppearance()
         trackChoices()
         model.onScanFinished = { [weak self] report in Task { await self?.notifyFoundSpaceIfAsked(report) } }
+        agents?.start()
         // For the app's life, not a window's: closing the window must not stop it.
         Task { await run() }
     }
@@ -187,6 +196,9 @@ final class AppEnvironment {
         return e
     }
 
+    /// Something is being scanned or removed, for the user or for an agent.
+    var isBusy: Bool { model.isScanning || model.isCleaning || agents?.requests.isRemoving == true }
+
     /// Runs for the app's life: the launch scan and background scans at the pace the
     /// user chose, and the low-space warning.
     func run() async {
@@ -197,7 +209,7 @@ final class AppEnvironment {
         var lastWarned: Date?
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(15 * 60))
-            if preferences.backgroundScanDue(), !model.isScanning, !model.isCleaning { model.startScan() }
+            if preferences.backgroundScanDue(), !isBusy { model.startScan() }
             // Free space changes without scans (builds): the ring and the warning read it.
             await model.refreshDisk()
             if preferences.warnLowSpace, let disk = model.disk, disk.total > 0,

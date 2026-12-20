@@ -72,6 +72,8 @@ public struct CLIScanner: ScannerClient {
     /// Added to the CLI's environment on every run: how it reaches GitHub (a token
     /// from the browser sign-in, or no GitHub at all), per the user's choice.
     public var gitHubEnvironment: @Sendable () -> [String: String]
+    /// Shared by the copies of this scanner.
+    private let gate = WorkGate()
 
     public init(locator: CLILocator = CLILocator(), runner: ProcessRunner = SystemProcessRunner(),
                 reportsProgress: Bool = true, gitHubEnvironment: @escaping @Sendable () -> [String: String] = { [:] }) {
@@ -96,8 +98,11 @@ public struct CLIScanner: ScannerClient {
         var args = ["scan", "--json"]
         if reportsProgress { args.append("--progress") }
         args += scanFlags(options)
-        let out = try await run(args) { line in
-            if let p = Self.parseProgress(line) { progress(p) }
+        let command = args
+        let out = try await gate.run {
+            try await run(command) { line in
+                if let p = Self.parseProgress(line) { progress(p) }
+            }
         }
         guard out.status == 0 else { throw Self.failure(out) }
         do {
@@ -114,16 +119,30 @@ public struct CLIScanner: ScannerClient {
 
     public func clean(ids: [String], options: ScanOptions, stop: ProcessInterrupt?,
                       progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
+        try await clean(ids, options: options, stop: stop, progress: progress)
+    }
+
+    public func clean(approved: [ApprovedItem], agent: String, options: ScanOptions, stop: ProcessInterrupt?,
+                      progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
+        try await clean(approved.map(\.argument), agent: agent, options: options, stop: stop, progress: progress)
+    }
+
+    private func clean(_ ids: [String], agent: String? = nil, options: ScanOptions, stop: ProcessInterrupt?,
+                       progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
         precondition(!ids.isEmpty, "clean needs ids: the app never cleans by verdict alone")
         var args = ["clean"]
+        if let agent { args += ["--agent", agent] }
         for id in ids { args += ["--id", id] }
         args += ["--yes", "--json"]
         if reportsProgress { args.append("--progress") }
         args += scanFlags(options)
         // Stopping sends SIGTERM: the CLI finishes the item it is removing, skips the
         // rest and still prints its result (exit 143), with stopped and not_reached.
-        let out = try await run(args, interrupt: stop) { line in
-            if let p = Self.parseProgress(line) { progress(p) }
+        let command = args
+        let out = try await gate.run {
+            try await run(command, interrupt: stop) { line in
+                if let p = Self.parseProgress(line) { progress(p) }
+            }
         }
         // clean --json prints its result whatever happened, failures included.
         if let result = try? JSONDecoder().decode(CleanResult.self, from: out.stdout) {
@@ -140,6 +159,13 @@ public struct CLIScanner: ScannerClient {
         } catch {
             throw ScannerError.unreadableOutput(String(describing: error))
         }
+    }
+
+    public func record(_ request: RequestRecord) async throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        let out = try await run(["record-request", String(decoding: try encoder.encode(request), as: UTF8.self)])
+        guard out.status == 0 else { throw Self.failure(out) }
     }
 
     public func recreate(id: String) async throws -> RecreateResult {
@@ -177,7 +203,8 @@ public struct CLIScanner: ScannerClient {
         var args = ["restore", "--json"]
         if let path { args += ["--path", Self.expandTilde(path, home: locator.environment["HOME"] ?? NSHomeDirectory())] }
         if let branch { args += ["--branch", branch] }
-        let out = try await run(args + [id])
+        let command = args + [id]
+        let out = try await gate.run { try await run(command) }
         // Exit 1 with a worktree in the output: it was restored, but not recorded.
         if let r = try? JSONDecoder().decode(RestoreResult.self, from: out.stdout), !r.id.isEmpty {
             return r
@@ -195,7 +222,7 @@ public struct CLIScanner: ScannerClient {
 
     public func deleteCopies(refs: [String]) async throws -> DeleteCopiesResult {
         precondition(!refs.isEmpty, "delete-copies needs refs: the app never deletes every copy at once")
-        let out = try await run(["delete-copies", "--yes", "--json"] + refs)
+        let out = try await gate.run { try await run(["delete-copies", "--yes", "--json"] + refs) }
         // Exit 1 with copies in the output: some went, some couldn't.
         if let r = try? JSONDecoder().decode(DeleteCopiesResult.self, from: out.stdout), r.error == nil { return r }
         throw Self.failure(out)
