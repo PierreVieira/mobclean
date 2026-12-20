@@ -183,11 +183,7 @@ func Main(args []string, version string) int {
 		return 2
 	}
 
-	app, err := findApp()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "mobclean:", err)
-		return 1
-	}
+	app := findApp()
 
 	// Why: an agent opened from the Finder has a short PATH, without the folders
 	// gh is usually in. The app adds the same ones when it runs the command.
@@ -211,23 +207,27 @@ func Main(args []string, version string) int {
 }
 
 // findApp returns the app this command is inside of, or nil.
-func findApp() (*AppLink, error) {
+func findApp() *AppLink {
 	self, err := os.Executable()
 	if err != nil {
-		return nil, nil
+		return nil
 	}
 	app := applink.Around(self)
 	if app == nil {
-		return nil, nil
+		return nil
 	}
 	dir, err := scan.DataDir()
-	if err != nil {
-		return nil, err
-	}
 	return &AppLink{
-		Settings: func() (applink.Settings, error) { return applink.ReadSettings(dir) },
-		Client:   applink.NewClient(app, dir),
-	}, nil
+		Settings: func() (applink.Settings, error) {
+			// Why: with no home folder nobody knows who is connected, so no agent
+			// gets in; a server without --agent still reads.
+			if err != nil {
+				return applink.Settings{}, err
+			}
+			return applink.ReadSettings(dir)
+		},
+		Client: applink.NewClient(app, dir),
+	}
 }
 
 // withHomebrew adds Homebrew's folders at the end of a PATH that lacks them.

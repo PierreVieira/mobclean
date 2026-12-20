@@ -86,7 +86,7 @@ func (s *server) requested(r *applink.Request, err error) (*mcp.CallToolResult, 
 		}
 		return nil, out, nil
 	}
-	if err != nil {
+	if err != nil && (r == nil || r.State == "") {
 		return nil, nil, err
 	}
 	out := &CleanOutput{RequestID: r.ID, Status: string(r.State), Reason: r.Reason, Items: r.Items,
@@ -95,6 +95,11 @@ func (s *server) requested(r *applink.Request, err error) (*mcp.CallToolResult, 
 		out.ExpiresAt = &r.ExpiresAt
 	}
 	out.Hint = hint(r)
+	if err != nil {
+		// Why: the request is in the app, so the agent needs its id, whatever went
+		// wrong while it was waited for.
+		out.Hint = "The request was made, but waiting for it failed: " + err.Error() + ". Call clean_status with this request_id."
+	}
 	return nil, out, nil
 }
 
@@ -143,7 +148,7 @@ func unavailable(u *applink.Unavailable, asked bool) string {
 	case applink.NotRunning:
 		why = "The mobclean app is not open. Ask the user to open it."
 	case applink.NotTrusted:
-		why = "The mobclean app that is open and this server don't belong together. mobclean may have been updated, or another copy of it may be open: ask the user to open only one, and to restart this agent's session."
+		why = "The mobclean app that is open and this server don't belong together. mobclean may have been updated, or another copy of it may be open: ask the user to have only one open, and to restart this agent's session if it goes on."
 	case applink.NotReady:
 		why = "The mobclean app is open, with its setup unfinished. Ask the user to finish it."
 	default:

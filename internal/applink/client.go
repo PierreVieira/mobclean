@@ -133,7 +133,7 @@ func (c *Client) dial(ctx context.Context) (*link, error) {
 	}
 	// Why: after the first line, as before it the other end may still be the
 	// listening socket, with nobody on it yet.
-	if l.process, err = c.Check(l.conn); err != nil {
+	if l.process, err = l.check(l.conn); err != nil {
 		l.close()
 		return nil, &Unavailable{Why: NotTrusted, Err: err}
 	}

@@ -17,7 +17,7 @@ Which tools there are depends on where the command is:
 | | `scan`, `scan_status`, `explain_item`, `history` | `clean`, `clean_status` |
 | --- | --- | --- |
 | The command on its own (`go install`) | Yes, whatever `--agent` says | Not listed: there is no app to ask |
-| The one inside `mobclean.app` (Homebrew's cask links it), with `--agent` | When the app knows the connection | The same |
+| The one inside `mobclean.app` (Homebrew's cask links it), with `--agent` | When the app knows the connection | Listed; they answer when the app knows the connection |
 | That one, without `--agent` | Yes | Not listed: the app couldn't say who asks |
 
 The app's connections are read again before every call, from
