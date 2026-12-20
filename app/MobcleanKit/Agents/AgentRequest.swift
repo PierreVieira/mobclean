@@ -1,0 +1,133 @@
+import Foundation
+
+/// A removal an agent asked for. The agent sends ids only: everything else here comes
+/// from the app's own scan, made after the request arrived.
+public struct AgentRequest: Identifiable, Hashable, Sendable {
+    public enum State: Hashable, Sendable {
+        /// The app scans the items again. The user can already deny it.
+        case checking
+        /// The user has to decide: `AgentRequests.approve` or `deny`.
+        case waiting
+        /// The user approved, and the clean is running.
+        case removing(CleanProgress)
+        /// The clean ended, all of it done or not: see the summary. With `error` set, it
+        /// broke halfway.
+        case done(CleanSummary)
+        // Nothing was removed in any of these.
+        case denied
+        case expired
+        /// The user disconnected the agent.
+        case canceled
+        case refused(Refusal)
+        /// The scan could not run; why, in the user's language.
+        case checkFailed(String)
+    }
+
+    public enum Refusal: String, Hashable, Sendable {
+        /// `unknownIDs` are in no item the scan lists.
+        case unknownIDs = "unknown_ids"
+        /// The scan keeps every item asked for.
+        case nothingToRemove = "nothing_to_remove"
+    }
+
+    public let id: String
+    /// Who asked: the connection set up in mobclean. Which program is using it can't be
+    /// verified.
+    public let agent: AgentConnection
+    /// The items asked for, by id.
+    public let ids: [String]
+    public let receivedAt: Date
+    public let expiresAt: Date
+    public internal(set) var state: State = .checking
+    /// The step the check is on.
+    public internal(set) var checkProgress: ScanProgress?
+    /// The items asked for as the app's scan found them, kept ones included, in the
+    /// order they were asked for. Empty until the check ends.
+    public internal(set) var items: [Item] = []
+    /// The items the user ticked. REMOVE items arrive ticked; REVIEW ones never do.
+    public internal(set) var ticked: Set<String> = []
+    public internal(set) var unknownIDs: [String] = []
+    /// What the scan could not read, the ones the user ignores elsewhere included.
+    public internal(set) var problems: [ScanProblem] = []
+
+    /// The items the user can tick.
+    public var offered: [Item] { items.filter(Self.canBeOffered) }
+    /// Asked for, and never removed: in use, or still needed.
+    public var kept: [Item] { items.filter { !Self.canBeOffered($0) } }
+    /// What approving now removes.
+    public var tickedItems: [Item] { offered.filter { ticked.contains($0.id) } }
+
+    /// It can still change.
+    public var isOpen: Bool {
+        switch state {
+        case .checking, .waiting, .removing: true
+        default: false
+        }
+    }
+
+    /// Repositories whose `git fetch` failed or took too long. Their items were decided
+    /// from the last fetch: a branch can have commits this Mac doesn't know. Tell the user.
+    public var fetchProblems: [ScanProblem] { problems.filter { ["fetch_failed", "fetch_timeout"].contains($0.code) } }
+
+    /// This item may be out of date because of `fetchProblems`. A worktree doesn't say its
+    /// repository, so any of them counts for it.
+    public func mayBeOutdated(_ item: Item) -> Bool {
+        fetchProblems.contains { p in
+            p.categories.contains(item.category) && (item.facts.repo == nil || p.path == nil || item.facts.repo == p.path)
+        }
+    }
+
+    /// Whether an approval can be stated for it: a kept item never goes, nor one without
+    /// the reason the user would be approving.
+    static func canBeOffered(_ item: Item) -> Bool { ApprovedItem(item) != nil }
+}
+
+/// One item, as the user saw it when approving: what `clean --id` is told, so that the
+/// CLI skips the item when its decision is another one by then.
+public struct ApprovedItem: Hashable, Sendable {
+    public let id: String
+    /// `ID[@COMMIT]=VERDICT:REASON_CODE` (docs/cli-json.md, "Stating what was approved").
+    public let argument: String
+
+    public init?(_ item: Item) {
+        guard item.isSelectable, let code = item.reasonCode,
+              code.range(of: "^[a-z0-9]+(_[a-z0-9]+)*\\z", options: .regularExpression) != nil else { return nil }
+        id = item.id
+        argument = "\(item.cleanID)=\(item.verdict.rawValue):\(code)"
+    }
+}
+
+/// A request that removed nothing, for the history.
+public struct RequestRecord: Codable, Hashable, Sendable {
+    public var event: HistoryRecord.Event
+    public var id: String
+    public var agent: String
+    public var items: [RequestedItem]
+}
+
+/// An item of a denied or expired request, as the app's scan had it. Only `id` is set
+/// when the request ended before the scan did.
+public struct RequestedItem: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var category: String?
+    public var name: String?
+    public var path: String?
+    public var bytes: Int64?
+    public var verdict: Verdict?
+    public var reasonCode: String?
+
+    public init(id: String, item: Item? = nil) {
+        self.id = id
+        category = item?.category
+        name = item?.name
+        path = item?.path
+        bytes = item?.bytes
+        verdict = item?.verdict
+        reasonCode = item?.reasonCode
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, category, name, path, bytes, verdict
+        case reasonCode = "reason_code"
+    }
+}

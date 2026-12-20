@@ -30,6 +30,7 @@ public actor FixtureScanner: ScannerClient {
     private var removedIDs: Set<String> = []
     private var cleanedRecords: [HistoryRecord] = []
     private var restoredRecords: [HistoryRecord] = []
+    private var requestRecords: [HistoryRecord] = []
     /// Saved commits of branches that were deleted for good.
     private var deletedCopies: Set<String> = []
 
@@ -112,9 +113,23 @@ public actor FixtureScanner: ScannerClient {
         return result
     }
 
+    /// Like `clean(ids:)`: `clean.json` says which approved items changed.
+    public func clean(approved: [ApprovedItem], agent: String, options: ScanOptions, stop: ProcessInterrupt?,
+                      progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
+        let result = try await clean(ids: approved.map(\.id), options: options, stop: stop, progress: progress)
+        let removed = Set(result.removed.map(\.id))
+        for i in cleanedRecords.indices where removed.contains(cleanedRecords[i].itemID) { cleanedRecords[i].agent = agent }
+        return result
+    }
+
+    public func record(_ request: RequestRecord) async throws {
+        requestRecords.insert(HistoryRecord(time: .now, event: request.event, itemID: request.id, category: "", name: "",
+                                            agent: request.agent, items: request.items), at: 0)
+    }
+
     public func history() async throws -> [HistoryRecord] {
         let recorded = try readIfPresent("history.json").map { try HistoryRecord.decodeList($0) } ?? []
-        return (restoredRecords + cleanedRecords + recorded).map { record in
+        return (requestRecords + restoredRecords + cleanedRecords + recorded).map { record in
             var r = record
             if r.restorable == true, let ref = r.backupRef, deletedCopies.contains(ref) { r.restorable = false }
             return r

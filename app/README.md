@@ -10,6 +10,7 @@ remove on its own.
 | --- | --- |
 | `project.yml` | The [XcodeGen](https://github.com/yonaskolb/XcodeGen) spec. The `.xcodeproj` is generated, not committed. |
 | `MobcleanKit/` | Everything that is not a view: the `ScannerClient` protocol and its CLI and fixture implementations, decoding, formatting, view models. Covered by the coverage gate. |
+| `MobcleanKit/Agents/` | What AI agents ask: the socket (`docs/agent-socket.md`), who may use it, and the requests with their approval. |
 | `Mobclean/` | The app: SwiftUI views and assets. |
 | `MobcleanKitTests/` | Unit tests, with Swift Testing. |
 | `MobcleanUITests/` | End-to-end tests, with XCUITest, on fixtures. |
@@ -72,6 +73,17 @@ the scan (`branches-skipped`), no GitHub (`branches-no-github`) and nothing to t
 
 To run the app on fixtures from Xcode, add `-fixtures $(SRCROOT)/Fixtures/standard` to the scheme's
 launch arguments.
+
+## Requests of AI agents
+
+`AgentService` listens for `mobclean mcp` from launch, except in tests and on fixtures. `AgentRequests`
+holds each request: it scans again with a `git fetch`, waits for the user for 10 minutes from the
+request's arrival, and runs the clean. Screens read `requests`, and call `setTicked`, `approve` and
+`deny`; nothing else leads to a removal. `AgentStore` keeps the connected agents, in `agents.json`.
+Their scans and cleans and the user's wait for each other (`WorkGate`), so one can start late.
+
+No screen shows requests or connects agents yet
+([issue #41](https://github.com/PierreVieira/mobclean/issues/41)), so no agent has access.
 
 ## Privacy policy and terms
 

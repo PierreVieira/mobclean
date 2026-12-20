@@ -197,7 +197,14 @@ public protocol ScannerClient: Sendable {
     /// as it starts, goes or fails; `stop` asks it to stop after the item being removed.
     func clean(ids: [String], options: ScanOptions, stop: ProcessInterrupt?,
                progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult
+    /// Removes items an agent asked for and the user approved, each one only while its
+    /// verdict and reason are still the approved ones: the rest come back skipped, as
+    /// `changed`. The history records the agent.
+    func clean(approved: [ApprovedItem], agent: String, options: ScanOptions, stop: ProcessInterrupt?,
+               progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult
     func history() async throws -> [HistoryRecord]
+    /// Adds an agent's request that removed nothing to the history.
+    func record(_ request: RequestRecord) async throws
     /// Makes a removed emulator or simulator again, empty.
     func recreate(id: String) async throws -> RecreateResult
     /// Brings a removed worktree back, with its saved work: in `path` or where it was,

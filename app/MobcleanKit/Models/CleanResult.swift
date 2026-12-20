@@ -186,7 +186,8 @@ public struct CleanResult: Codable, Hashable, Sendable {
     public var isComplete: Bool { error == nil && failed.isEmpty && skipped.isEmpty && !stopped }
 }
 
-/// One record of `history --json`: an item clean removed, or a device made again.
+/// One record of `history --json`: an item clean removed, a device made again, or an
+/// agent's request that removed nothing.
 public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     /// The decision the user approved.
     public struct Approval: Codable, Hashable, Sendable {
@@ -206,6 +207,9 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
 
     public enum Event: String, Codable, Sendable {
         case removed, recreated, restored
+        /// An agent's request the user didn't allow, or didn't answer in time. `itemID` is
+        /// the request's, `items` what it asked to remove, and nothing was.
+        case denied, expired
         /// An event of a newer CLI: shown, with no action on it.
         case unknown
 
@@ -240,6 +244,8 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     public var agent: String?
     /// What was approved, when the clean stated it.
     public var approved: Approval?
+    /// What a denied or expired request asked to remove; empty for the other events.
+    public var items: [RequestedItem]
 
     public var isBranch: Bool { SidebarSection.isBranch(category) }
     /// What `restore` is told: a branch can be deleted more than once, so its saved
@@ -254,7 +260,7 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     public init(time: Date, event: Event = .removed, itemID: String, category: String, name: String, path: String = "",
                 bytes: Int64 = 0, backupRef: String? = nil, device: DeviceConfig? = nil, branch: String? = nil,
                 repo: String? = nil, head: String? = nil, reasonCode: String? = nil, details: [String: JSONValue]? = nil,
-                restorable: Bool? = nil, agent: String? = nil, approved: Approval? = nil) {
+                restorable: Bool? = nil, agent: String? = nil, approved: Approval? = nil, items: [RequestedItem] = []) {
         self.time = time
         self.event = event
         self.itemID = itemID
@@ -272,10 +278,11 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         self.restorable = restorable
         self.agent = agent
         self.approved = approved
+        self.items = items
     }
 
     enum CodingKeys: String, CodingKey {
-        case time, event, category, name, path, bytes, device, branch, repo, head, details, restorable, agent, approved
+        case time, event, category, name, path, bytes, device, branch, repo, head, details, restorable, agent, approved, items
         case reasonCode = "reason_code"
         case itemID = "id"
         case backupRef = "backup_ref"
@@ -301,6 +308,7 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         restorable = try c.decodeIfPresent(Bool.self, forKey: .restorable)
         agent = try? c.decodeIfPresent(String.self, forKey: .agent)
         approved = try? c.decodeIfPresent(Approval.self, forKey: .approved)
+        items = (try? c.decodeIfPresent([RequestedItem].self, forKey: .items)) ?? []
     }
 
     public static func decodeList(_ data: Data) throws -> [HistoryRecord] {
