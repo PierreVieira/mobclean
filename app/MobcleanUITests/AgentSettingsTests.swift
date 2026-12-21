@@ -150,7 +150,7 @@ final class AgentSettingsTests: XCTestCase {
         el(app, "main.history").waitToAppear()
         XCTAssertTrue(app.staticTexts["Claude Code asked · you approved 4 of 5"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.shows("Codex asked for 1 worktree · the request expired"))
-        XCTAssertTrue(app.shows("Agents freed 34.8 GB: 21 GB you approved, 13.8 GB without asking"))
+        XCTAssertTrue(app.shows("Agents freed 34.8 GB: 21.0 GB you approved, 13.8 GB without asking"))
         XCTAssertFalse(app.shows("900 MB"))
         app.radioButtons["By me"].click()
         XCTAssertTrue(app.staticTexts["Claude Code asked · you approved 4 of 5"].waitForNonExistence(timeout: 5))
