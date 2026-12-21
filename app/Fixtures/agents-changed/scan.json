@@ -1,0 +1,123 @@
+{
+  "repos": [
+    "/Users/me/StudioProjects/bible-planner-mobile-client"
+  ],
+  "items": [
+    {
+      "id": "wt-watch-page-drag-minimize",
+      "category": "Git worktrees",
+      "name": "watch-page-drag-minimize",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/watch-page-drag-minimize",
+      "bytes": 2100000000,
+      "verdict": "REMOVE",
+      "reason": "PR #1006 merged",
+      "reason_code": "pr_merged",
+      "details": {
+        "pr": {
+          "number": 1006,
+          "url": "https://github.com/me/bible-planner/pull/1006",
+          "state": "MERGED",
+          "merged_at": "2026-12-16T14:02:11Z"
+        },
+        "branch": "feature/watch-page-drag",
+        "commits_ahead": 6,
+        "unpushed": 0,
+        "uncommitted": 0,
+        "commits_after_merge": 0,
+        "last_active": "2026-12-16T18:42:00-03:00",
+        "linked": [
+          "avd-BiblePlanner_watch_page_drag",
+          "dd-OldDemo-gkqfbwnt"
+        ]
+      }
+    },
+    {
+      "id": "wt-remove-compose-multiplatform",
+      "category": "Git worktrees",
+      "name": "remove-compose-multiplatform",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/remove-compose-multiplatform",
+      "bytes": 3400000000,
+      "verdict": "REMOVE",
+      "reason": "PR #1011 merged",
+      "reason_code": "pr_merged",
+      "details": {
+        "pr": {
+          "number": 1011,
+          "state": "MERGED"
+        },
+        "branch": "chore/remove-cmp",
+        "commits_ahead": 4,
+        "unpushed": 0,
+        "uncommitted": 0,
+        "commits_after_merge": 0
+      }
+    },
+    {
+      "id": "wt-shared-strings",
+      "category": "Git worktrees",
+      "name": "shared-strings",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/shared-strings",
+      "bytes": 1800000000,
+      "verdict": "REMOVE",
+      "reason": "PR #1008 merged",
+      "reason_code": "pr_merged",
+      "details": {
+        "pr": {
+          "number": 1008,
+          "state": "MERGED"
+        },
+        "branch": "feature/shared-strings",
+        "commits_ahead": 2,
+        "unpushed": 0,
+        "uncommitted": 0,
+        "commits_after_merge": 0
+      }
+    },
+    {
+      "id": "wt-mac-app-sandbox",
+      "category": "Git worktrees",
+      "name": "mac-app-sandbox",
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client/.claude/worktrees/mac-app-sandbox",
+      "bytes": 2100000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "spike/mac-app-sandbox",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 4
+      }
+    },
+    {
+      "id": "avd-BiblePlanner_watch_page_drag",
+      "category": "Android emulators",
+      "name": "BiblePlanner_watch_page_drag",
+      "path": "/Users/me/.android/avd/BiblePlanner_watch_page_drag.avd",
+      "bytes": 13700000000,
+      "verdict": "REMOVE",
+      "reason": "its task's PR #1006 merged",
+      "reason_code": "task_pr_merged",
+      "details": {
+        "pr": {
+          "number": 1006,
+          "state": "MERGED"
+        },
+        "last_used": "2026-12-16T10:00:00Z",
+        "linked": [
+          "wt-watch-page-drag-minimize"
+        ]
+      }
+    }
+  ],
+  "problems": [
+    {
+      "code": "fetch_failed",
+      "message": "git fetch failed: could not resolve host",
+      "categories": [
+        "Git worktrees"
+      ],
+      "path": "/Users/me/StudioProjects/bible-planner-mobile-client"
+    }
+  ]
+}

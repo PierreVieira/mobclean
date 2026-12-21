@@ -49,6 +49,8 @@ public struct AgentRequest: Identifiable, Hashable, Sendable {
     public internal(set) var unknownIDs: [String] = []
     /// What the scan could not read, the ones the user ignores elsewhere included.
     public internal(set) var problems: [ScanProblem] = []
+    /// Over, and the user has seen how.
+    public internal(set) var isDismissed = false
 
     /// The items the user can tick.
     public var offered: [Item] { items.filter(Self.canBeOffered) }
@@ -56,6 +58,23 @@ public struct AgentRequest: Identifiable, Hashable, Sendable {
     public var kept: [Item] { items.filter { !Self.canBeOffered($0) } }
     /// What approving now removes.
     public var tickedItems: [Item] { offered.filter { ticked.contains($0.id) } }
+
+    /// REMOVE items the user left ticked, and the REVIEW ones.
+    public var safeItems: [Item] { tickedItems.filter { $0.verdict == .remove } }
+    public var reviewItems: [Item] { offered.filter { $0.verdict == .review } }
+
+    /// How many names the menu bar shows.
+    static let maxNamed = 5
+    /// What the menu bar can approve on its own, without the full list: only safe items it
+    /// can name one by one, and none that a failed fetch may have left out of date. Empty
+    /// otherwise: the user has to look at the list.
+    public var quickItems: [Item] {
+        let safe = safeItems
+        return safe.count <= Self.maxNamed && !safe.contains(where: mayBeOutdated) ? safe : []
+    }
+
+    /// Minutes left to answer, rounded up.
+    public func minutesLeft(at now: Date) -> Int { max(0, Int((expiresAt.timeIntervalSince(now) / 60).rounded(.up))) }
 
     /// It can still change.
     public var isOpen: Bool {

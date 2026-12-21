@@ -1,0 +1,11 @@
+[
+  {
+    "agent": {"id": "claude-code", "name": "Claude Code"},
+    "ids": ["wt-shared-strings", "wt-mac-app-sandbox", "avd-Pixel_9"]
+  },
+  {
+    "agent": {"id": "codex", "name": "Codex"},
+    "ids": ["sim-9FB93EEE"],
+    "after_ms": 1
+  }
+]

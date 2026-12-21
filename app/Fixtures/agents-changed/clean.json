@@ -1,0 +1,15 @@
+{
+  "removed": [],
+  "failed": [],
+  "skipped": [
+    {
+      "id": "wt-shared-strings",
+      "name": "shared-strings",
+      "reason": "changed since it was approved: 1 unpushed commit",
+      "reason_code": "changed",
+      "item_verdict": "REVIEW",
+      "item_reason_code": "commits_after_merge",
+      "item_reason": "PR #1008 merged, but 1 commit was made after it"
+    }
+  ]
+}

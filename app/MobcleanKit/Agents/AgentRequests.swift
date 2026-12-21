@@ -24,6 +24,8 @@ public final class AgentRequests {
     public private(set) var requests: [AgentRequest] = []
     /// Told when a request is ready for the user to answer.
     @ObservationIgnored public var onWaiting: (@MainActor (AgentRequest) -> Void)?
+    /// Told when one isn't waiting any more: answered, expired or canceled.
+    @ObservationIgnored public var onNotWaiting: (@MainActor (String) -> Void)?
     /// Told when a clean ended, with the ids that went.
     @ObservationIgnored public var onCleaned: (@MainActor (Set<String>) -> Void)?
     /// Told when one was denied or expired, and the history has it.
@@ -68,18 +70,22 @@ public final class AgentRequests {
 
     /// The user approved the ticked items, as `request(id)` shows them: they are removed
     /// now. False, and nothing is, when it isn't waiting any more or nothing is ticked.
+    /// `only` approves these of the ticked items and leaves the others.
     @discardableResult
-    public func approve(_ id: String) -> Bool {
+    public func approve(_ id: String, only: Set<String>? = nil) -> Bool {
         expireOverdue()
         beforeApproving?()
         guard let r = request(id), r.state == .waiting, let options = options[id] else { return false }
-        let items = r.tickedItems
+        let items = r.tickedItems.filter { only?.contains($0.id) ?? true }
         let approved = items.compactMap(ApprovedItem.init)
         guard !items.isEmpty, approved.count == items.count else { return false }
         let stop = ProcessInterrupt()
         stops[id] = stop
         expiries.removeValue(forKey: id)?.cancel()
-        change(id) { $0.state = .removing(CleanProgress(items: items)) }
+        change(id) {
+            $0.ticked = Set(items.map(\.id))
+            $0.state = .removing(CleanProgress(items: items))
+        }
         run { await $0.clean(id, items, approved, agent: r.agent.id, options, stop) }
         return true
     }
@@ -100,9 +106,10 @@ public final class AgentRequests {
         stops[id]?.request()
     }
 
-    /// Puts a request that is over away.
+    /// Puts a request that is over away: no screen shows it any more. It stays here, as
+    /// its agent can still ask how it ended.
     public func dismiss(_ id: String) {
-        requests.removeAll { $0.id == id && !$0.isOpen }
+        change(id) { if !$0.isOpen { $0.isDismissed = true } }
     }
 
     /// The agent was disconnected: what it asked and isn't approved yet is canceled.
@@ -246,12 +253,15 @@ public final class AgentRequests {
         forgetOld()
     }
 
+    /// The oldest finished requests go first: those the user has seen, then the others.
     private func forgetOld() {
         var extra = requests.count { !$0.isOpen } - Self.keptFinished
-        requests.removeAll { r in
-            guard extra > 0, !r.isOpen else { return false }
-            extra -= 1
-            return true
+        for seen in [true, false] {
+            requests.removeAll { r in
+                guard extra > 0, !r.isOpen, r.isDismissed == seen else { return false }
+                extra -= 1
+                return true
+            }
         }
     }
 
@@ -259,7 +269,10 @@ public final class AgentRequests {
         guard let i = requests.firstIndex(where: { $0.id == id }) else { return }
         var r = requests[i]
         edit(&r)
-        if r != requests[i] { requests[i] = r }
+        guard r != requests[i] else { return }
+        let was = requests[i].state
+        requests[i] = r
+        if was == .waiting, r.state != .waiting { onNotWaiting?(id) }
     }
 
     @discardableResult

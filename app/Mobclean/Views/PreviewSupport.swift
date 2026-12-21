@@ -10,7 +10,74 @@ enum PreviewData {
             .deletingLastPathComponent().appendingPathComponent("Fixtures/\(fixture)")
         return AppModel(scanner: FixtureScanner(directory: dir))
     }
+
+    /// Requests of agents on a fixture, taken through the steps of `drive`.
+    static func review(_ model: AppModel, _ file: String = "request", drive: (AgentReview) async -> Void = { _ in }) async -> AgentReview? {
+        guard let scanner = model.scanner as? FixtureScanner else { return nil }
+        let url = scanner.directory.deletingLastPathComponent().appendingPathComponent("agents/\(file).json")
+        let preferences = Preferences(defaults: UserDefaults(suiteName: "preview-\(UUID())")!)
+        guard let service = try? AgentService(scanner: scanner, preferences: preferences, requests: url) else { return nil }
+        service.start()
+        let all = file == "queue" ? 2 : 1
+        while service.requests.requests.count < all || service.requests.requests.contains(where: { $0.state == .checking }) {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        let review = AgentReview(requests: service.requests, sleep: { _ in })
+        await drive(review)
+        return review
+    }
+
+    /// Approves what is ticked, as the sheet's button does, and waits for the result.
+    static func approve(_ review: AgentReview) async {
+        guard let r = review.requests.waiting.first else { return }
+        await review.settle(r.id, on: .sheet)
+        review.approve(r, items: r.tickedItems, on: .sheet)
+        while review.requests.isRemoving { try? await Task.sleep(for: .milliseconds(10)) }
+    }
 }
+
+/// A screen of an agent's request, once its state is ready.
+struct AgentPreview: View {
+    var fixture = "standard"
+    var file = "request"
+    var sheet = false
+    var language = "en"
+    var drive: (AgentReview) async -> Void = { _ in }
+    @State private var model: AppModel?
+    @State private var review: AgentReview?
+
+    var body: some View {
+        VStack {
+            if let model, let review {
+                Group {
+                    if sheet, let id = review.requests.requests.first?.id { AgentSheet(review: review, id: id) } else { MenuBarPanel() }
+                }
+                .environment(model).environment(review)
+                .environment(\.locale, Locale(identifier: language))
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .task {
+            AppLocale.apply(AppLanguage(rawValue: language) ?? .english)
+            let m = PreviewData.model(fixture)
+            await m.refreshDisk()
+            review = await PreviewData.review(m, file, drive: drive)
+            model = m
+        }
+    }
+}
+
+#Preview("Agent · menu bar", traits: .fixedLayout(width: 404, height: 620)) { AgentPreview() }
+#Preview("Agent · list to approve", traits: .fixedLayout(width: 520, height: 680)) { AgentPreview(sheet: true) }
+#Preview("Agent · several", traits: .fixedLayout(width: 404, height: 420)) { AgentPreview(file: "queue") }
+#Preview("Agent · fetch failed", traits: .fixedLayout(width: 520, height: 720)) { AgentPreview(fixture: "agents-changed", sheet: true, language: "pt-BR") }
+#Preview("Agent · one changed", traits: .fixedLayout(width: 520, height: 680)) {
+    AgentPreview(fixture: "agents-changed", sheet: true, drive: PreviewData.approve)
+}
+#Preview("Agent · denied", traits: .fixedLayout(width: 404, height: 260)) {
+    AgentPreview(language: "es") { r in r.deny(r.requests.waiting.map(\.id)) }
+}
+#Preview("Agent · done", traits: .fixedLayout(width: 404, height: 260)) { AgentPreview(drive: PreviewData.approve) }
 
 #Preview("Main · worktrees", traits: .fixedLayout(width: 1280, height: 820)) {
     let model = PreviewData.model()

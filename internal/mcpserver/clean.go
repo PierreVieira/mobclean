@@ -146,7 +146,10 @@ func unavailable(u *applink.Unavailable, asked bool) string {
 	var why string
 	switch u.Why {
 	case applink.NotRunning:
-		why = "The mobclean app is not open. Ask the user to open it."
+		why = "The mobclean app is closed. Ask the user to open it."
+		if u.Opened {
+			why = "The mobclean app is closed, and a new request could not open it in 10 seconds. Ask the user to open it."
+		}
 	case applink.NotTrusted:
 		why = "The mobclean app that is open and this server don't belong together. mobclean may have been updated, or another copy of it may be open: ask the user to have only one open, and to restart this agent's session if it goes on."
 	case applink.NotReady:
