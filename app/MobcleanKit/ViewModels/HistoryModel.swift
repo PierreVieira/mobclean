@@ -44,6 +44,14 @@ public struct HistoryGroup: Hashable, Sendable, Identifiable {
         return oldest.time.timeIntervalSince(r.time) <= gap
     }
 
+    /// Whether the history says a removal was undone.
+    static func wasBroughtBack(_ r: HistoryRecord, in records: [HistoryRecord]) -> Bool {
+        if r.device != nil { return records.contains { $0.event == .recreated && $0.time > r.time && $0.name == r.name } }
+        if let ref = r.backupRef { return records.contains { $0.event == .restored && $0.backupRef == ref } }
+        // A branch restored under a worktree's name doesn't bring its folder back.
+        return records.contains { $0.event == .restored && $0.time > r.time && $0.name == r.name && $0.isBranch == r.isBranch }
+    }
+
     /// Groups removals that came within `gap` of each other, or in one request of an
     /// agent, branches apart from what takes space, and marks the ones brought
     /// back since: a worktree by the backup that was restored (or by name, when it had
@@ -52,15 +60,8 @@ public struct HistoryGroup: Hashable, Sendable, Identifiable {
     public static func groups(_ records: [HistoryRecord], restoredLocally: Set<String> = [],
                               gap: TimeInterval = 10 * 60) -> [HistoryGroup] {
         let removals = records.filter { $0.event == .removed }.sorted { $0.time > $1.time }
-        let restored = records.filter { $0.event == .restored }
-        let recreated = records.filter { $0.event == .recreated }
-        func back(_ r: HistoryRecord) -> Bool {
-            if restoredLocally.contains(r.id) { return true }
-            if r.device != nil { return recreated.contains { $0.time > r.time && $0.name == r.name } }
-            if let ref = r.backupRef { return restored.contains { $0.backupRef == ref } }
-            // A branch restored under a worktree's name doesn't bring its folder back.
-            return restored.contains { $0.time > r.time && $0.name == r.name && $0.isBranch == r.isBranch }
-        }
+        let brought = records.filter { $0.event == .restored || $0.event == .recreated }
+        func back(_ r: HistoryRecord) -> Bool { restoredLocally.contains(r.id) || wasBroughtBack(r, in: brought) }
         /// One line of a request: what was approved and what went without asking are two.
         struct Part: Hashable {
             var agent: String?
@@ -257,12 +258,9 @@ extension AppModel {
         let branch = branch?.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             let r = try await scanner.restore(id: record.restoreID, path: path, branch: branch)
-            // Restored but not recorded: the history won't say so, the app remembers.
-            if r.warning != nil { restoredLocally.insert(record.id) }
+            noteBack(record, id: r.id, branch: r.branch, repo: r.repo, warning: r.warning)
             if record.isBranch {
                 restoredBranch = r
-                branchesRestoredNow.insert(record.id)
-                listRestored(r, of: record)
                 historyAction = .idle
             } else {
                 historyAction = .restored(record, r)
@@ -273,14 +271,29 @@ extension AppModel {
         await refreshDiskAndHistory()
     }
 
+    /// Something is back by a request of an agent: History and the lists know it at once.
+    public func broughtBackForAgent(_ record: HistoryRecord, _ back: BroughtBack) async {
+        noteBack(record, id: back.id, branch: back.branch ?? "", repo: back.path, warning: back.warning)
+        await refreshDiskAndHistory()
+    }
+
+    /// What the app knows of a removal that was undone, besides what the history says.
+    private func noteBack(_ record: HistoryRecord, id: String, branch: String, repo: String, warning: String?) {
+        // Brought back but not recorded: the history won't say so, the app remembers.
+        if warning != nil { restoredLocally.insert(record.id) }
+        guard record.isBranch else { return }
+        branchesRestoredNow.insert(record.id)
+        listRestored(id: id, branch: branch, repo: repo, of: record)
+    }
+
     /// The restored branch is in the list at once, kept as the next scan will keep it.
-    private func listRestored(_ r: RestoreResult, of record: HistoryRecord) {
-        guard var report, !report.items.contains(where: { $0.id == r.id }) else { return }
+    private func listRestored(id: String, branch: String, repo: String, of record: HistoryRecord) {
+        guard var report, !report.items.contains(where: { $0.id == id }) else { return }
         var details = record.details ?? [:]
-        details["branch"] = .string(r.branch)
-        details["repo"] = .string(r.repo)
+        details["branch"] = .string(branch)
+        details["repo"] = .string(repo)
         if let head = record.head { details["head"] = .string(head) }
-        report.items.append(Item(id: r.id, category: SidebarSection.branchCategory, name: r.branch, path: r.repo, bytes: 0,
+        report.items.append(Item(id: id, category: SidebarSection.branchCategory, name: branch, path: repo, bytes: 0,
                                  verdict: .keep, reason: "you restored it", reasonCode: "restored", details: details))
         update(report)
     }

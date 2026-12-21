@@ -336,6 +336,9 @@ answers, for the history: `--request req-...`, and one of
 
 Anything else is a usage error. These say what happened; they give no permission.
 
+`restore` and `recreate` take `--agent NAME` and `--request ID` too, always together. Each brings back one
+item the user approved, so the history says 1 of 1.
+
 ### What clean prints
 
 ```json
@@ -490,7 +493,7 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `time` | string | When it happened. |
-| `event` | string | `removed` (by `clean`), `recreated` (by `recreate`) or `restored` (by `restore`); `denied` or `expired`, a [request of an agent](#requests-that-removed-nothing) that removed nothing. Expect others in later versions. |
+| `event` | string | `removed` (by `clean`), `recreated` (by `recreate`) or `restored` (by `restore`); `denied` or `expired`, a [request of an agent](#requests-that-changed-nothing) that changed nothing. Expect others in later versions. |
 | `id` | string | The item's id when it was removed; for `recreated` and `restored`, the id of the new device, worktree or branch. Every deletion of one branch has the same id; `backup_ref` tells them apart. |
 | `category`, `name`, `path` | string | As in the scan, at that time. |
 | `bytes` | int64 | What it freed; `0` for `recreated` and `restored`. |
@@ -502,20 +505,21 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 | `reason_code` | string | *omitempty.* A deleted branch's, as in the scan. |
 | `details` | object | *omitempty.* A deleted branch's [details](#details) at that time: its `pr`, `only_local` and the rest. |
 | `git_config` | array of string | *omitempty.* A deleted branch's own git settings (its upstream), as `key=value`. `clean` removes them with the branch, as `git branch -d` does, and `restore` puts them back. |
-| `agent` | string | *omitempty.* The agent connection that asked for it, from `clean --agent` (records from 1.0 on). Missing when no agent did. |
+| `agent` | string | *omitempty.* The agent connection that asked for it, from `--agent` (records from 1.0 on). Missing when no agent did. |
 | `approved` | object | *omitempty.* What the user approved, when `clean --id` [stated it](#stating-what-was-approved) (records from 1.0 on). |
 | `approved.verdict`, `approved.reason_code` | string | The item's verdict and reason code then, which were still so when it went. |
-| `request` | object | *omitempty.* The agent's request a removal was part of, when `clean` [was told](#answering-a-request) (records from 1.0 on). |
+| `request` | object | *omitempty.* The agent's request this was part of, when `clean`, `restore` or `recreate` [was told](#answering-a-request) (records from 1.0 on). |
 | `request.id` | string | `req-` and letters and digits. |
 | `request.asked`, `request.approved` | int | *omitempty.* How many items the user could approve in that request (not the ones mobclean keeps), and how many they did. An approved item that `clean` then skipped has no record, so fewer records than `approved` is normal. |
 | `request.without_asking` | bool | *omitempty.* `true` when it went without asking, as the user had chosen in the app; `asked` and `approved` are then missing. |
-| `items` | array of object | *omitempty.* What a denied or expired request asked to remove: `id` and, when the app's scan had ended, `category`, `name`, `path`, `bytes`, `verdict` and `reason_code`. |
+| `action` | string | *omitempty.* What a denied or expired request asked for, when it wasn't a removal: `restore` or `recreate`. |
+| `items` | array of object | *omitempty.* What a denied or expired request asked for, one item with `action`: `id` and, when the app's scan had ended, `category`, `name`, `path`, `bytes`, `verdict` and `reason_code`. |
 | `restorable` | bool | *omitempty.* Set on every deleted branch's record: whether its saved commit is still there. `false` once `delete-copies` deleted it; missing while its repository can't be read (moved, or on a disk that is not mounted), which says nothing about the copy. Offer a restore only when `true`. Read from git each time, not stored. |
 
 Exit codes: 0 when the history was read (missing file: `[]`); 1 when it can't be read, with the
 message on stderr and nothing on stdout; 2 on a usage error (text on stderr).
 
-### Requests that removed nothing
+### Requests that changed nothing
 
 An agent's request the user denied, or did not answer in 10 minutes, is one record: `event`, the
 `agent`, the request's `id` (`req-` and letters and digits, so never an item's) and its `items`.
@@ -541,7 +545,7 @@ with a missing, wrong or unknown field.
 ## restore ID|NAME --json
 
 ```bash
-mobclean restore --json [--path DIR] [--branch NEW] ID|NAME
+mobclean restore --json [--path DIR] [--branch NEW] [--agent NAME --request ID] ID|NAME
 ```
 
 For a worktree, or a [deleted branch](#restoring-a-branch).
@@ -673,7 +677,7 @@ something is in `failed` or `not_found`, or the history can't be read; 2 on a us
 ## recreate ID|NAME --json
 
 ```bash
-mobclean recreate --json ID|NAME
+mobclean recreate --json [--agent NAME --request ID] ID|NAME
 ```
 
 Makes a removed emulator or simulator again, empty, from its history record: by id, or by name

@@ -411,7 +411,7 @@ func TestDeleteAndRestoreABranch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := RestoreBranch(found, "", time.Now())
+	out, err := RestoreBranch(found, RestoreOptions{}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +450,7 @@ func TestRestoredBranchWithNewWorkIsActive(t *testing.T) {
 	repo := newRepo(t)
 	head := newBranch(t, repo, "task", 1, 100*day)
 	rec := deletedBranch(t, repo, "task", prIndex())
-	if _, err := RestoreBranch(rec, "", time.Now()); err != nil {
+	if _, err := RestoreBranch(rec, RestoreOptions{}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	mark := func() *Item {
@@ -480,7 +480,7 @@ func TestRestoreWhenTheNameIsInUse(t *testing.T) {
 	rec := deletedBranch(t, repo, "task", prIndex())
 	other := mustGit(t, repo, "rev-parse", "main")
 	mustGit(t, repo, "branch", "task", "main")
-	_, err := RestoreBranch(rec, "", time.Now())
+	_, err := RestoreBranch(rec, RestoreOptions{}, time.Now())
 	var refused *RestoreError
 	if !errors.As(err, &refused) || refused.Code != RestoreBranchExists || refused.Existing.Branch != "task" ||
 		refused.Existing.Head != other || refused.Existing.HeadDate == nil {
@@ -489,12 +489,12 @@ func TestRestoreWhenTheNameIsInUse(t *testing.T) {
 	if at := mustGit(t, repo, "rev-parse", "refs/heads/task"); at != other {
 		t.Fatal("a refused restore moved the branch that has the name")
 	}
-	out, err := RestoreBranch(rec, "task-2", time.Now())
+	out, err := RestoreBranch(rec, RestoreOptions{Branch: "task-2"}, time.Now())
 	if err != nil || out.Head != head || out.ID != branchID(repo, "task-2") {
 		t.Fatalf("under another name: %+v %v", out, err)
 	}
 	for _, bad := range []string{"-x", "a..b", "a b"} {
-		if _, err := RestoreBranch(rec, bad, time.Now()); err == nil {
+		if _, err := RestoreBranch(rec, RestoreOptions{Branch: bad}, time.Now()); err == nil {
 			t.Errorf("%q was accepted", bad)
 		}
 	}
@@ -552,7 +552,7 @@ func TestDeletedCopiesAreNotOffered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = RestoreBranch(rec, "", time.Now())
+	_, err = RestoreBranch(rec, RestoreOptions{}, time.Now())
 	var refused *RestoreError
 	if !errors.As(err, &refused) || refused.Code != RestoreSavedCopyGone {
 		t.Fatalf("err %v", err)
@@ -606,10 +606,10 @@ func TestABranchsUpstreamGoesAndComesBackWithIt(t *testing.T) {
 	if len(branchConfig(repo, "fix.a.b")) == 0 {
 		t.Fatal("another branch lost its upstream")
 	}
-	if _, err := RestoreBranch(rec, "other", time.Now()); err != nil || branchConfig(repo, "other") != nil {
+	if _, err := RestoreBranch(rec, RestoreOptions{Branch: "other"}, time.Now()); err != nil || branchConfig(repo, "other") != nil {
 		t.Fatalf("under another name: %v, %v", branchConfig(repo, "other"), err)
 	}
-	if _, err := RestoreBranch(rec, "", time.Now()); err != nil {
+	if _, err := RestoreBranch(rec, RestoreOptions{}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if up := mustGit(t, repo, "rev-parse", "--abbrev-ref", "fix.a@{upstream}"); up != "origin/fix.a" {
@@ -630,7 +630,7 @@ func TestAnUnreadableRepositoryIsNotALostCopy(t *testing.T) {
 		t.Fatalf("restorable %v while unknown", *r.Restorable)
 	}
 	var refused *RestoreError
-	if _, err := RestoreBranch(rec, "", time.Now()); err == nil || errors.As(err, &refused) {
+	if _, err := RestoreBranch(rec, RestoreOptions{}, time.Now()); err == nil || errors.As(err, &refused) {
 		t.Fatalf("err %v", err)
 	}
 	copies := FindSavedCopies(history(t), rec.ID)

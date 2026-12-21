@@ -62,6 +62,8 @@ public final class AgentService {
 
     struct FixtureRequest: Decodable {
         var agent: AgentConnection
+        /// `restore` or `recreate`; missing: `clean`.
+        var op: String?
         var ids: [String]
         /// How long after the launch it arrives.
         var after_ms: Int?
@@ -92,7 +94,7 @@ public final class AgentService {
             Task {
                 try? await Task.sleep(for: .milliseconds(f.after_ms ?? 0))
                 while f.once_without_asking == true, !preferences.agentsRemoveWithoutAsking { try? await Task.sleep(for: .milliseconds(100)) }
-                _ = try? requests.submit(ids: f.ids, from: f.agent)
+                _ = try? requests.submit(f.op.flatMap(AgentRequest.Purpose.init) ?? .clean, ids: f.ids, from: f.agent)
             }
         }
         fixtures = []
@@ -143,18 +145,22 @@ public final class AgentService {
         try? store.setScan(folders: folders, devicePrefixes: prefixes)
     }
 
+    private func submit(_ purpose: AgentRequest.Purpose, _ ids: [String], from agent: AgentConnection) -> AgentReply {
+        do {
+            return AgentReply(request: .init(try requests.submit(purpose, ids: ids, from: agent)))
+        } catch {
+            return AgentReply(error: error)
+        }
+    }
+
     /// Every call is checked against the connections as they are now.
     func answer(_ call: AgentCall) async -> AgentReply {
         guard preferences.onboarded else { return AgentReply(error: .notReady) }
         store.reload()
         guard let agent = store.connection(call.connection) else { return AgentReply(error: .notConnected(call.connection)) }
         switch call.operation {
-        case .clean(let ids):
-            do {
-                return AgentReply(request: .init(try requests.submit(ids: ids, from: agent)))
-            } catch {
-                return AgentReply(error: error)
-            }
+        case .clean(let ids): return submit(.clean, ids, from: agent)
+        case .bringBack(let purpose, let id): return submit(purpose, [id], from: agent)
         case .status(let id, let wait):
             guard let r = await requests.settled(id, agent: agent.id, wait: wait) else { return AgentReply(error: .unknownRequest) }
             return AgentReply(request: .init(r))

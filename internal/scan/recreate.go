@@ -82,8 +82,9 @@ func SetRecreateCommands(items []*Item) {
 }
 
 // Recreate makes an empty device like the removed one, records it in the
-// history so later scans keep it, and returns where it is.
-func Recreate(rec HistoryRecord, now time.Time) (*Recreated, error) {
+// history (by is the agent whose request this answers, if any) so later scans keep
+// it, and returns where it is.
+func Recreate(rec HistoryRecord, by Asker, now time.Time) (*Recreated, error) {
 	if rec.Device == nil {
 		return nil, fmt.Errorf("%s has no device record", rec.Name)
 	}
@@ -100,7 +101,7 @@ func Recreate(rec HistoryRecord, now time.Time) (*Recreated, error) {
 	if err != nil {
 		return nil, err
 	}
-	mark := &Item{ID: out.ID, Category: rec.Category, Name: out.Name, Path: out.Path}
+	mark := &Item{ID: out.ID, Category: rec.Category, Name: out.Name, Path: out.Path, agent: by.Agent, request: by.Request}
 	if err := appendRecord(mark, EventRecreated, now); err != nil {
 		return out, fmt.Errorf("recreated, but not recorded, so a scan may suggest removing it: %w", err)
 	}

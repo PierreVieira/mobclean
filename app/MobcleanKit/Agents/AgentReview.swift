@@ -149,6 +149,15 @@ public final class AgentReview {
         return requests.approve(seen.id, only: picked)
     }
 
+    /// The user approved bringing back what the sheet shows. Like `approve`, only as `seen` and
+    /// after a moment on screen.
+    @discardableResult
+    public func approveBringingBack(_ seen: AgentRequest) -> Bool {
+        guard isSettled(seen.id, on: .sheet), requests.request(seen.id) == seen else { return false }
+        settled[.sheet] = nil
+        return requests.approveBringingBack(seen.id)
+    }
+
     /// The user denied these. One already being removed goes on.
     public func deny(_ ids: [String]) {
         for id in ids { requests.deny(id) }

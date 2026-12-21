@@ -201,6 +201,10 @@ type HistoryOutput struct {
 
 // addTools lists the tools that only read.
 func (s *server) addTools(srv *mcp.Server) {
+	undo := "To undo a removal, the user runs mobclean restore or mobclean recreate with the record's id."
+	if s.cfg.asks() {
+		undo = "To undo a removal, pass the record's id to restore (a worktree or a branch) or recreate (an emulator or a simulator), which ask the user."
+	}
 	// reads marks a tool as read-only; online, as one that asks GitHub.
 	reads := func(online bool) *mcp.ToolAnnotations {
 		no := false
@@ -215,7 +219,7 @@ func (s *server) addTools(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{Name: "explain_item", Title: "Explain an item", Annotations: reads(false),
 		Description: "Everything mobclean knows about one item of a scan made in this session: its verdict and what that means, the facts behind it, the other items of its task, and what the scan could not read about it." + untrustedInItems}, s.explain)
 	mcp.AddTool(srv, &mcp.Tool{Name: "history", Title: "Read the history", Annotations: reads(false),
-		Description: "What mobclean removed, recreated and restored on this Mac, newest first, and the requests of agents the user denied or let expire. To undo a removal, the user runs mobclean restore or mobclean recreate with the record's id." + untrustedInItems}, s.history)
+		Description: "What mobclean removed, recreated and restored on this Mac, newest first, and the requests of agents the user denied or let expire. " + undo + untrustedInItems}, s.history)
 }
 
 func (s *server) scan(ctx context.Context, _ *mcp.CallToolRequest, in ScanInput) (*mcp.CallToolResult, *ScanOutput, error) {

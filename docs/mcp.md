@@ -2,8 +2,7 @@
 
 `mobclean mcp` is an [MCP](https://modelcontextprotocol.io) server over stdin and stdout. An agent
 starts it as a subprocess; it opens no network port and needs no account. It removes nothing itself:
-`clean` asks the Mac app, where the user decides. Restoring and recreating will work the same way
-([issue #41](https://github.com/PierreVieira/mobclean/issues/41)).
+`clean`, `restore` and `recreate` ask the Mac app, where the user decides.
 
 ```bash
 mobclean mcp [--agent NAME]
@@ -14,7 +13,7 @@ hyphens, 64 characters at most. Nothing is decided from the name the client repo
 
 Which tools there are depends on where the command is:
 
-| | `scan`, `scan_status`, `explain_item`, `history` | `clean`, `clean_status` |
+| | `scan`, `scan_status`, `explain_item`, `history` | `clean`, `restore`, `recreate`, `request_status` |
 | --- | --- | --- |
 | The command on its own (`go install`) | Yes, whatever `--agent` says | Not listed: there is no app to ask |
 | The one inside `mobclean.app` (Homebrew's cask links it), with `--agent` | When the app knows the connection | Listed; they answer when the app knows the connection |
@@ -83,7 +82,8 @@ agent so.
 | `scan_status` | `scan_id`, and `offset` for another page | A scan (below) |
 | `explain_item` | `id` of an item, and optionally the `scan_id` to look in (default: the newest scan that has it) | `scan_id`, `scanned_at`, the `item`, `verdict_meaning`, `linked` (the task's other items, whole) and the `problems` that affect its category |
 | `clean` | `ids`: 1 to 200, as a scan returned them. Nothing else: names, sizes and reasons come from the app's scan | A request (below) |
-| `clean_status` | `request_id` | A request (below) |
+| `restore`, `recreate` | `id` of a removed item, from its history record | A request (below) |
+| `request_status` | `request_id` | A request (below) |
 | `history` | `limit` (20 by default, 100 at most) and `offset` | `total`, `next_offset` and `records`, as in [history --json](cli-json.md#history---json) without `device.config` |
 
 A scan:
@@ -110,29 +110,15 @@ there that can be read, it covers the repository of the folder the agent started
 and shows the user what that scan found; items to REVIEW arrive unticked. The user ticks, and the app
 removes. The request closes 10 minutes after it was made.
 
-### Without asking
-
-In Settings > Agents, the user can let the items that are safe to remove go without asking. It is off
-by default, kept in the app's preferences, and no tool or message reads or changes it. With it on, the
-app removes the request's items its own scan found to `REMOVE`, and still asks about the others in the
-same request: those to `REVIEW`, always, and those of a repository whose `git fetch` failed. So a
-request can be `waiting`, `denied` or `expired` with some items already over: they have an `outcome`.
-
-The app reads the setting again right before the removal starts. Turned off meanwhile, a removal under
-way stops after the item it is at, and the user is asked about the rest, unless they denied the request. Each removal states the
-verdict and the reason, as an approved one does, and the command itself refuses to remove anything but
-`REMOVE` this way. The user is told each time, with a notification and in the app. The 10 minutes to
-answer about the rest start when that removal ends: `expires_at` says so.
-
-A closed app is opened by `clean`, in the background: the very app this command is inside of. It has 10
-seconds to answer; after that, or with its setup unfinished, the request is refused and nothing is
-removed. `clean_status` opens nothing, as an app that quit has forgotten its requests.
+A closed app is opened by `clean`, `restore` and `recreate`, in the background: the very app this command
+is inside of. It has 10 seconds to answer; after that, or with its setup unfinished, the request is
+refused and nothing is removed. `request_status` opens nothing, as an app that quit has forgotten its requests.
 
 A request:
 
 | Field | Meaning |
 | --- | --- |
-| `request_id` | Names the request for `clean_status`. Missing when the app was never reached. |
+| `request_id` | Names the request for `request_status`. Missing when the app was never reached. |
 | `status` | Below. |
 | `reason` | *omitempty.* Why, for `refused`, `failed` and `app_unavailable`. |
 | `hint` | What the status means, and what to do next. |
@@ -144,7 +130,7 @@ A request:
 
 | `status` | Meaning | Removed |
 | --- | --- | --- |
-| `checking`, `waiting`, `removing` | Not over: call `clean_status`, which waits up to 45 seconds again | |
+| `checking`, `waiting`, `removing`, `restoring` | Not over: call `request_status`, which waits up to 45 seconds again | |
 | `done` | The clean ended | What has the outcome `removed` |
 | `denied` | The user did not allow it | Nothing (here and below: but what [went without asking](#without-asking)) |
 | `expired` | 10 minutes went by | Nothing |
@@ -161,6 +147,37 @@ the agent has to ask again.
 
 Canceling a call, or ending the session, doesn't cancel the request: the user can still answer it. The
 way to the app, who may use it and what that protects from are in [agent-socket.md](agent-socket.md).
+
+### Without asking
+
+In Settings > Agents, the user can let the items that are safe to remove go without asking. It is off
+by default, kept in the app's preferences, and no tool or message reads or changes it. With it on, the
+app removes the request's items its own scan found to `REMOVE`, and still asks about the others in the
+same request: those to `REVIEW`, always, and those of a repository whose `git fetch` failed. So a
+request can be `waiting`, `denied` or `expired` with some items already over: they have an `outcome`.
+
+The app reads the setting again right before the removal starts. Turned off meanwhile, a removal under
+way stops after the item it is at, and the user is asked about the rest, unless they denied the
+request. Each removal states the verdict and the reason, as an approved one does, and the command itself
+refuses to remove anything but `REMOVE` this way. The user is told each time, with a notification and in
+the app. The 10 minutes to answer about the rest start when that removal ends: `expires_at` says so.
+
+## Asking to bring something back
+
+`restore` asks for a worktree or a branch that mobclean removed, `recreate` for an emulator or a
+simulator. They work like `clean`, with these differences:
+
+- They **always ask the user**, whatever the setting for safe items says.
+- They take the id of one removal in the history, and nothing about where it goes or under what name.
+  The app looks it up and shows what the history says.
+- What is there now is never replaced. With the folder, the branch or a device of that name in the way,
+  the request fails and nothing changes; the user can pick another folder or name in the app's History.
+- While the app works, `status` is `restoring`. When `done`, the item's `outcome` is `restored` or
+  `recreated`, and `back` has its `id` in later scans, `path`, `branch` and `uncommitted` files. A
+  recreated device is empty.
+- `refused` has the `reason` `unknown_ids` (the history has no such removal), `not_restorable` (another
+  kind of item, or a branch whose saved copy is gone) or `already_back`; `failed` has `restore_failed`,
+  `recreate_failed`, `history_changed` (since the approval) or `scan_failed` (the history can't be read).
 
 ## Long scans
 

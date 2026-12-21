@@ -146,7 +146,7 @@ func (s *server) protocol() *mcp.Server {
 	})
 	s.addTools(srv)
 	if s.cfg.asks() {
-		s.addCleanTools(srv)
+		s.addRequestTools(srv)
 	}
 	return srv
 }

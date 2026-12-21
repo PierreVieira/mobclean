@@ -7,9 +7,71 @@ import SwiftUI
 enum AgentText {
     /// "Claude Code wants to remove 5 items".
     static func title(_ r: AgentRequest) -> String {
-        appString("\(r.agent.displayName) wants to remove \(r.askedCount) items")
+        let agent = r.agent.displayName
+        guard r.purpose != .clean else { return appString("\(agent) wants to remove \(r.askedCount) items") }
+        guard let record = r.record else {
+            return r.purpose == .restore ? appString("\(agent) wants to restore something") : appString("\(agent) wants to recreate a device")
+        }
+        if let device = record.device {
+            return device.isAndroid ? appString("\(agent) wants to recreate 1 emulator") : appString("\(agent) wants to recreate 1 simulator")
+        }
+        return record.isBranch ? appString("\(agent) wants to restore 1 branch") : appString("\(agent) wants to restore 1 worktree")
     }
 
+    /// The same without the count, where there is no room for the list.
+    static func shortTitle(_ r: AgentRequest) -> String {
+        r.purpose == .clean ? appString("\(r.agent.displayName) wants to clean") : title(r)
+    }
+
+    /// How an item comes back, before the user approves it.
+    static func howItComesBack(_ record: HistoryRecord) -> String {
+        if record.device != nil { return appString("It comes back empty, with the same settings: the apps and data it had are gone.") }
+        if record.isBranch { return appString("It comes back at the commit it was on. Nothing is pushed, and your current branch stays as it is.") }
+        return record.backupRef != nil ? appString("It comes back where it was, with the work saved when it was removed.") : appString("It comes back where it was, on its branch.")
+    }
+
+    /// "Worktree, removed 18 Dec at 18:12".
+    static func removed(_ record: HistoryRecord) -> String {
+        let when = record.time.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: AppLocale.current))
+        if let device = record.device { return device.isAndroid ? appString("Emulator, removed \(when)") : appString("Simulator, removed \(when)") }
+        return record.isBranch ? appString("Branch, deleted \(when)") : appString("Worktree, removed \(when)")
+    }
+
+    /// The end of a restore or a recreate, nil for the states a removal has too.
+    private static func backEnding(_ r: AgentRequest) -> (title: String, text: String)? {
+        let agent = r.agent.displayName, name = r.record?.name.onOneLine ?? ""
+        switch r.state {
+        case .broughtBack(let b):
+            let text = if r.purpose == .recreate {
+                appString("It is empty, with the same settings. mobclean keeps it until you remove it.")
+            } else if r.record?.isBranch == true {
+                appString("The branch is on this Mac again, not checked out.")
+            } else if b.uncommitted == 0 {
+                appString("It is where it was, on \(b.branch?.onOneLine ?? "").")
+            } else {
+                appString("On \(b.branch?.onOneLine ?? ""), with \(b.uncommitted) files you hadn’t committed, just as they were.")
+            }
+            return (appString("\(b.name.onOneLine) is back"), text)
+        case .notBroughtBack(let why):
+            return (r.purpose == .recreate ? appString("Couldn’t recreate \(name)") : appString("Couldn’t restore \(name)"),
+                    appString("Nothing was changed.") + " " + why.message.onOneLine)
+        case .denied: return (appString("You didn’t allow it"), appString("Nothing was brought back, and \(agent) is told so."))
+        case .expired:
+            return (appString("\(agent)’s request expired"),
+                    appString("You didn’t answer in 10 minutes, so nothing was brought back. Ask \(agent) to send it again."))
+        case .canceled:
+            return (appString("This request was canceled"),
+                    appString("\(agent) was disconnected from mobclean before you answered, so nothing was brought back. To do it yourself, use History."))
+        case .refused(.notRestorable):
+            return (appString("mobclean refused \(agent)’s request"), appString("mobclean can’t bring this item back that way: it has no saved copy, or is of another kind. Nothing was changed."))
+        case .refused(.alreadyBack):
+            return (appString("mobclean refused \(agent)’s request"), appString("This item was brought back already, so nothing was changed."))
+        case .refused:
+            return (appString("mobclean refused \(agent)’s request"), appString("The history has no such item, so nothing was brought back."))
+        case .checkFailed(let message): return (appString("mobclean couldn’t read the history"), message.onOneLine)
+        default: return nil
+        }
+    }
     static func connection(_ r: AgentRequest) -> String {
         appString("Your \(r.agent.displayName) connection")
     }
@@ -71,6 +133,7 @@ enum AgentText {
 
     /// A request that is over: its title, and what it means.
     static func ending(_ r: AgentRequest) -> (title: String, text: String)? {
+        if r.purpose != .clean { return backEnding(r) }
         guard let ending = plainEnding(r) else { return nil }
         // "Nothing was removed" is about what the user was asked.
         if case .done = r.state { return ending }
@@ -81,7 +144,7 @@ enum AgentText {
     private static func plainEnding(_ r: AgentRequest) -> (title: String, text: String)? {
         let agent = r.agent.displayName
         switch r.state {
-        case .checking, .waiting, .removing: return nil
+        case .checking, .waiting, .removing, .restoring, .broughtBack, .notBroughtBack: return nil
         case .denied:
             return (appString("You didn’t allow it"), appString("Nothing was removed, and \(agent) is told so."))
         case .expired:
@@ -93,7 +156,7 @@ enum AgentText {
         case .refused(.unknownIDs):
             return (appString("mobclean refused \(agent)’s request"),
                     appString("mobclean doesn’t find \(r.unknownIDs.count) of the items it asked for, so nothing was removed. \(agent) has to scan again."))
-        case .refused(.nothingToRemove):
+        case .refused(.nothingToRemove), .refused(.notRestorable), .refused(.alreadyBack):
             return (appString("mobclean refused \(agent)’s request"),
                     appString("mobclean keeps every item it asked for: they are in use or still needed. Nothing was removed."))
         case .checkFailed(let message):
@@ -166,6 +229,7 @@ enum AgentText {
         return switch r.state {
         case .checking, .waiting: appString("\(agent) is waiting for you")
         case .removing: appString("Removing items for \(agent)")
+        case .restoring: appString("Bringing an item back for \(agent)")
         default: ending(r)?.title ?? ""
         }
     }
@@ -189,6 +253,11 @@ enum AgentHistoryText {
 
     /// A request that removed nothing.
     static func refused(_ r: HistoryRecord, agent: String) -> String {
+        if r.action != nil {
+            let name = (r.items.first?.name ?? r.items.first?.id ?? "").onOneLine
+            let asked = r.action == "recreate" ? appString("\(agent) asked to recreate \(name)") : appString("\(agent) asked to restore \(name)")
+            return asked + " · " + (r.event == .expired ? appString("the request expired") : appString("you didn’t allow it"))
+        }
         // Without a scan, it isn't known what they were.
         let kinds = r.items.compactMap(\.category).count == r.items.count ? self.kinds(r.items) : appString("\(r.items.count) items")
         return r.event == .expired ? appString("\(agent) asked for \(kinds) · the request expired") : appString("\(agent) asked for \(kinds) · you didn’t allow it")
@@ -226,7 +295,7 @@ struct AgentChecking: View {
     var body: some View {
         Card(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: appString("Checking \(request.ids.count) items…")).fontWeight(.semibold)
+                Text(verbatim: request.purpose == .clean ? appString("Checking \(request.ids.count) items…") : appString("Reading the history…")).fontWeight(.semibold)
                 Spacer()
                 if let p = request.checkProgress, let done = p.done, let total = p.total, total > 0 {
                     Text(verbatim: appString("\(done) of \(total)")).foregroundStyle(.secondary).monospacedDigit()
@@ -236,7 +305,9 @@ struct AgentChecking: View {
                 if let fraction = request.checkProgress?.fraction { ProgressView(value: fraction) } else { ProgressView().progressViewStyle(.linear) }
             }
             .accessibilityLabel(Text("Checking items"))
-            Text("mobclean scans them again before it shows you what can go.").font(.caption).foregroundStyle(.secondary)
+            if request.purpose == .clean {
+                Text("mobclean scans them again before it shows you what can go.").font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 }

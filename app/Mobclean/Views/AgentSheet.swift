@@ -12,19 +12,19 @@ struct AgentSheet: View {
             if let r = review.requests.request(id) {
                 switch r.state {
                 case .checking: Checking(review: review, request: r)
-                case .waiting: Confirm(review: review, request: r)
+                case .waiting:
+                    if let record = r.record { ConfirmBack(review: review, request: r, record: record) } else { Confirm(review: review, request: r) }
+                case .restoring:
+                    AgentRestoring(request: r).containerID("agent.sheet.restoring")
+                    CloseButton(review: review)
+                case .broughtBack(let b): Back(review: review, request: r, back: b)
                 case .removing(let p): Removing(review: review, request: r, progress: p)
                 case .done(let s): Done(review: review, request: r, summary: r.outcome ?? s)
                 default: NotRemoved(review: review, request: r)
                 }
             } else {
                 // Forgotten while the sheet was open: nothing left to show, but a way out.
-                HStack {
-                    Spacer()
-                    Button("Close") { review.closeReview() }
-                        .keyboardShortcut(.cancelAction)
-                        .buttonStyle(.glassProminent)
-                }
+                CloseButton(review: review)
             }
         }
         .padding(22)
@@ -40,6 +40,7 @@ private struct Heading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: title).font(.headline).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("agent.sheet.title")
             Text(verbatim: text).foregroundStyle(.secondary).monospacedDigit().fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -123,6 +124,109 @@ private struct Confirm: View {
         let untick = appString("Untick what you want to keep.")
         guard bytes > 0, let free = model.disk?.free else { return untick }
         return untick + " " + appString("Free space goes from \(ByteFormat.whole(free)) to about \(ByteFormat.whole(free + bytes)).")
+    }
+}
+
+/// What an agent wants back, as the history has it. It always asks, and only here.
+private struct ConfirmBack: View {
+    let review: AgentReview
+    let request: AgentRequest
+    let record: HistoryRecord
+
+    var body: some View {
+        Heading(title: AgentText.title(request), text: AgentText.howItComesBack(record))
+            .containerID("agent.sheet.waiting")
+            .settles(request, on: .sheet, review)
+        VStack(spacing: 0) {
+            HStack(alignment: .top) {
+                Fact(title: record.name.onOneLine, text: AgentText.removed(record))
+                if !record.isBranch, record.bytes > 0 { Bytes(record.bytes).foregroundStyle(.secondary) }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            ForEach(facts, id: \.title) { fact in
+                Divider()
+                Fact(title: fact.title, text: fact.text).padding(.horizontal, 14).padding(.vertical, 10)
+            }
+        }
+        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
+        VStack(alignment: .leading, spacing: 8) {
+            Text(record.device == nil ? "Restoring always asks, whatever you chose for safe items." : "Recreating always asks, whatever you chose for safe items.")
+            Text(verbatim: AgentText.whoAsks(request))
+        }
+        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        HStack {
+            NotNow(review: review)
+            Spacer()
+            Deny(review: review, request: request)
+            // No default key, as for a removal.
+            Button(record.device == nil ? "Restore" : "Recreate") { review.approveBringingBack(request) }
+                .buttonStyle(.glassProminent)
+                .disabled(!review.isSettled(request.id, on: .sheet))
+                .accessibilityIdentifier("agent.sheet.restore")
+        }
+        .controlSize(.large)
+    }
+
+    private var facts: [(title: String, text: String)] {
+        let none = appString("None")
+        if record.device != nil { return [(appString("Folder"), record.path.onOneLine)] }
+        guard record.isBranch else {
+            return [(appString("Folder"), record.path.onOneLine), (appString("Branch"), record.branch?.onOneLine ?? none),
+                    (appString("Saved work"), record.backupRef == nil ? none : appString("Changes that weren’t committed"))]
+        }
+        return [(appString("Repository"), (record.repo ?? record.path).onOneLine), (appString("Commit"), shortCommit(record.head ?? "—"))]
+    }
+}
+
+private struct Fact: View {
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: title)
+            Text(verbatim: text).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The item is being restored or recreated.
+struct AgentRestoring: View {
+    let request: AgentRequest
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small)
+            Text(verbatim: appString("Bringing back \(request.record?.name.onOneLine ?? "")…")).fontWeight(.semibold)
+        }
+    }
+}
+
+/// It is back: where, and with what.
+private struct Back: View {
+    let review: AgentReview
+    let request: AgentRequest
+    let back: BroughtBack
+
+    var body: some View {
+        if let ending = AgentText.ending(request) {
+            Heading(title: ending.title, text: ending.text).containerID("agent.sheet.done")
+        }
+        Card(spacing: 4) {
+            Fact(title: request.record?.isBranch == true ? appString("Repository") : appString("Folder"), text: back.path.onOneLine)
+            if let warning = back.warning { Text(verbatim: warning.onOneLine).font(.caption).foregroundStyle(.orange) }
+        }
+        HStack {
+            ShowHistory(review: review)
+            Spacer()
+            Button("Done") { review.closeReview() }
+                .keyboardShortcut(.cancelAction)
+                .buttonStyle(.glassProminent)
+                .accessibilityIdentifier("agent.sheet.close")
+        }
+        .controlSize(.large)
     }
 }
 
@@ -314,9 +418,11 @@ private struct NotRemoved: View {
         }
         HStack {
             switch request.state {
-            case .canceled:
+            case .canceled where request.purpose == .clean:
                 Button("Open Overview") { model.section = .overview; review.closeReview() }.buttonStyle(.glass)
             case .denied, .expired: ShowHistory(review: review)
+            // The removal to undo is there, and it may be one the user made.
+            case .canceled, .notBroughtBack: ShowHistory(review: review, filter: .everything)
             default: EmptyView()
             }
             Spacer()
@@ -330,6 +436,20 @@ private struct NotRemoved: View {
 }
 
 // MARK: - Buttons
+
+private struct CloseButton: View {
+    let review: AgentReview
+
+    var body: some View {
+        HStack {
+            Spacer()
+            Button("Close") { review.closeReview() }
+                .keyboardShortcut(.cancelAction)
+                .buttonStyle(.glassProminent)
+        }
+        .controlSize(.large)
+    }
+}
 
 /// Esc leaves the request waiting.
 private struct NotNow: View {
@@ -358,9 +478,10 @@ private struct Deny: View {
 private struct ShowHistory: View {
     @Environment(AppModel.self) private var model
     let review: AgentReview
+    var filter = HistoryFilter.agents
 
     var body: some View {
-        Button("Show in History") { model.showHistory(.agents); review.closeReview() }.buttonStyle(.link)
+        Button("Show in History") { model.showHistory(filter); review.closeReview() }.buttonStyle(.link)
             .accessibilityIdentifier("agent.sheet.history")
     }
 }

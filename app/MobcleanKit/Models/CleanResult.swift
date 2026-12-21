@@ -280,7 +280,10 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     public var approved: Approval?
     /// The request it was a part of; nil in records from before mobclean kept it.
     public var request: Request?
-    /// What a denied or expired request asked to remove; empty for the other events.
+    /// What a denied or expired request asked for, `restore` or `recreate`; nil when it asked
+    /// to remove.
+    public var action: String?
+    /// What a denied or expired request asked for; empty for the other events.
     public var items: [RequestedItem]
 
     public var isBranch: Bool { SidebarSection.isBranch(category) }
@@ -297,7 +300,7 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
                 bytes: Int64 = 0, backupRef: String? = nil, device: DeviceConfig? = nil, branch: String? = nil,
                 repo: String? = nil, head: String? = nil, reasonCode: String? = nil, details: [String: JSONValue]? = nil,
                 restorable: Bool? = nil, agent: String? = nil, approved: Approval? = nil, request: Request? = nil,
-                items: [RequestedItem] = []) {
+                action: String? = nil, items: [RequestedItem] = []) {
         self.time = time
         self.event = event
         self.itemID = itemID
@@ -316,11 +319,12 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         self.agent = agent
         self.approved = approved
         self.request = request
+        self.action = action
         self.items = items
     }
 
     enum CodingKeys: String, CodingKey {
-        case time, event, category, name, path, bytes, device, branch, repo, head, details, restorable, agent, approved, request, items
+        case time, event, category, name, path, bytes, device, branch, repo, head, details, restorable, agent, approved, request, action, items
         case reasonCode = "reason_code"
         case itemID = "id"
         case backupRef = "backup_ref"
@@ -347,6 +351,7 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         agent = try? c.decodeIfPresent(String.self, forKey: .agent)
         approved = try? c.decodeIfPresent(Approval.self, forKey: .approved)
         request = try? c.decodeIfPresent(Request.self, forKey: .request)
+        action = try? c.decodeIfPresent(String.self, forKey: .action)
         items = (try? c.decodeIfPresent([RequestedItem].self, forKey: .items)) ?? []
     }
 
