@@ -17,6 +17,7 @@ remove on its own.
 | `MobcleanViewTests/` | Tests hosted in the app: plural strings, the app delegate, and off-screen renders of the screens to PNG files, to compare them with the design canvas. |
 | `Fixtures/` | JSON shaped like the CLI's output (see `docs/cli-json.md`), one folder per scenario. |
 | `scripts/coverage-gate.sh` | Fails under 80% line coverage of `MobcleanKit`, measured with `xccov`. |
+| `scripts/app-icon.swift` | Draws the app icon, the site's logo, into the asset catalog. Run it again when the logo changes. |
 
 ## Why XcodeGen
 
