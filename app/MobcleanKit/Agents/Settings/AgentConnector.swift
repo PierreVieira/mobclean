@@ -262,26 +262,30 @@ public final class AgentConnector {
 
     /// Tries again to take mobclean's lines out of the settings of an agent with no access.
     public func removeLines(_ agent: SupportedAgent) {
+        // Something may write the file at the same time; the edit is only ours.
+        var problem = takeLinesOut(agent)
+        var attempts = 1
+        while problem == .changed, attempts < 3 {
+            problem = takeLinesOut(agent)
+            attempts += 1
+        }
+        step = problem.map { .linesLeft(Obstacle(agent: agent, problem: $0)) }
+    }
+
+    /// Why our lines are still there; nil when they aren't.
+    private func takeLinesOut(_ agent: SupportedAgent) -> SettingsProblem? {
         do {
-            // Something may write the file at the same time; the edit is only ours.
-            for attempt in 1... {
-                let (snapshot, document) = try read(agent)
-                switch owner(document.entry, agent) {
-                case .nobody: break
-                case .another: throw SettingsProblem.notOurs
-                case .thisCopy, .otherCopy:
-                    guard let change = document.removing() else { break }
-                    do {
-                        try write(change.applied(to: snapshot.bytes ?? []), over: snapshot, of: agent)
-                    } catch SettingsProblem.changed where attempt < 3 {
-                        continue
-                    }
-                }
-                break
+            let (snapshot, document) = try read(agent)
+            switch owner(document.entry, agent) {
+            case .nobody: return nil
+            case .another: return .notOurs
+            case .thisCopy, .otherCopy: break
             }
-            step = nil
+            guard let change = document.removing() else { return nil }
+            try write(change.applied(to: snapshot.bytes ?? []), over: snapshot, of: agent)
+            return nil
         } catch {
-            step = .linesLeft(Obstacle(agent: agent, problem: error as? SettingsProblem ?? .writeFailed(error.localizedDescription)))
+            return error
         }
     }
 

@@ -201,6 +201,22 @@ struct AgentConnectorTests {
         #expect(missing.text(SupportedAgent.antigravity.settingsPath) == "{}" && missing.store.connections.isEmpty)
     }
 
+    /// Something else writes the file while the lines are taken out: tried three times.
+    @Test(arguments: [2, 3]) func disconnectingTriesAgain(changes: Int) throws {
+        let h = try Home([".claude.json": someSettings])
+        h.connector.connect(try h.plan(.claudeCode))
+        let file = h.connector.url(.claudeCode), connection = try #require(h.store.connection("claude-code"))
+        let tries = Collector<Int>()
+        SettingsFile.$beforeReplacing.withValue({
+            tries.add(1)
+            guard tries.values.count <= changes, let text = try? String(contentsOf: file, encoding: .utf8) else { return }
+            try? Data((text + "\n").utf8).write(to: file)
+        }) { h.connector.disconnect(connection) }
+        #expect(tries.values.count == 3 && h.store.connections.isEmpty)
+        #expect(h.connector.step == (changes == 3 ? .linesLeft(obstacle(.claudeCode, .changed)) : nil))
+        #expect(h.text(".claude.json")?.contains("mobclean") == (changes == 3))
+    }
+
     @Test func theScreenFollowsTheFile() throws {
         let h = try Home([".claude.json": someSettings])
         let plan = try h.plan(.claudeCode)
