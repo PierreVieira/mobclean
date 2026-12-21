@@ -47,3 +47,26 @@ struct AppLogo: View {
         Color(red: Double(value >> 16) / 255, green: Double(value >> 8 & 0xff) / 255, blue: Double(value & 0xff) / 255)
     }
 }
+
+/// The logo for a few pixels, in the foreground colour: the letter, thicker, and a single solid bubble.
+struct SmallLogo: Shape {
+    /// What it draws takes, in AppLogo's coordinates.
+    static let drawing = CGRect(x: 8, y: 5, width: 54, height: 50)
+
+    func path(in rect: CGRect) -> Path {
+        var letter = Path()
+        for x: CGFloat in [12, 30] {
+            letter.move(to: CGPoint(x: x, y: 50))
+            letter.addLine(to: CGPoint(x: x, y: 27))
+            letter.addCurve(to: CGPoint(x: x + 9, y: 17), control1: CGPoint(x: x, y: 21), control2: CGPoint(x: x + 4, y: 17))
+            letter.addCurve(to: CGPoint(x: x + 18, y: 27), control1: CGPoint(x: x + 14, y: 17), control2: CGPoint(x: x + 18, y: 21))
+            letter.addLine(to: CGPoint(x: x + 18, y: 50))
+        }
+        let logo = letter.strokedPath(StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+            .union(Path(ellipseIn: CGRect(x: 49, y: 5, width: 13, height: 13)))
+        let scale = min(rect.width / Self.drawing.width, rect.height / Self.drawing.height)
+        return logo.applying(CGAffineTransform(translationX: rect.midX, y: rect.midY)
+            .scaledBy(x: scale, y: scale)
+            .translatedBy(x: -Self.drawing.midX, y: -Self.drawing.midY))
+    }
+}

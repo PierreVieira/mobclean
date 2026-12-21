@@ -18,40 +18,22 @@ struct AppIcon: View {
             .fill(AppLogo.gradient)
             .frame(width: size, height: size)
             .overlay {
-                if small { SmallLogo(size: size) } else { AppLogo(size: size) }
+                if small {
+                    // Bigger than in the full logo, whose box is 104 wide. A Canvas, as a frame would
+                    // round its position to whole pixels.
+                    Canvas { context, _ in
+                        let drawing = SmallLogo.drawing, scale = 1.35 * size / 104
+                        let rect = CGRect(x: (size - drawing.width * scale) / 2, y: (size - drawing.height * scale) / 2,
+                                          width: drawing.width * scale, height: drawing.height * scale)
+                        context.fill(SmallLogo().path(in: rect), with: .color(.white))
+                    }
+                } else {
+                    AppLogo(size: size)
+                }
             }
             .compositingGroup()
             .shadow(color: .black.opacity(small ? 0 : 0.3), radius: 10 * unit, y: 10 * unit)
             .frame(width: pixels, height: pixels)
-    }
-}
-
-/// The logo for a few pixels: the letter, bigger and thicker, and a single solid bubble.
-struct SmallLogo: View {
-    /// The side of the square the logo sits in.
-    let size: CGFloat
-
-    var body: some View {
-        Canvas { context, _ in
-            var context = context
-            // AppLogo's coordinates, with the drawing (centred on 35, 30) in the middle of its 104 box.
-            context.scaleBy(x: size / 104, y: size / 104)
-            context.translateBy(x: 52, y: 52)
-            context.scaleBy(x: 1.35, y: 1.35)
-            context.translateBy(x: -35, y: -30)
-
-            var letter = Path()
-            for x: CGFloat in [12, 30] {
-                letter.move(to: CGPoint(x: x, y: 50))
-                letter.addLine(to: CGPoint(x: x, y: 27))
-                letter.addCurve(to: CGPoint(x: x + 9, y: 17), control1: CGPoint(x: x, y: 21), control2: CGPoint(x: x + 4, y: 17))
-                letter.addCurve(to: CGPoint(x: x + 18, y: 27), control1: CGPoint(x: x + 14, y: 17), control2: CGPoint(x: x + 18, y: 21))
-                letter.addLine(to: CGPoint(x: x + 18, y: 50))
-            }
-            context.stroke(letter, with: .color(.white), style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
-            context.fill(Path(ellipseIn: CGRect(x: 49, y: 5, width: 13, height: 13)), with: .color(.white))
-        }
-        .frame(width: size, height: size)
     }
 }
 

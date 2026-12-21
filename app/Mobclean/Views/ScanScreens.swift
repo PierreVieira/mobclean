@@ -209,8 +209,8 @@ struct AppMark: View {
     }
 }
 
-/// The mark in one colour, for the menu bar: the m and its bubbles. While mobclean works
-/// they are cut out of a filled tile, which shows at menu bar size.
+/// The mark in one colour, for the menu bar: the small logo. While mobclean works it is cut out
+/// of a filled tile, which shows at menu bar size.
 struct AppGlyph: View {
     var busy = false
 
@@ -218,26 +218,13 @@ struct AppGlyph: View {
         if busy {
             ZStack {
                 RoundedRectangle(cornerRadius: 4)
-                mark.scaleEffect(0.82).blendMode(.destinationOut)
+                SmallLogo().frame(width: 15, height: 13).blendMode(.destinationOut)
             }
             .compositingGroup()
             .frame(width: 19, height: 16)
         } else {
-            mark.frame(width: 19, height: 16)
+            SmallLogo().frame(width: 17, height: 15).frame(width: 19, height: 16)
         }
-    }
-
-    private var mark: some View {
-        ZStack {
-            Text(verbatim: "m").font(.system(size: 15, weight: .heavy, design: .rounded))
-                .offset(x: -2.5, y: 1)
-            bubble(diameter: 5.5).offset(x: 6, y: -4.5)
-            bubble(diameter: 3.5).offset(x: 7.5, y: 1)
-        }
-    }
-
-    private func bubble(diameter: CGFloat) -> some View {
-        Circle().strokeBorder(lineWidth: 1).frame(width: diameter, height: diameter)
     }
 
     /// Rendered once each: the menu bar label's body runs on every change of the disk or a scan.
