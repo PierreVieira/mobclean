@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// The logo of the site (static/icon.svg in mobclean-site), the letter and its bubbles on the brand
-/// gradient, drawn here for the app's screens. The app icon has the SVG itself
-/// (AppIcon.icon/Assets/logo.svg): change them together.
+/// gradient: change both together, then run scripts/app-icon.sh, which also compiles this file.
 struct AppLogo: View {
     static let gradient = LinearGradient(stops: [.init(color: hex(0x67e8f9), location: 0), .init(color: hex(0x0ea5e9), location: 0.55),
                                                  .init(color: hex(0x0369a1), location: 1)],
