@@ -109,7 +109,7 @@ func hint(r *applink.Request) string {
 	if already(r) {
 		// Why: the user can let safe items go without asking, and be asked about the
 		// others of the same request.
-		nothing = "The items with an outcome went before the user was asked, as they chose in mobclean; nothing else was removed. "
+		nothing = "The items with an outcome were handled before the user was asked, as they chose in mobclean: it says which were removed. Nothing else was. "
 	}
 	switch r.State {
 	case applink.Checking:
@@ -125,7 +125,7 @@ func hint(r *applink.Request) string {
 		h := "Over: the outcome of each item says what happened to it."
 		for _, it := range r.Items {
 			if it.OutcomeCode == "changed" {
-				return h + " An item skipped as changed was no longer as the user approved it: scan again and, if the user still wants it removed, ask again."
+				return h + " An item skipped as changed was no longer as mobclean had checked it: scan again and, if the user still wants it removed, ask again."
 			}
 		}
 		return h

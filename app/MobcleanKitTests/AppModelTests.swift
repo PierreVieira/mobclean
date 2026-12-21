@@ -59,6 +59,7 @@ actor StubScanner: ScannerClient {
     /// Throws before removing anything (the CLI is missing), or after starting the
     /// first item (it died halfway).
     var cleanThrows: (error: ScannerError, afterStarting: Bool)?
+    func stopThrowing() { cleanThrows = nil }
     func set(cleanThrows error: ScannerError, afterStarting: Bool) { cleanThrows = (error, afterStarting) }
 
     func clean(ids: [String], options: ScanOptions, stop: ProcessInterrupt?,

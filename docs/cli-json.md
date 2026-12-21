@@ -507,7 +507,7 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 | `approved.verdict`, `approved.reason_code` | string | The item's verdict and reason code then, which were still so when it went. |
 | `request` | object | *omitempty.* The agent's request a removal was part of, when `clean` [was told](#answering-a-request) (records from 1.0 on). |
 | `request.id` | string | `req-` and letters and digits. |
-| `request.asked`, `request.approved` | int | *omitempty.* How many items the user was asked about in that request, and how many of them they approved. An approved item that `clean` then skipped has no record, so fewer records than `approved` is normal. |
+| `request.asked`, `request.approved` | int | *omitempty.* How many items the user could approve in that request (not the ones mobclean keeps), and how many they did. An approved item that `clean` then skipped has no record, so fewer records than `approved` is normal. |
 | `request.without_asking` | bool | *omitempty.* `true` when it went without asking, as the user had chosen in the app; `asked` and `approved` are then missing. |
 | `items` | array of object | *omitempty.* What a denied or expired request asked to remove: `id` and, when the app's scan had ended, `category`, `name`, `path`, `bytes`, `verdict` and `reason_code`. |
 | `restorable` | bool | *omitempty.* Set on every deleted branch's record: whether its saved commit is still there. `false` once `delete-copies` deleted it; missing while its repository can't be read (moved, or on a disk that is not mounted), which says nothing about the copy. Offer a restore only when `true`. Read from git each time, not stored. |

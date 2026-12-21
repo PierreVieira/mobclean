@@ -57,6 +57,7 @@ public final class AppModel {
     public private(set) var historyGroups: [HistoryGroup] = []
     /// What History lists: the cleans, and what else agents asked for.
     public private(set) var historyEntries: [HistoryEntry] = []
+    public private(set) var agentsFreed = AgentsFreed()
     /// Whose doings History shows, and only what can still be restored.
     public var historyFilter: HistoryFilter = .everything
     public var historyOnlyBackups = false
@@ -66,6 +67,7 @@ public final class AppModel {
     private func regroupHistory() {
         historyGroups = HistoryGroup.groups(history, restoredLocally: restoredLocally)
         historyEntries = HistoryEntry.entries(history, groups: historyGroups)
+        agentsFreed = AgentsFreed(history)
     }
     /// Items ticked for cleaning. A scan ticks every REMOVE item; REVIEW items only
     /// when the user ticks them.

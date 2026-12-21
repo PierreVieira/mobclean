@@ -37,7 +37,7 @@ public struct AgentRequest: Identifiable, Hashable, Sendable {
     /// The items asked for, by id.
     public let ids: [String]
     public let receivedAt: Date
-    public let expiresAt: Date
+    public internal(set) var expiresAt: Date
     public internal(set) var state: State = .checking
     /// The step the check is on.
     public internal(set) var checkProgress: ScanProgress?
@@ -46,6 +46,8 @@ public struct AgentRequest: Identifiable, Hashable, Sendable {
     public internal(set) var withoutAsking: CleanSummary?
     /// `removing` is that removal, not one the user approved.
     public internal(set) var isWithoutAsking = false
+    /// The user denied it meanwhile: nobody is asked about the rest.
+    var isDenied = false
     /// The items asked for as the app's scan found them, kept ones included, in the
     /// order they were asked for. Empty until the check ends.
     public internal(set) var items: [Item] = []
@@ -61,7 +63,7 @@ public struct AgentRequest: Identifiable, Hashable, Sendable {
     public var offered: [Item] { items.filter { Self.canBeOffered($0) && !wentWithoutAsking($0.id) } }
     /// It was removed, or tried, without asking.
     public func wentWithoutAsking(_ item: String) -> Bool { withoutAsking?.outcomes[item] != nil }
-    /// How many items the user is asked about.
+    /// How many items it is still about, kept ones included.
     public var askedCount: Int { ids.count - (withoutAsking?.outcomes.count ?? 0) }
     /// Over, and the user was never asked.
     public var endedWithoutAsking: Bool {

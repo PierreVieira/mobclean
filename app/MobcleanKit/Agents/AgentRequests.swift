@@ -62,7 +62,7 @@ public final class AgentRequests {
         // removed, and the user is asked about the others.
         preferences.onAskAgain = { [weak self] in
             guard let self else { return }
-            for r in requests where r.isWithoutAsking { stops[r.id]?.request() }
+            for r in requests where r.isWithoutAsking { stopAfterCurrentItem(r.id) }
         }
     }
 
@@ -101,7 +101,7 @@ public final class AgentRequests {
             $0.ticked = Set(items.map(\.id))
             $0.state = .removing(CleanProgress(items: items))
         }
-        let answer = RequestAnswer(agent: r.agent.id, requestID: id, asked: r.askedCount)
+        let answer = RequestAnswer(agent: r.agent.id, requestID: id, asked: r.offered.count)
         run { await $0.clean(id, items, approved, answer, options, stop) }
         return true
     }
@@ -109,6 +109,12 @@ public final class AgentRequests {
     /// The user didn't allow it. Nothing is removed, and the history says so.
     public func deny(_ id: String) {
         expireOverdue()
+        if request(id)?.isWithoutAsking == true {
+            // It ends with the item being removed, and is denied then.
+            change(id) { $0.isDenied = true }
+            stopAfterCurrentItem(id)
+            return
+        }
         close(id, as: .denied, recording: .denied)
     }
 
@@ -143,8 +149,7 @@ public final class AgentRequests {
         guard open.count < Self.maxOpen, open.count(where: { $0.agent.id == agent.id }) < Self.maxOpenPerAgent else { throw .tooManyRequests }
         let id = "req-" + (0..<16).map { _ in String("0123456789abcdefghijklmnopqrstuvwxyz".randomElement()!) }.joined()
         let at = now()
-        // Whole seconds, as the agent is told.
-        let expires = Date(timeIntervalSince1970: (at.timeIntervalSince1970 + Self.lifetime).rounded(.down))
+        let expires = Self.expiry(from: at)
         let r = AgentRequest(id: id, agent: agent, ids: ids, receivedAt: at, expiresAt: expires)
         requests.append(r)
         forgetOld()
@@ -156,7 +161,8 @@ public final class AgentRequests {
         expiries[id] = Task { [weak self] in
             while let self, self.request(id)?.isOpen == true {
                 // In steps: a Mac that slept wakes up past the end.
-                try? await Task.sleep(for: .seconds(min(30, max(0.05, expires.timeIntervalSince(self.now())))))
+                let left = (self.request(id)?.expiresAt ?? expires).timeIntervalSince(self.now())
+                try? await Task.sleep(for: .seconds(min(30, max(0.05, left))))
                 if Task.isCancelled { return }
                 self.expireOverdue()
             }
@@ -202,7 +208,10 @@ public final class AgentRequests {
         }
         checks[id] = nil
         guard let r = request(id) else { return }
-        if r.state != .waiting { ended(id) } else if !startWithoutAsking(id) { onWaiting?(r) }
+        if r.state != .waiting { return ended(id) }
+        if startWithoutAsking(id) { return }
+        // Looking at the connections again can have canceled it.
+        if let r = request(id), r.state == .waiting { onWaiting?(r) }
     }
 
     /// What the user approved.
@@ -217,8 +226,9 @@ public final class AgentRequests {
     /// Removes the safe items of a request that was just checked, when the user's setting
     /// lets them go without asking. False when nothing goes: the user has to answer.
     private func startWithoutAsking(_ id: String) -> Bool {
+        guard preferences.agentsRemoveWithoutAsking else { return false }
         beforeApproving?()
-        guard preferences.agentsRemoveWithoutAsking, let r = request(id), r.state == .waiting, let options = options[id] else { return false }
+        guard let r = request(id), r.state == .waiting, let options = options[id] else { return false }
         let items = r.goesWithoutAsking
         let approved = items.compactMap(ApprovedItem.init)
         guard !items.isEmpty, approved.count == items.count else { return false }
@@ -246,7 +256,10 @@ public final class AgentRequests {
         }
         // What wasn't tried is asked about, like the rest.
         let tried = summary?.tried
+        // The time it took isn't the user's: they get all of it to answer.
+        let expires = tried == nil ? nil : Self.expiry(from: now())
         change(id) { r in
+            if let expires { r.expiresAt = expires }
             r.withoutAsking = tried
             r.isWithoutAsking = false
             r.ticked = Self.tickedAtFirst(r)
@@ -254,7 +267,10 @@ public final class AgentRequests {
         }
         stops[id] = nil
         beforeApproving?()
-        if let r = request(id), !isConnected(r.agent.id) { close(id, as: .canceled) }
+        if let r = request(id) {
+            if !isConnected(r.agent.id) { close(id, as: .canceled) }
+            if r.isDenied { close(id, as: .denied, recording: .denied) }
+        }
         expireOverdue()
         if let tried {
             onCleaned?(Set(tried.result.removed.map(\.id)))
@@ -262,6 +278,11 @@ public final class AgentRequests {
         }
         guard let r = request(id) else { return }
         if r.state == .waiting { onWaiting?(r) } else { ended(id) }
+    }
+
+    /// Whole seconds, as the agent is told.
+    private static func expiry(from now: Date) -> Date {
+        Date(timeIntervalSince1970: (now.timeIntervalSince1970 + lifetime).rounded(.down))
     }
 
     private static func tickedAtFirst(_ r: AgentRequest) -> Set<String> { Set(r.offered.filter { $0.verdict == .remove }.map(\.id)) }

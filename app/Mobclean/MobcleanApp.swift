@@ -259,7 +259,11 @@ final class AppEnvironment {
         agents?.requests.onRemovedWithoutAsking = { [weak self] r in Task { await self?.notifyRemoved(r) } }
         agents?.requests.onWaiting = { [weak self] r in Task { await self?.notifyWaiting(r) } }
         agents?.requests.onNotWaiting = { [weak self] id in self?.withdrawNotification(id) }
-        notificationClicks.onRequest = { [weak self] id in self?.showRequest(id) }
+        notificationClicks.onRequest = { [weak self] id in
+            // One of what already went outlives the app, and its request doesn't: History has it.
+            guard let self else { return }
+            if self.agents?.requests.request(id) == nil { self.showHistory(.agents) } else { self.showRequest(id) }
+        }
         if !quiet {
             notificationClicks.listen()
             notificationClicks.nameActions()
@@ -368,11 +372,12 @@ final class AppEnvironment {
             if wasClosed { await showWindowBehind(r.id) }
             return
         }
-        let items = appString("\(r.ids.count) items.")
+        let items = appString("\(r.askedCount) items.")
+        let alone = AgentText.wentAlone(r)
         await notify(id: NotificationClicks.prefix + r.id, title: appString("\(r.agent.displayName) wants to clean"),
-                     body: wasClosed
+                     body: alone.map { items + " " + $0 + " " + appString("What is left stays until you answer.") } ?? (wasClosed
                          ? items + " " + appString("mobclean was closed, so it opened to ask you. Nothing is removed until you answer.")
-                         : items + " " + appString("Nothing is removed until you answer."),
+                         : items + " " + appString("Nothing is removed until you answer.")),
                      category: NotificationClicks.category)
         // Answered while macOS was asked about the permission.
         if agents?.requests.request(r.id)?.state != .waiting { withdrawNotification(r.id) }
@@ -381,8 +386,7 @@ final class AppEnvironment {
     /// Safe items went without asking: the user is told each time, whatever they chose about
     /// requests that wait. The menu bar and the sidebar say it too, until it is seen.
     private func notifyRemoved(_ r: AgentRequest) async {
-        // One that was only tried, and stays, took nothing away.
-        guard let s = r.withoutAsking, s.removedCount > 0 || s.halfway != nil else { return }
+        guard let s = r.withoutAsking else { return }
         guard await notifications.status() == .authorized else {
             // It opened with no window for this request, and no notification says so. One
             // that still waits shows the window by itself.
@@ -390,7 +394,8 @@ final class AppEnvironment {
             return
         }
         await notify(id: NotificationClicks.removedPrefix + r.id,
-                     title: s.result.freedBytes > 0 ? appString("Freed \(ByteFormat.string(s.result.freedBytes))") : r.agent.displayName,
+                     title: s.result.freedBytes > 0 ? appString("Freed \(ByteFormat.string(s.result.freedBytes))")
+                         : s.removedCount > 0 ? r.agent.displayName : appString("Nothing was removed"),
                      body: AgentText.aloneText(s, agent: r.agent.displayName))
     }
 
@@ -530,7 +535,8 @@ struct MenuBarIconView: View {
 /// only opens the request.
 final class NotificationClicks: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
     static let prefix = "agent-request."
-    /// Of what went without asking. It leads to the same request.
+    /// Of what went without asking. It leads to the same request, and stays when mobclean
+    /// quits: the user has to hear about it.
     static let removedPrefix = "agent-removed."
     static let category = "agent-request"
     private static let notNow = "not-now"
@@ -547,10 +553,15 @@ final class NotificationClicks: NSObject, UNUserNotificationCenterDelegate, @unc
         UNUserNotificationCenter.current().setNotificationCategories([.init(identifier: Self.category, actions: actions, intentIdentifiers: [])])
     }
 
+    /// The request a notification is about; nil when it is about something else.
+    static func request(of notification: String) -> String? {
+        [prefix, removedPrefix].first(where: notification.hasPrefix).map { String(notification.dropFirst($0.count)) }
+    }
+
     /// The request a response opens; nil when the user put it off, or it isn't about one.
     static func request(notification: String, action: String) -> String? {
-        guard let prefix = [prefix, removedPrefix].first(where: notification.hasPrefix), action != notNow, action != UNNotificationDismissActionIdentifier else { return nil }
-        return String(notification.dropFirst(prefix.count))
+        guard action != notNow, action != UNNotificationDismissActionIdentifier else { return nil }
+        return request(of: notification)
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
@@ -560,7 +571,7 @@ final class NotificationClicks: NSObject, UNUserNotificationCenterDelegate, @unc
 
     /// With mobclean in front, only a request shows: the others have said nothing then so far.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        Self.request(notification: notification.request.identifier, action: "") != nil ? [.banner, .list, .sound] : []
+        Self.request(of: notification.request.identifier) != nil ? [.banner, .list, .sound] : []
     }
 }
 

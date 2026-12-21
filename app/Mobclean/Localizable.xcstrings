@@ -12090,6 +12090,22 @@
         }
       }
     },
+    "What is left stays until you answer.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que falta queda como está hasta que respondas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que falta fica como está até você responder."
+          }
+        }
+      }
+    },
     "What it could check is ready to use. Where it couldn’t be sure, it chose to keep things, never to remove them.": {
       "localizations": {
         "es": {

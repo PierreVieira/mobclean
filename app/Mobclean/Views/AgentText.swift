@@ -20,7 +20,8 @@ enum AgentText {
 
     /// What already went without asking, wherever the rest of the request is shown.
     static func wentAlone(_ r: AgentRequest) -> String? {
-        guard let s = r.withoutAsking, !r.endedWithoutAsking, s.removedCount > 0 else { return nil }
+        guard let s = r.withoutAsking, !r.endedWithoutAsking else { return nil }
+        guard s.removedCount == s.items.count else { return aloneText(s, agent: r.agent.displayName) }
         return appString("\(s.removedCount) safe items went without asking, as you chose in Settings.")
     }
 
@@ -123,13 +124,16 @@ enum AgentText {
     /// What became of a request nobody was asked about.
     static func aloneText(_ s: CleanSummary, agent: String) -> String {
         let left = s.items.count - s.removedCount
+        var said: [String] = []
+        if s.removedCount > 0 { said.append(appString("\(agent) removed \(s.removedCount) items without asking, as you chose in Settings.")) }
         if let halfway = s.items.first(where: { $0.id == s.halfway }) {
-            return appString("mobclean stopped while removing \(halfway.name.onOneLine): part of it may be gone.")
+            said.append(appString("mobclean stopped while removing \(halfway.name.onOneLine): part of it may be gone."))
+        } else if let error = s.error ?? s.result.error {
+            said.append(error)
+        } else if left > 0 {
+            said.append(appString("\(left) items were kept as they were."))
         }
-        if let error = s.error ?? s.result.error { return error }
-        let went = appString("\(agent) removed \(s.removedCount) items without asking, as you chose in Settings.")
-        if left == 0 { return went }
-        return (s.removedCount > 0 ? went + " " : "") + appString("\(left) items were kept as they were.")
+        return said.joined(separator: " ")
     }
 
     private static func doneText(_ s: CleanSummary, left: Int) -> String {

@@ -266,7 +266,8 @@ struct WentAlone: View {
 
     var body: some View {
         if let text = AgentText.wentAlone(request) {
-            Notice(tint: .green, symbol: "checkmark") { Text(verbatim: text) }
+            let isWhole = request.withoutAsking.map { $0.removedCount == $0.items.count } ?? true
+            Notice(tint: isWhole ? .green : .orange, symbol: isWhole ? "checkmark" : "exclamationmark.triangle") { Text(verbatim: text) }
                 .containerID("agent.wentAlone")
         }
     }

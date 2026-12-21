@@ -119,9 +119,10 @@ same request: those to `REVIEW`, always, and those of a repository whose `git fe
 request can be `waiting`, `denied` or `expired` with some items already over: they have an `outcome`.
 
 The app reads the setting again right before the removal starts. Turned off meanwhile, a removal under
-way stops after the item it is at, and the user is asked about the rest. Each removal states the
+way stops after the item it is at, and the user is asked about the rest, unless they denied the request. Each removal states the
 verdict and the reason, as an approved one does, and the command itself refuses to remove anything but
-`REMOVE` this way. The user is told each time, with a notification and in the app.
+`REMOVE` this way. The user is told each time, with a notification and in the app. The 10 minutes to
+answer about the rest start when that removal ends: `expires_at` says so.
 
 A closed app is opened by `clean`, in the background: the very app this command is inside of. It has 10
 seconds to answer; after that, or with its setup unfinished, the request is refused and nothing is
@@ -155,7 +156,7 @@ A request:
 
 Outcomes: `removed`, `failed`, `skipped`, `not_approved` (left out by the user), `not_reached` (the user
 stopped the clean) and `kept` (mobclean never removes it). An item skipped with `outcome_code`
-`changed` was no longer as the user approved it; `now` has its decision. The app does not try it again:
+`changed` was no longer as the user approved it, or as the app had checked it; `now` has its decision. The app does not try it again:
 the agent has to ask again.
 
 Canceling a call, or ending the session, doesn't cancel the request: the user can still answer it. The

@@ -37,12 +37,10 @@ public struct HistoryGroup: Hashable, Sendable, Identifiable {
 
     public func wasBroughtBack(_ r: HistoryRecord) -> Bool { broughtBack.contains(r.id) }
 
-    /// Whether a removal belongs with these: of the same request, asked or not; or, without
-    /// one, by the same hand and at most `gap` before.
+    /// Whether a removal of no request belongs with these: by the same hand, and at most
+    /// `gap` before.
     private func takes(_ r: HistoryRecord, gap: TimeInterval) -> Bool {
-        guard isBranches == r.isBranch, agent == r.agent else { return false }
-        if let mine = request, let its = r.request { return mine.id == its.id && mine.withoutAsking == its.withoutAsking }
-        guard request == nil, r.request == nil, let oldest = removed.last else { return false }
+        guard isBranches == r.isBranch, agent == r.agent, request == nil, let oldest = removed.last else { return false }
         return oldest.time.timeIntervalSince(r.time) <= gap
     }
 
@@ -63,16 +61,24 @@ public struct HistoryGroup: Hashable, Sendable, Identifiable {
             // A branch restored under a worktree's name doesn't bring its folder back.
             return restored.contains { $0.time > r.time && $0.name == r.name && $0.isBranch == r.isBranch }
         }
+        /// One line of a request: what was approved and what went without asking are two.
+        struct Part: Hashable {
+            var agent: String?
+            var request: String
+            var withoutAsking, isBranches: Bool
+        }
+        var parts: [Part: Int] = [:]
         var groups: [HistoryGroup] = []
         for r in removals {
             let isBack = back(r)
             // A request can take worktrees and branches in turns, so its groups aren't
             // always the last one.
-            let i = r.request == nil ? groups.indices.last : groups.lastIndex { $0.takes(r, gap: gap) }
-            if let i, groups[i].takes(r, gap: gap) {
+            let part = r.request.map { Part(agent: r.agent, request: $0.id, withoutAsking: $0.withoutAsking, isBranches: r.isBranch) }
+            if let i = part.map({ parts[$0] }) ?? groups.indices.last.flatMap({ groups[$0].takes(r, gap: gap) ? $0 : nil }) {
                 groups[i].removed.append(r)
                 if isBack { groups[i].broughtBack.insert(r.id) }
             } else {
+                if let part { parts[part] = groups.count }
                 groups.append(HistoryGroup(time: r.time, removed: [r], broughtBack: isBack ? [r.id] : []))
             }
         }
@@ -143,7 +149,7 @@ public struct AgentsFreed: Hashable, Sendable {
     public var withoutAsking: Int64 = 0
     public var total: Int64 { approved + withoutAsking }
 
-    init(_ records: [HistoryRecord]) {
+    init(_ records: [HistoryRecord] = []) {
         for r in records where r.event == .removed && r.agent != nil {
             if r.request?.withoutAsking == true { withoutAsking += r.bytes } else { approved += r.bytes }
         }
@@ -235,8 +241,6 @@ extension AppModel {
         historyOnlyBackups = false
         section = .history
     }
-
-    public var agentsFreed: AgentsFreed { AgentsFreed(history) }
 
     public func askToRestore(_ record: HistoryRecord) { restoredBranch = nil; historyAction = .confirmRestore(record) }
     public func askToRecreate(_ record: HistoryRecord) { historyAction = .confirmRecreate(record) }

@@ -207,9 +207,10 @@ public struct CleanSummary: Hashable, Sendable {
         }
     }
 
-    /// Only the items that were tried; nil when none was.
+    /// Only the items that were tried; nil when none was, as when the CLI couldn't run at all.
     var tried: CleanSummary? {
-        guard !outcomes.isEmpty else { return nil }
+        let said = !(result.removed.isEmpty && result.failed.isEmpty && result.skipped.isEmpty)
+        guard !outcomes.isEmpty, result.error == nil || said else { return nil }
         var s = self
         s.items.removeAll { outcomes[$0.id] == nil }
         s.result.notReached = []
@@ -218,7 +219,8 @@ public struct CleanSummary: Hashable, Sendable {
         return s
     }
 
-    /// This clean and the one that came after it, of other items, as one.
+    /// This clean and the one that came after it, of other items, as one. How it ended is how
+    /// the later one did; what went wrong in this one stays in its items' outcomes.
     func followed(by next: CleanSummary) -> CleanSummary {
         var s = next
         s.items = items + next.items
@@ -228,9 +230,6 @@ public struct CleanSummary: Hashable, Sendable {
         s.result.skipped = result.skipped + next.result.skipped
         s.result.freedBytes += result.freedBytes
         if result.freeBefore > 0 { s.result.freeBefore = result.freeBefore }
-        s.error = next.error ?? error
-        s.result.error = next.result.error ?? result.error
-        s.halfway = next.halfway ?? halfway
         s.logs.merge(logs) { new, _ in new }
         return s
     }

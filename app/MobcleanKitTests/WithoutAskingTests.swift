@@ -177,6 +177,80 @@ import Testing
         #expect(await arguments.count == 1)
     }
 
+    /// `clean` prints a result even when it couldn't run: nothing was tried.
+    @Test func aCleanThatCouldNotRunAsksAboutEverything() async throws {
+        preferences.agentsRemoveWithoutAsking = true
+        await scanner.set(clean: T.safe.id, .success(CleanResult(error: "bad flag")))
+        var told = 0
+        model.onRemovedWithoutAsking = { _ in told += 1 }
+        let r = try await checked([T.safe, T.used])
+        #expect(r.state == .waiting && r.offered == [T.safe] && r.withoutAsking == nil && told == 0)
+    }
+
+    @Test func aFailureBeforeIsNotTheEndOfWhatWasApproved() async throws {
+        preferences.agentsRemoveWithoutAsking = true
+        let second = T.item("eeeeeeeeeeee", .remove, "pr_merged")
+        await scanner.set(cleanThrows: .failed(status: 9, message: "killed"), afterStarting: true)
+        let r = try await checked([T.safe, second, T.risky, T.used])
+        #expect(r.state == .waiting && r.withoutAsking?.halfway == second.id && r.offered == [T.risky])
+        await scanner.stopThrowing()
+        model.setTicked(true, item: T.risky.id, in: r.id)
+        model.approve(r.id)
+        await model.idle()
+        let after = try #require(model.request(r.id))
+        #expect(after.outcome?.error == nil && after.outcome?.halfway == nil && after.outcome?.failedItems.map(\.item) == [second])
+        #expect(AgentReply.Request(after).state == "done")
+        // The kept item was never the user's to approve.
+        #expect(await scanner.approvals.last?.answers.asked == 1)
+    }
+
+    @Test func deniedWhileItRemoves() async throws {
+        preferences.agentsRemoveWithoutAsking = true
+        let second = T.item("eeeeeeeeeeee", .remove, "pr_merged")
+        await scanner.set(scan: .success(ScanReport(items: [T.safe, second, T.risky])))
+        await scanner.holdNextClean()
+        var waited = 0
+        model.onWaiting = { _ in waited += 1 }
+        let id = try model.submit(ids: [T.safe.id, second.id, T.risky.id], from: claude).id
+        while await !scanner.isHolding { await Task.yield() }
+        model.deny(id)
+        guard case .removing(let p) = model.request(id)?.state else { Issue.record("not removing"); return }
+        #expect(p.stopRequested)
+        await scanner.release()
+        await model.idle()
+        #expect(model.request(id)?.state == .denied && waited == 0)
+        #expect(await scanner.recorded.map { $0.items.map(\.id) } == [[second.id, T.risky.id]])
+    }
+
+    @Test func theUserGetsAllTheTimeToAnswer() async throws {
+        preferences.agentsRemoveWithoutAsking = true
+        final class Clock { var now = Date(timeIntervalSince1970: 1_800_000_000) }
+        let clock = Clock()
+        let model = AgentRequests(scanner: scanner, preferences: preferences, now: { clock.now })
+        await scanner.set(scan: .success(ScanReport(items: [T.safe, T.risky])))
+        await scanner.holdNextClean()
+        let id = try model.submit(ids: [T.safe.id, T.risky.id], from: claude).id
+        while await !scanner.isHolding { await Task.yield() }
+        clock.now += AgentRequests.lifetime + 60
+        await scanner.release()
+        await model.idle()
+        #expect(model.request(id)?.state == .waiting && model.request(id)?.minutesLeft(at: clock.now) == 10)
+        clock.now += AgentRequests.lifetime
+        model.expireOverdue()
+        #expect(model.request(id)?.state == .expired)
+        await model.idle()
+    }
+
+    /// Reading the connections again finds it disconnected: nobody is told it waits.
+    @Test func canceledAsItWouldStart() async throws {
+        preferences.agentsRemoveWithoutAsking = true
+        model.beforeApproving = { [weak model] in model?.cancel(agent: "claude-code") }
+        var waited = 0
+        model.onWaiting = { _ in waited += 1 }
+        #expect(try await checked([T.safe]).state == .canceled && waited == 0)
+        #expect(await arguments.isEmpty)
+    }
+
     @Test func keptItemsAndUnknownIDs() async throws {
         preferences.agentsRemoveWithoutAsking = true
         #expect(try await checked([T.used]).state == .refused(.nothingToRemove))
