@@ -590,12 +590,12 @@ private struct SetUpStep: View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 8) {
             GridRow {
                 Text("Name in mobclean").accessibilityHidden(true)
-                TextField(text: $name, prompt: Text(verbatim: "Cursor")) { Text("Name in mobclean") }
+                TextField(text: $name, prompt: Text(verbatim: "Grok Build")) { Text("Name in mobclean") }
                     .accessibilityIdentifier("agents.setUp.name")
             }
             GridRow {
                 Text("ID").accessibilityHidden(true)
-                TextField(text: Binding(get: { id }, set: { if $0 != id { ownID = $0 } }), prompt: Text(verbatim: "cursor")) { Text("ID") }
+                TextField(text: Binding(get: { id }, set: { if $0 != id { ownID = $0 } }), prompt: Text(verbatim: "grok-build")) { Text("ID") }
                     .accessibilityIdentifier("agents.setUp.id")
             }
         }

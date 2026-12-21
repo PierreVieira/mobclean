@@ -7,7 +7,7 @@ updated: 2026-12-20
 >
 > - O app e o comando trabalham no seu Mac. Eles não nos enviam nada: nem dados de uso, nem relatórios de falha, nem a lista do que você tem.
 > - Eles falam com o GitHub, com o seu próprio acesso, para saber quais pull requests foram mesclados e para procurar atualizações.
-> - Se você conectar um agente de IA, ele pode ler o que o mobclean encontra e o que ele fez. Isso pode ir para a empresa que opera o modelo do agente.
+> - Se você deixar um agente de IA usar o mobclean, ele pode ler o que o mobclean encontra e o que ele fez. Isso pode ir para a empresa que opera o modelo do agente.
 > - Este site conta as visitas sem usar cookies.
 > - O mobclean tem código aberto, então você pode conferir tudo isso no código.
 
@@ -17,13 +17,14 @@ O mobclean é uma ferramenta gratuita e de código aberto feita pela **PI Softwa
 
 ## O que fica no seu Mac {#mac}
 
-Para achar o que pode sair, o mobclean lê as suas pastas de projetos, worktrees do git, emuladores, simuladores, caches de build e a lista de processos em execução. O resultado fica no seu Mac, e o que ele salva também. A única exceção é o que um [agente de IA que você conectar](/privacy#agents) lê.
+Para achar o que pode sair, o mobclean lê as suas pastas de projetos, worktrees do git, emuladores, simuladores, caches de build e a lista de processos em execução. O resultado fica no seu Mac, e o que ele salva também. A única exceção é o que lê um [agente de IA que você deixar usar o mobclean](/privacy#agents).
 
 O mobclean salva:
 
 - **Histórico:** o que cada limpeza removeu, o que foi trazido de volta e o que os agentes de IA pediram, em `~/Library/Application Support/mobclean`.
 - **Trabalho salvo:** as mudanças sem commit de um worktree removido, como um commit no seu próprio repositório, em `refs/mobclean`.
 - **Ajustes** do app, como as suas pastas de projetos.
+- **Agentes de IA:** os que você conectou, e cópias dos ajustes deles, que podem ter chaves.
 - **Token do GitHub**, só se você entrar pelo navegador: nas Chaves do seu Mac.
 
 ## O que passa pela internet {#network}
@@ -41,9 +42,9 @@ Agentes de IA, como o Claude Code, podem usar o mobclean por um servidor que rod
 
 - **O que um agente pode ler:** o resultado das análises que ele faz, com nomes, caminhos, branches, pull requests, tamanhos e motivos, e o histórico inteiro, com o que outros agentes pediram. O mobclean não pergunta a você a cada vez.
 - **Para onde isso pode ir:** para a empresa que opera o modelo do agente, conforme a política de privacidade dela. Nós não vemos nem controlamos isso. O mesmo vale para um agente que roda o comando `mobclean` por conta própria.
-- **Ajustes que o app edita:** quando você conecta, atualiza ou desconecta um agente no app, ele muda só as linhas do mobclean nos ajustes desse agente, e mostra as linhas antes de colocá-las. Os arquivos são `~/.claude.json` (Claude Code), `~/.codex/config.toml` (Codex), `~/.gemini/config/mcp_config.json` (Antigravity) e `~/Library/Application Support/Claude/claude_desktop_config.json` (Claude Desktop). O app lê um deles quando você pede para conectar o agente e, enquanto ele está conectado, quando você abre Ajustes > Agentes.
+- **Ajustes que o app edita:** quando você conecta, atualiza ou desconecta um agente no app, ele muda só as linhas do mobclean nos ajustes desse agente, e mostra as linhas antes de colocá-las. Os arquivos são `~/.claude.json` (Claude Code), `~/.codex/config.toml` (Codex), `~/.gemini/config/mcp_config.json` (Antigravity) e `~/Library/Application Support/Claude/claude_desktop_config.json` (Claude Desktop). O app lê um deles quando você pede para conectar o agente e, enquanto ele está conectado, quando você abre Ajustes > Agentes. Para saber quais agentes estão no seu Mac, ele só confere se os arquivos, pastas ou apps deles existem.
 - **Cópias desses ajustes:** antes de mudar um desses arquivos, o app salva uma cópia em `agent-settings-copies`, na pasta do mobclean. A cópia pode ter chaves que estavam no arquivo, então só o seu usuário no Mac pode lê-la. O app guarda as 5 mais novas de cada agente, mesmo depois que você o desconecta.
-- **Lista de agentes:** os agentes que você conectou e as suas pastas de projetos, em `agents.json`, na mesma pasta.
+- **Lista de agentes:** os agentes que você conectou, as suas pastas de projetos e os prefixos dos nomes dos seus dispositivos, em `agents.json`, na mesma pasta.
 - **Pedidos:** quando um agente pede para remover algo ou trazer de volta, o histórico guarda qual agente foi, sobre quantos itens você foi perguntado e quantos aprovou, e o que saiu sem perguntar. Se você negar o pedido ou não responder a tempo, ele também fica lá, com os nomes, caminhos e tamanhos dos itens.
 - **Remover sem perguntar:** vem desligado. Se você ligar, os agentes conectados podem remover itens seguros sem perguntar a cada vez. Itens para revisar, e trazer algo de volta, sempre esperam por você. A escolha fica só nos ajustes do app, e nenhuma ferramenta que o mobclean dá a um agente pode mudá-la. Ela não limita um agente que pode rodar comandos no seu Mac.
 
@@ -67,7 +68,7 @@ A base é o legítimo interesse (LGPD, art. 7º, IX) e, nos pedidos sobre os seu
 Antes, desconecte os seus agentes em Ajustes > Agentes, para o app tirar as linhas dele dos ajustes deles. Se você configurou algum à mão, tire as linhas você mesmo. Depois, apagar o app e a pasta `~/Library/Application Support/mobclean` apaga o histórico, a lista de agentes e as cópias dos ajustes deles. Para apagar só uma parte:
 
 - **Histórico:** apague `history.jsonl` nessa pasta. Os pedidos dos agentes vão junto, e o mobclean não consegue mais restaurar nem recriar o que removeu antes.
-- **Cópias dos ajustes dos agentes:** apague `agent-settings-copies` nessa pasta. Desconectar um agente não as apaga.
+- **Cópias dos ajustes dos agentes:** apague `agent-settings-copies` nessa pasta, depois de desconectar os seus agentes. Desconectar um deles não apaga as cópias dele, e salva mais uma.
 - **Remover sem perguntar:** desligue em Ajustes > Agentes. Para apagar todos os ajustes do app, encerre-o e rode `defaults delete io.github.pierrevieira.mobclean` no Terminal.
 - **O que um agente já leu:** o mobclean não consegue apagar. Peça à empresa que opera o modelo do agente.
 

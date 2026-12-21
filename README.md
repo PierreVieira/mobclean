@@ -273,11 +273,14 @@ nothing by itself.
 
 In the app, Settings > Agents finds Claude Code, Codex, Antigravity and Claude Desktop, shows the lines it
 will add to their settings, and adds them when you say so. For any other agent, "Another agent" gives you
-the command to add yourself. With the command alone, add it to the agent by hand:
+the command to add yourself. Or add it by hand:
 
 ```bash
 claude mcp add --scope user mobclean -- mobclean mcp --agent claude-code
 ```
+
+With the app's command, which is the one Homebrew's `mobclean` links, connect the agent in Settings > Agents
+too, or every tool refuses it. Leave `--agent` out to only read. The command alone only reads either way.
 
 | Tools | What they do | Who decides |
 | --- | --- | --- |

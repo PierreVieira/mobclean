@@ -7,7 +7,7 @@ updated: 2026-12-20
 >
 > - The app and the command work on your Mac. They send us nothing: no usage data, no crash reports, no list of what you have.
 > - They talk to GitHub, with your own sign-in, to learn which pull requests merged and to look for updates.
-> - If you connect an AI agent, it can read what mobclean finds and what it did. That can go to the company that runs the agent's model.
+> - If you let an AI agent use mobclean, it can read what mobclean finds and what it did. That can go to the company that runs the agent's model.
 > - This site counts visits without cookies.
 > - mobclean is open source, so you can check all of this in the code.
 
@@ -17,13 +17,14 @@ mobclean is a free, open source tool by **PI Software LTDA** (Quartel Enterprise
 
 ## What stays on your Mac {#mac}
 
-To find what can go, mobclean reads your project folders, git worktrees, emulators, simulators, build caches and the list of running processes. The results stay on your Mac, and so does what it saves. The one exception is what an [AI agent you connect](/privacy#agents) reads.
+To find what can go, mobclean reads your project folders, git worktrees, emulators, simulators, build caches and the list of running processes. The results stay on your Mac, and so does what it saves. The one exception is what an [AI agent you let use mobclean](/privacy#agents) reads.
 
 mobclean saves:
 
 - **History:** what each clean removed, what was brought back and what AI agents asked for, in `~/Library/Application Support/mobclean`.
 - **Saved work:** uncommitted changes of a worktree it removed, as a commit in your own repository, under `refs/mobclean`.
 - **Settings** of the app, such as your project folders.
+- **AI agents:** the ones you connected, and copies of their settings, which can hold keys.
 - **GitHub token**, only if you sign in with the browser: in your Mac's Keychain.
 
 ## What goes over the internet {#network}
@@ -41,9 +42,9 @@ AI agents, such as Claude Code, can use mobclean through a server that runs on y
 
 - **What an agent can read:** the results of its scans, with names, paths, branches, pull requests, sizes and reasons, and the whole history, with what other agents asked for. mobclean doesn't ask you each time.
 - **Where that can go:** to the company that runs the agent's model, under that company's privacy policy. We don't see it and don't control it. The same goes for an agent that runs the `mobclean` command by itself.
-- **Settings the app edits:** when you connect, update or disconnect an agent in the app, it changes only mobclean's lines in that agent's settings, and it shows you the lines before it adds them. The files are `~/.claude.json` (Claude Code), `~/.codex/config.toml` (Codex), `~/.gemini/config/mcp_config.json` (Antigravity) and `~/Library/Application Support/Claude/claude_desktop_config.json` (Claude Desktop). The app reads one when you ask to connect its agent and, while that agent is connected, when you open Settings > Agents.
+- **Settings the app edits:** when you connect, update or disconnect an agent in the app, it changes only mobclean's lines in that agent's settings, and it shows you the lines before it adds them. The files are `~/.claude.json` (Claude Code), `~/.codex/config.toml` (Codex), `~/.gemini/config/mcp_config.json` (Antigravity) and `~/Library/Application Support/Claude/claude_desktop_config.json` (Claude Desktop). The app reads one when you ask to connect its agent and, while that agent is connected, when you open Settings > Agents. To tell which agents are on your Mac, it only checks whether their files, folders or apps exist.
 - **Copies of those settings:** before it changes one of those files, the app saves a copy in `agent-settings-copies`, in mobclean's folder. A copy can hold keys that were in the file, so only your user on the Mac can read it. The app keeps the newest 5 of each agent, even after you disconnect it.
-- **List of agents:** the agents you connected and your project folders, in `agents.json`, in the same folder.
+- **List of agents:** the agents you connected, your project folders and the prefixes of your devices' names, in `agents.json`, in the same folder.
 - **Requests:** when an agent asks to remove something or bring it back, the history keeps which agent it was, how many items you were asked about and approved, and what went without asking. If you deny the request or don't answer in time, it keeps that too, with the names, paths and sizes of the items.
 - **Remove without asking:** off by default. If you turn it on, connected agents can remove items that are safe to remove without asking you each time. Items for review, and bringing something back, always wait for you. The choice is only in the app's settings, and no tool mobclean gives an agent can change it. It doesn't limit an agent that can run commands on your Mac.
 
@@ -67,7 +68,7 @@ We rely on legitimate interest (LGPD, art. 7, IX) and, for requests about your d
 Disconnect your agents in Settings > Agents first, so the app takes its lines out of their settings. If you set one up by hand, take them out yourself. Then deleting the app and the folder `~/Library/Application Support/mobclean` erases the history, the list of agents and the copies of their settings. To erase only a part:
 
 - **History:** delete `history.jsonl` in that folder. The agents' requests go with it, and mobclean can no longer restore or recreate what it removed before.
-- **Copies of agents' settings:** delete `agent-settings-copies` in that folder. Disconnecting an agent doesn't delete them.
+- **Copies of agents' settings:** delete `agent-settings-copies` in that folder, after you disconnect your agents. Disconnecting one doesn't delete its copies, and it saves one more.
 - **Remove without asking:** turn it off in Settings > Agents. To erase all of the app's settings, quit it and run `defaults delete io.github.pierrevieira.mobclean` in Terminal.
 - **What an agent already read:** mobclean can't erase it. Ask the company that runs the agent's model.
 

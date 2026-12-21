@@ -6,7 +6,7 @@ updated: 2026-12-20
 > **Em resumo**
 >
 > - O mobclean é gratuito e de código aberto, sob a licença MIT.
-> - Ele apaga arquivos do seu Mac. Quem escolhe o que sai é você, então olhe a lista antes de limpar.
+> - Ele apaga arquivos do seu Mac. Quem escolhe o que sai é você, então olhe a lista antes de limpar. Agentes de IA só removem itens seguros sem perguntar se você deixar.
 > - O trabalho sem commit de um worktree é salvo antes. Emuladores e simuladores não têm backup.
 > - Ele vem sem garantia.
 
@@ -38,7 +38,7 @@ O mobclean lista o que agentes de código e ferramentas de desenvolvimento deixa
 
 ## Outros serviços {#others}
 
-O mobclean trabalha com ferramentas que não são nossas, como git, GitHub, Xcode, Android Studio, Gradle e Homebrew. Os termos de cada uma valem para ela, e uma mudança em alguma pode fazer parte do mobclean parar de funcionar. Os nomes são dos seus donos, e nenhum deles patrocina o mobclean.
+O mobclean trabalha com ferramentas que não são nossas, como git, GitHub, Xcode, Android Studio, Gradle, Homebrew e os agentes de IA que você conecta. Os termos de cada uma valem para ela, e uma mudança em alguma pode fazer parte do mobclean parar de funcionar. Os nomes são dos seus donos, e nenhum deles patrocina o mobclean.
 
 ## Sem garantia {#liability}
 

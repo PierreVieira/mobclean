@@ -61,9 +61,9 @@ By hand, with the app in Applications, that is, for an agent with JSON settings:
 }
 ```
 
-The id has to be one the app knows, or every tool refuses the agent. Without `--agent`, or with the
-command alone (`"command": "mobclean"`, or its whole path where the agent doesn't use your `PATH`), there
-is nothing to connect in the app, and the agent only reads.
+The id has to be one connected in Settings > Agents, or every tool refuses the agent. The same goes for
+`"command": "mobclean"` when that is Homebrew's link to the app. Without `--agent`, or with the command
+installed without the app, there is nothing to connect, and the agent only reads.
 
 Sessions already open see the server after a restart. The Code tab of Claude Desktop reads both Claude
 files, so with both connected it can show mobclean twice.
@@ -191,7 +191,8 @@ where a scan after a fetch says REVIEW). Whatever removes an item has to scan ag
 - **What it reads can leave the Mac.** Scans and the history have names, paths, branches and pull
   requests, and the history has what other agents asked for too. The agent gets them without mobclean
   asking, and can send them to the company that runs its model. mobclean itself sends them nowhere.
-- **The approval, and "Remove without asking", only cover these tools.** An agent that can run commands
+- **The user's approval only covers these tools.** So does "Remove without asking", the setting in
+  Settings > Agents, off by default, that lets safe items go without a question. An agent that can run commands
   can run `mobclean clean --yes` or delete the files itself. What limits that is the agent's own
   permissions. See [what this does not protect from](agent-socket.md#what-this-does-not-protect-from).
 - **What the app keeps**: the requests in the [history](cli-json.md#history---json), denied and expired
