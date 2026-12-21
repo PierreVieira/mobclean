@@ -26,6 +26,20 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed, "\(element) isn't enabled")
     }
 
+    /// Waits for the sheet to have this title. It is a header, and XCTest has no element type
+    /// for one: it goes by its identifier, not among the texts. When it isn't there, the log
+    /// says what is on screen.
+    @MainActor
+    private func waitForTitle(_ app: XCUIApplication, _ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let shown = el(app, "agent.sheet.title")
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline {
+            if shown.exists, shown.label == title || shown.value as? String == title { return }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        XCTFail("the sheet's title isn't “\(title)”:\n\(app.debugDescription)", file: file, line: line)
+    }
+
     @MainActor
     func testARequestApprovedInPart() {
         let app = launch("request")
@@ -45,7 +59,7 @@ final class AgentTests: XCTestCase {
         XCTAssertTrue(app.buttons["Remove 3 Items · 19.2 GB"].waitForExistence(timeout: 5))
         remove.click()
         el(app, "agent.sheet.done").waitToAppear(timeout: 20)
-        XCTAssertTrue(app.shows("Freed 19.2 GB"))
+        waitForTitle(app, "Freed 19.2 GB")
         XCTAssertTrue(app.shows("You kept it"))
         el(app, "agent.sheet.close").click()
         // What was left out is still in the lists.
@@ -82,7 +96,7 @@ final class AgentTests: XCTestCase {
         openPanel(app)
         el(app, "agent.panel.review.codex").waitToAppear().click()
         el(app, "agent.sheet.waiting").waitToAppear()
-        XCTAssertTrue(app.shows("Codex wants to restore 1 worktree"))
+        waitForTitle(app, "Codex wants to restore 1 worktree")
         XCTAssertTrue(app.shows("Restoring always asks, whatever you chose for safe items."))
         let restore = el(app, "agent.sheet.restore")
         waitUntilEnabled(restore)
@@ -90,12 +104,12 @@ final class AgentTests: XCTestCase {
         XCTAssertTrue(el(app, "agent.sheet.waiting").exists)
         restore.click()
         el(app, "agent.sheet.done").waitToAppear(timeout: 20)
-        XCTAssertTrue(app.shows("bp-hero is back"))
+        waitForTitle(app, "bp-hero is back")
         el(app, "agent.sheet.close").click()
 
         el(app, "agent.sidebar.review").waitToAppear().click()
         el(app, "agent.sheet.waiting").waitToAppear()
-        XCTAssertTrue(app.shows("Claude Code wants to recreate 1 emulator"))
+        waitForTitle(app, "Claude Code wants to recreate 1 emulator")
         el(app, "agent.sheet.deny").click()
         el(app, "agent.sheet.over").waitToAppear()
         el(app, "agent.sheet.history").click()

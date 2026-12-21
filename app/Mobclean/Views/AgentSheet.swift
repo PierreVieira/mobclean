@@ -40,6 +40,7 @@ private struct Heading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: title).font(.headline).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("agent.sheet.title")
             Text(verbatim: text).foregroundStyle(.secondary).monospacedDigit().fixedSize(horizontal: false, vertical: true)
         }
     }
