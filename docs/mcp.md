@@ -31,6 +31,45 @@ Only protocol messages go to stdout; errors go to stderr. It is built with the o
 [Go SDK](https://github.com/modelcontextprotocol/go-sdk), which speaks the protocol of 2026-07-28 and
 the versions before it, from 2024-11-05.
 
+## Connecting an agent
+
+Settings > Agents, in the app, finds the agents on this Mac, shows the exact lines it will add to an
+agent's settings, and adds them when the user says so.
+
+| Agent | `--agent` | Settings file | Entry |
+| --- | --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/mcp) | `claude-code` | `~/.claude.json` (every project) | `mcpServers.mobclean` |
+| [Codex](https://learn.chatgpt.com/docs/extend/mcp): the ChatGPT app, the CLI and the IDE extension | `codex` | `~/.codex/config.toml` | `[mcp_servers.mobclean]` |
+| [Antigravity](https://antigravity.google/docs/mcp/) | `antigravity` | `~/.gemini/config/mcp_config.json` | `mcpServers.mobclean` |
+| [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers) | `claude-desktop` | `~/Library/Application Support/Claude/claude_desktop_config.json` | `mcpServers.mobclean` |
+
+An entry has the `command`, `/Applications/mobclean.app/Contents/Helpers/mobclean`, and its `args`,
+`mcp --agent ID`. Any other agent that runs a local (stdio) server can use the same two, under "Another
+agent": the user gives it a name and an id, and edits its settings. So does an agent whose settings are
+somewhere else, with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`: the app only looks in the places above.
+
+Sessions already open see the server after a restart. The Code tab of Claude Desktop reads both Claude
+files, so with both connected it can show mobclean twice.
+
+The app changes only its own entry, and leaves the file as it was when:
+
+- it has an error, or sets its servers in a way the app doesn't edit (`mcp_servers = {…}`, say). The app
+  says in which line;
+- it is read-only, or changed after its lines were shown;
+- a copy of it can't be saved first.
+
+A `mobclean` that starts something else is shown, and replaced only if the user says so. A link is
+followed, and the file keeps its permissions. The newest five copies of each agent's settings are in
+`agent-settings-copies`, in mobclean's data folder, where only the user can read them: settings can hold
+keys.
+
+Disconnecting takes the access away in mobclean first, so it works even when the agent's file can't be
+changed; the app then says that its lines are still there. When the app moves, Settings > Agents offers to
+correct the path. It doesn't connect while it runs from a disk image.
+
+An agent that writes its own settings at the same moment can still undo a change. Settings > Agents then
+shows that the lines are missing.
+
 ## Tools
 
 The objects are those of [cli-json.md](cli-json.md), made by the same code. Names, paths, branches,

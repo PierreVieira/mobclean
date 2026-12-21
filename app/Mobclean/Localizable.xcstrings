@@ -135,6 +135,22 @@
         }
       }
     },
+    "%@ already has a “mobclean” that starts something else. mobclean puts its lines in place of it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ya tiene un «mobclean» que inicia otra cosa. mobclean pone sus líneas en su lugar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ já tem um “mobclean” que inicia outra coisa. O mobclean põe as linhas dele no lugar."
+          }
+        }
+      }
+    },
     "%@ can’t be brought back": {
       "localizations": {
         "es": {
@@ -147,6 +163,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ não pode ser trazido de volta"
+          }
+        }
+      }
+    },
+    "%@ can’t be opened, so mobclean left it as it was.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede abrir %@, así que mobclean lo dejó como estaba."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir %@, então o mobclean o deixou como estava."
+          }
+        }
+      }
+    },
+    "%@ changed meanwhile, so mobclean left it as it was. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ cambió mientras tanto, así que mobclean lo dejó como estaba. Inténtalo de nuevo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ mudou nesse meio-tempo, então o mobclean o deixou como estava. Tente de novo."
+          }
+        }
+      }
+    },
+    "%@ couldn’t be written, and is as it was.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo escribir %@, que sigue como estaba."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível gravar %@, que está como estava."
+          }
+        }
+      }
+    },
+    "%@ doesn’t take changes: it, or its folder, is read-only. mobclean left it as it was.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no admite cambios: el archivo, o su carpeta, es de solo lectura. mobclean lo dejó como estaba."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ não aceita mudanças: ele, ou a pasta dele, é só para leitura. O mobclean o deixou como estava."
           }
         }
       }
@@ -349,6 +429,22 @@
         }
       }
     },
+    "%@ has an error, so mobclean left it as it was. Fix the file, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tiene un error, así que mobclean lo dejó como estaba. Corrige el archivo e inténtalo de nuevo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tem um erro, então o mobclean o deixou como estava. Corrija o arquivo e tente de novo."
+          }
+        }
+      }
+    },
     "%@ has uncommitted changes.": {
       "localizations": {
         "es": {
@@ -413,6 +509,38 @@
         }
       }
     },
+    "%@ is connected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está conectado"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está conectado"
+          }
+        }
+      }
+    },
+    "%@ is disconnected, but its settings still have mobclean": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está desconectado, pero sus ajustes aún tienen mobclean"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está desconectado, mas os ajustes dele ainda têm o mobclean"
+          }
+        }
+      }
+    },
     "%@ is ready": {
       "localizations": {
         "es": {
@@ -457,6 +585,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ a menos que na última análise."
+          }
+        }
+      }
+    },
+    "%@ may not read this file either until it is fixed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que %@ tampoco lea este archivo hasta que se corrija."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O %@ também pode não ler este arquivo até que ele seja corrigido."
           }
         }
       }
@@ -511,6 +655,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ aponta para uma cópia do mobclean que mudou de lugar. Ative para corrigir."
+          }
+        }
+      }
+    },
+    "%@ starts another copy of mobclean.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ inicia otra copia de mobclean."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ inicia outra cópia do mobclean."
           }
         }
       }
@@ -603,6 +763,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@. Ele aparece de novo na próxima análise."
+          }
+        }
+      }
+    },
+    "%@’s settings can’t be changed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pueden cambiar los ajustes de %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível mudar os ajustes de %@"
+          }
+        }
+      }
+    },
+    "%@’s settings can’t be read": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pueden leer los ajustes de %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível ler os ajustes de %@"
           }
         }
       }
@@ -2243,6 +2435,22 @@
         }
       }
     },
+    "A request expires after 10 minutes, and nothing is removed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una solicitud caduca a los 10 minutos y no se elimina nada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um pedido expira depois de 10 minutos, e nada é removido."
+          }
+        }
+      }
+    },
     "A scan only reads. Nothing is removed until you confirm.": {
       "localizations": {
         "es": {
@@ -2307,6 +2515,134 @@
         }
       }
     },
+    "A text has no closing quote.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A un texto le faltan las comillas de cierre."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um texto não tem as aspas do fim."
+          }
+        }
+      }
+    },
+    "Account or key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta o clave"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta ou chave"
+          }
+        }
+      }
+    },
+    "Added: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadida: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionada: %@"
+          }
+        }
+      }
+    },
+    "Agent Settings…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes de agentes…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes de Agentes…"
+          }
+        }
+      }
+    },
+    "Agents": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agentes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agentes"
+          }
+        }
+      }
+    },
+    "Agents ask that one. This one answers them once you quit it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los agentes le piden a esa. Esta les responde cuando salgas de la otra."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os agentes pedem para aquela. Esta responde a eles quando você encerrar a outra."
+          }
+        }
+      }
+    },
+    "Agents can’t ask mobclean to remove anything now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los agentes no pueden pedirle a mobclean que elimine nada ahora."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os agentes não conseguem pedir ao mobclean para remover nada agora."
+          }
+        }
+      }
+    },
+    "All in one line": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo en una línea"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo em uma linha"
+          }
+        }
+      }
+    },
     "Allow": {
       "localizations": {
         "es": {
@@ -2335,6 +2671,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "PERMITIDO"
+          }
+        }
+      }
+    },
+    "Another agent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otro agente"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outro agente"
+          }
+        }
+      }
+    },
+    "Another agent has this ID.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otro agente ya usa este ID."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outro agente já usa este ID."
+          }
+        }
+      }
+    },
+    "Another copy of mobclean is open.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay otra copia de mobclean abierta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outra cópia do mobclean está aberta."
+          }
+        }
+      }
+    },
+    "Any app that can run a local MCP server.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquier app que pueda ejecutar un servidor MCP local."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualquer app que rode um servidor MCP local."
           }
         }
       }
@@ -2771,6 +3171,22 @@
         }
       }
     },
+    "Arguments": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Argumentos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Argumentos"
+          }
+        }
+      }
+    },
     "Asking GitHub for a code…": {
       "localizations": {
         "es": {
@@ -2911,6 +3327,102 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gravações de navegador de um agente"
+          }
+        }
+      }
+    },
+    "Command": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando"
+          }
+        }
+      }
+    },
+    "Command for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando para %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando para %@"
+          }
+        }
+      }
+    },
+    "Command…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando…"
+          }
+        }
+      }
+    },
+    "Connect": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar"
+          }
+        }
+      }
+    },
+    "Connect %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar %@"
+          }
+        }
+      }
+    },
+    "Connect %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Conectar %@?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar %@?"
           }
         }
       }
@@ -3268,6 +3780,22 @@
         }
       }
     },
+    "Connect…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar…"
+          }
+        }
+      }
+    },
     "Continue": {
       "localizations": {
         "es": {
@@ -3312,6 +3840,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copiar Comando"
+          }
+        }
+      }
+    },
+    "Copy: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar: %@"
           }
         }
       }
@@ -3409,6 +3953,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dispositivo"
+          }
+        }
+      }
+    },
+    "Disconnect": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectar"
+          }
+        }
+      }
+    },
+    "Disconnect %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectar %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectar %@"
+          }
+        }
+      }
+    },
+    "Disconnect %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Desconectar %@?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectar %@?"
+          }
+        }
+      }
+    },
+    "Disconnect…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectar…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectar…"
           }
         }
       }
@@ -3585,6 +4193,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todo o resto %@"
+          }
+        }
+      }
+    },
+    "Expected a comma after a value.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta una coma después de un valor."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta uma vírgula depois de um valor."
           }
         }
       }
@@ -3953,6 +4577,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "gh encontrado com login%@. O mobclean o usa para ler seus pull requests; nenhum token é copiado."
+          }
+        }
+      }
+    },
+    "Found on this Mac": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encontrados en este Mac"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encontrados neste Mac"
           }
         }
       }
@@ -4409,6 +5049,38 @@
         }
       }
     },
+    "ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID"
+          }
+        }
+      }
+    },
+    "If mobclean moved, put this command in the agent’s MCP settings again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si mobclean cambió de lugar, vuelve a poner este comando en los ajustes de MCP del agente."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se o mobclean mudou de lugar, ponha este comando de novo nos ajustes de MCP do agente."
+          }
+        }
+      }
+    },
     "Ignore": {
       "localizations": {
         "es": {
@@ -4521,6 +5193,38 @@
         }
       }
     },
+    "It asks before it removes anything": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pide permiso antes de eliminar nada"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele pede antes de remover qualquer coisa"
+          }
+        }
+      }
+    },
+    "It can scan and explain": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede analizar y explicar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele pode analisar e explicar"
+          }
+        }
+      }
+    },
     "It comes back as a new worktree, on its branch, with the work you hadn’t committed, as it was %@.": {
       "localizations": {
         "es": {
@@ -4565,6 +5269,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tem commits que não estão em nenhum remoto e nenhum pull request."
+          }
+        }
+      }
+    },
+    "It has no access any more.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no tiene acceso."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele não tem mais acesso."
           }
         }
       }
@@ -4617,6 +5337,22 @@
         }
       }
     },
+    "It is running from a disk image or a temporary folder, and an agent would lose it there.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se está ejecutando desde una imagen de disco o una carpeta temporal, y un agente lo perdería ahí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele está rodando de uma imagem de disco ou de uma pasta temporária, e um agente o perderia ali."
+          }
+        }
+      }
+    },
     "It is running now.": {
       "localizations": {
         "es": {
@@ -4645,6 +5381,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pode ter algo que você quer, então só é removido se você marcar."
+          }
+        }
+      }
+    },
+    "It only reads, so mobclean doesn’t ask.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo lee, así que mobclean no pregunta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele só lê, então o mobclean não pergunta."
           }
         }
       }
@@ -4901,6 +5653,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "O pull request dele foi mesclado, então todos os commits já estão no branch padrão. O branch é apagado junto."
+          }
+        }
+      }
+    },
+    "Its settings don’t have mobclean’s lines.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus ajustes no tienen las líneas de mobclean."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ajustes dele não têm as linhas do mobclean."
+          }
+        }
+      }
+    },
+    "Its settings keep mobclean until you take it out of them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus ajustes conservan mobclean hasta que lo quites de ahí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ajustes dele continuam com o mobclean até você tirá-lo de lá."
           }
         }
       }
@@ -5257,6 +6041,22 @@
         }
       }
     },
+    "Let your AI agents ask mobclean what can go and clean up after their own tasks. It runs on this Mac and opens no network port.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deja que tus agentes de IA le pregunten a mobclean qué puede irse y limpien lo que dejaron sus tareas. Se ejecuta en este Mac y no abre ningún puerto de red."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixe seus agentes de IA perguntarem ao mobclean o que pode sair e limparem o que as tarefas deles deixaram. Ele roda neste Mac e não abre nenhuma porta de rede."
+          }
+        }
+      }
+    },
     "Light": {
       "localizations": {
         "es": {
@@ -5269,6 +6069,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claro"
+          }
+        }
+      }
+    },
+    "Line %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Línea %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linha %lld"
           }
         }
       }
@@ -5317,6 +6133,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Listando simuladores e runtimes"
+          }
+        }
+      }
+    },
+    "Local, also called stdio": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local, también llamado stdio"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local, também chamado de stdio"
           }
         }
       }
@@ -5385,18 +6217,226 @@
         }
       }
     },
-    "mobclean tells you when free space runs low and when there’s space to free. You can change this later in Settings > Notifications.": {
+    "mobclean adds these lines to %@.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "mobclean te avisa cuando queda poco espacio libre y cuando hay espacio para liberar. Puedes cambiarlo después en Ajustes > Notificaciones."
+            "value": "mobclean añade estas líneas a %@."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O mobclean avisa quando o espaço livre está acabando e quando há espaço para liberar. Você pode mudar isso depois em Ajustes > Notificações."
+            "value": "O mobclean adiciona estas linhas a %@."
+          }
+        }
+      }
+    },
+    "mobclean can’t read its list of agents, so none has access.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean no puede leer su lista de agentes, así que ninguno tiene acceso."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean não consegue ler a lista de agentes dele, então nenhum tem acesso."
+          }
+        }
+      }
+    },
+    "mobclean can’t read its settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean no puede leer sus ajustes."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean não consegue ler os ajustes dele."
+          }
+        }
+      }
+    },
+    "mobclean corrects its own lines in %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean corrige sus propias líneas en %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean corrige as próprias linhas em %@."
+          }
+        }
+      }
+    },
+    "mobclean couldn’t save a copy of %@, so it left the file as it was.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean no pudo guardar una copia de %@, así que dejó el archivo como estaba."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean não conseguiu salvar uma cópia de %@, então deixou o arquivo como estava."
+          }
+        }
+      }
+    },
+    "mobclean couldn’t save its list of agents": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean no pudo guardar su lista de agentes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean não conseguiu salvar a lista de agentes dele"
+          }
+        }
+      }
+    },
+    "mobclean creates %@ with these lines.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean crea %@ con estas líneas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean cria %@ com estas linhas."
+          }
+        }
+      }
+    },
+    "mobclean found no agent it knows. You can still set one up by hand.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean no encontró ningún agente que conozca. Aun así, puedes configurar uno a mano."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean não encontrou nenhum agente que ele conheça. Você ainda pode configurar um à mão."
+          }
+        }
+      }
+    },
+    "mobclean is set up here in a way it doesn’t know how to edit.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean está configurado aquí de una forma que no sabe editar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean está configurado aqui de um jeito que ele não sabe editar."
+          }
+        }
+      }
+    },
+    "mobclean keeps trying.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean lo sigue intentando."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean continua tentando."
+          }
+        }
+      }
+    },
+    "mobclean left %@ as it was. Take what is there about mobclean out of it, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean dejó %@ como estaba. Quita de ahí lo que sea de mobclean e inténtalo de nuevo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean deixou %@ como estava. Tire de lá o que é do mobclean e tente de novo."
+          }
+        }
+      }
+    },
+    "mobclean moved, so %@ can’t find it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean cambió de lugar, así que %@ no lo encuentra."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean mudou de lugar, então o %@ não o encontra."
+          }
+        }
+      }
+    },
+    "mobclean removes its lines from %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean quita sus líneas de %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean remove as linhas dele de %@."
+          }
+        }
+      }
+    },
+    "mobclean tells you when free space runs low, when there’s space to free and when an AI agent asks to remove something. You can change this later in Settings > Notifications.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean te avisa cuando queda poco espacio libre, cuando hay espacio para liberar y cuando un agente de IA pide eliminar algo. Puedes cambiarlo después en Ajustes > Notificaciones."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean avisa quando o espaço livre está acabando, quando há espaço para liberar e quando um agente de IA pede para remover algo. Você pode mudar isso depois em Ajustes > Notificações."
           }
         }
       }
@@ -5413,6 +6453,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "O mobclean.app não respondeu. Esta é a cópia que está no seu Mac."
+          }
+        }
+      }
+    },
+    "mobclean’s lines are in %@ already, so the file stays as it is.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las líneas de mobclean ya están en %@, así que el archivo se queda como está."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As linhas do mobclean já estão em %@, então o arquivo fica como está."
           }
         }
       }
@@ -5497,6 +6553,86 @@
         }
       }
     },
+    "Move mobclean to Applications first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero mueve mobclean a Aplicaciones."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mova o mobclean para Aplicativos primeiro."
+          }
+        }
+      }
+    },
+    "Name in mobclean": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre en mobclean"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome no mobclean"
+          }
+        }
+      }
+    },
+    "Name it, then add a local server that runs this command to the agent’s MCP settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponle un nombre y añade a los ajustes de MCP del agente un servidor local que ejecute este comando."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dê um nome a ele e adicione aos ajustes de MCP do agente um servidor local que rode este comando."
+          }
+        }
+      }
+    },
+    "Names, sizes, branches and pull requests.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombres, tamaños, ramas y pull requests."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nomes, tamanhos, branches e pull requests."
+          }
+        }
+      }
+    },
+    "NEEDS UPDATE": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NECESITA ACTUALIZARSE"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PRECISA ATUALIZAR"
+          }
+        }
+      }
+    },
     "No problems are ignored.": {
       "localizations": {
         "es": {
@@ -5509,6 +6645,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nenhum problema está sendo ignorado."
+          }
+        }
+      }
+    },
+    "None needed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hace falta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não precisa"
           }
         }
       }
@@ -6169,6 +7321,38 @@
         }
       }
     },
+    "Nothing was changed, and %@ has no access.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cambió nada, y %@ no tiene acceso."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada mudou, e %@ não tem acesso."
+          }
+        }
+      }
+    },
+    "Nothing was changed, and %@ still has access.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cambió nada, y %@ aún tiene acceso."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada mudou, e %@ ainda tem acesso."
+          }
+        }
+      }
+    },
     "Nothing was changed, and the backup is safe.": {
       "localizations": {
         "es": {
@@ -6261,6 +7445,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "As notificações estão ativadas nos Ajustes do Sistema."
+          }
+        }
+      }
+    },
+    "Notify me when an agent is waiting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisarme cuando un agente esté esperando"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisar quando um agente estiver esperando"
           }
         }
       }
@@ -6569,6 +7769,22 @@
         }
       }
     },
+    "Open File": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir archivo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Arquivo"
+          }
+        }
+      }
+    },
     "Open GitHub": {
       "localizations": {
         "es": {
@@ -6597,6 +7813,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir PR"
+          }
+        }
+      }
+    },
+    "Open sessions lose access the next time they use it, and requests waiting for you are canceled. History stays.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las sesiones abiertas pierden el acceso la próxima vez que lo usen, y las solicitudes que te esperan se cancelan. El historial se queda."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessões abertas perdem o acesso na próxima vez que o usarem, e os pedidos que esperam por você são cancelados. O histórico fica."
           }
         }
       }
@@ -7017,6 +8249,22 @@
         }
       }
     },
+    "Quit Claude Desktop and open it again, so it sees mobclean.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sal de Claude Desktop y ábrelo de nuevo, para que vea mobclean."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encerre o Claude Desktop e abra de novo, para ele ver o mobclean."
+          }
+        }
+      }
+    },
     "RECREATED": {
       "localizations": {
         "es": {
@@ -7049,6 +8297,22 @@
         }
       }
     },
+    "Remove what finished tasks left behind.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina lo que dejaron las tareas terminadas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remova o que as tarefas concluídas deixaram para trás."
+          }
+        }
+      }
+    },
     "REMOVE · frees %@": {
       "localizations": {
         "es": {
@@ -7061,6 +8325,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "REMOVER · libera %@"
+          }
+        }
+      }
+    },
+    "Removed: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminada: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removida: %@"
+          }
+        }
+      }
+    },
+    "Replace": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reemplazar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substituir"
+          }
+        }
+      }
+    },
+    "Replace mobclean in %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Reemplazar mobclean en %@?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substituir o mobclean em %@?"
+          }
+        }
+      }
+    },
+    "Requests show the name you give here. The agent can’t change it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las solicitudes muestran el nombre que pongas aquí. El agente no puede cambiarlo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os pedidos mostram o nome que você der aqui. O agente não pode mudá-lo."
           }
         }
       }
@@ -7722,6 +9050,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Runtime"
+          }
+        }
+      }
+    },
+    "Scan, explain and read the history": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analizar, explicar y leer el historial"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analisar, explicar e ler o histórico"
+          }
+        }
+      }
+    },
+    "Sessions that are already open see it after a restart.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las sesiones que ya están abiertas lo ven después de reiniciarse."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessões que já estão abertas o veem depois de reiniciar."
+          }
+        }
+      }
+    },
+    "Set up another agent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar otro agente"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar outro agente"
+          }
+        }
+      }
+    },
+    "Set up by hand": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurado a mano"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurado à mão"
+          }
+        }
+      }
+    },
+    "Set Up…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar…"
           }
         }
       }
@@ -8574,6 +9982,22 @@
         }
       }
     },
+    "Something here isn’t valid.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo aquí no es válido."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo aqui não é válido."
+          }
+        }
+      }
+    },
     "Spotlight": {
       "localizations": {
         "es": {
@@ -8852,6 +10276,70 @@
         }
       }
     },
+    "The Code tab of Claude Desktop reads the settings of both, so it can show mobclean twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La pestaña Code de Claude Desktop lee los ajustes de ambos, así que puede mostrar mobclean dos veces."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A aba Code do Claude Desktop lê os ajustes dos dois, então ela pode mostrar o mobclean duas vezes."
+          }
+        }
+      }
+    },
+    "The file changed while this was open, and nothing was written. Look at the lines again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo cambió mientras esto estaba abierto, y no se escribió nada. Mira las líneas de nuevo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O arquivo mudou enquanto isto estava aberto, e nada foi gravado. Olhe as linhas de novo."
+          }
+        }
+      }
+    },
+    "The file ends too early.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo termina antes de tiempo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O arquivo termina antes da hora."
+          }
+        }
+      }
+    },
+    "The file isn’t UTF-8 text.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo no es texto en UTF-8."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O arquivo não é texto em UTF-8."
+          }
+        }
+      }
+    },
     "The GitHub CLI isn’t installed": {
       "localizations": {
         "es": {
@@ -8900,6 +10388,22 @@
         }
       }
     },
+    "The list can’t be read, so no agent has access. Nothing was changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede leer la lista, así que ningún agente tiene acceso. No cambió nada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível ler a lista, então nenhum agente tem acesso. Nada mudou."
+          }
+        }
+      }
+    },
     "The most recent ones; older worktrees fall back to git.": {
       "localizations": {
         "es": {
@@ -8928,6 +10432,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Outro jeito de isso falhar: já existe um dispositivo com esse nome. O mobclean nunca sobrescreve um; renomeie ou remova, depois tente de novo."
+          }
+        }
+      }
+    },
+    "The rest of the file stays as it is, and a copy is saved first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El resto del archivo se queda como está, y antes se guarda una copia."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O resto do arquivo fica como está, e uma cópia é salva antes."
           }
         }
       }
@@ -9044,6 +10564,38 @@
         }
       }
     },
+    "There are too many levels.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay demasiados niveles."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Há níveis demais."
+          }
+        }
+      }
+    },
+    "There is a comma with nothing after it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay una coma sin nada después."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Há uma vírgula sem nada depois dela."
+          }
+        }
+      }
+    },
     "These are the results before it. Cleaning waits for a fresh scan.": {
       "localizations": {
         "es": {
@@ -9108,6 +10660,22 @@
         }
       }
     },
+    "This file can’t have comments.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este archivo no puede tener comentarios."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este arquivo não pode ter comentários."
+          }
+        }
+      }
+    },
     "This folder doesn’t exist": {
       "localizations": {
         "es": {
@@ -9152,6 +10720,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ligar emuladores e simuladores a tarefas"
+          }
+        }
+      }
+    },
+    "To start over, move agents.json to the Trash and connect them again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para empezar de nuevo, mueve agents.json a la Papelera y vuelve a conectarlos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para recomeçar, mova o agents.json para o Lixo e conecte-os de novo."
           }
         }
       }
@@ -9220,6 +10804,22 @@
         }
       }
     },
+    "Try asking": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba a pedir"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimente pedir"
+          }
+        }
+      }
+    },
     "Turn on notifications?": {
       "localizations": {
         "es": {
@@ -9248,6 +10848,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ligar dispositivos a tarefas está desligado"
+          }
+        }
+      }
+    },
+    "Type": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipo"
           }
         }
       }
@@ -9348,6 +10964,54 @@
         }
       }
     },
+    "Update": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar"
+          }
+        }
+      }
+    },
+    "Update %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar %@"
+          }
+        }
+      }
+    },
+    "Update %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Actualizar %@?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar %@?"
+          }
+        }
+      }
+    },
     "Updated on %@": {
       "localizations": {
         "es": {
@@ -9376,6 +11040,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Atualizações"
+          }
+        }
+      }
+    },
+    "Update…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar…"
+          }
+        }
+      }
+    },
+    "Use lowercase letters, digits and single hyphens, up to 64.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa letras minúsculas, números y guiones simples, hasta 64."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use letras minúsculas, números e hifens simples, até 64."
           }
         }
       }
@@ -9562,6 +11258,38 @@
         }
       }
     },
+    "What an agent can do": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué puede hacer un agente"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que um agente pode fazer"
+          }
+        }
+      }
+    },
+    "What can I clean on this Mac?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué puedo limpiar en este Mac?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que posso limpar neste Mac?"
+          }
+        }
+      }
+    },
     "What it could check is ready to use. Where it couldn’t be sure, it chose to keep things, never to remove them.": {
       "localizations": {
         "es": {
@@ -9590,6 +11318,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "O que encontrou"
+          }
+        }
+      }
+    },
+    "What the agent reads can go to the company that runs its model.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que el agente lee puede llegar a la empresa que opera su modelo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que o agente lê pode ir para a empresa que opera o modelo dele."
           }
         }
       }
@@ -9654,6 +11398,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Onde está o espaço"
+          }
+        }
+      }
+    },
+    "Why is this emulator being kept?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Por qué se conserva este emulador?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por que este emulador está sendo mantido?"
           }
         }
       }
@@ -9912,6 +11672,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "sobras do Xcode"
+          }
+        }
+      }
+    },
+    "You approve in mobclean.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tú lo apruebas en mobclean."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você aprova no mobclean."
+          }
+        }
+      }
+    },
+    "You approve it in mobclean, even if the agent asks you too.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tú lo apruebas en mobclean, aunque el agente también te pregunte."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você aprova no mobclean, mesmo que o agente também pergunte a você."
           }
         }
       }
@@ -10849,6 +12641,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "worktrees"
+          }
+        }
+      }
+    },
+    "“%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@»"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”"
+          }
+        }
+      }
+    },
+    "“%@” is there twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» aparece dos veces."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” aparece duas vezes."
+          }
+        }
+      }
+    },
+    "“mobclean” in %@ starts something else, so mobclean left it as it was.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El «mobclean» de %@ inicia otra cosa, así que mobclean lo dejó como estaba."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O “mobclean” em %@ inicia outra coisa, então o mobclean o deixou como estava."
           }
         }
       }

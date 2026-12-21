@@ -16,6 +16,8 @@ public final class AgentService {
 
     public let store: AgentStore
     public let requests: AgentRequests
+    /// Settings > Agents.
+    public let connector: AgentConnector
     public private(set) var status: Status = .off
 
     @ObservationIgnored private let preferences: Preferences
@@ -25,21 +27,37 @@ public final class AgentService {
     @ObservationIgnored private var fixtures: [FixtureRequest] = []
     @ObservationIgnored private var starting: Task<Void, Never>?
 
-    /// `helper` is the CLI inside the app: the only program that can ask.
-    public convenience init(scanner: any ScannerClient, preferences: Preferences, helper: URL, directory: URL = MobcleanFolder.url()) {
-        self.init(scanner: scanner, preferences: preferences, directory: directory, check: .bundled(helper: helper))
+    /// `helper` is the CLI inside the app: the only program that can ask. `home` is where
+    /// the agents' settings are.
+    public convenience init(scanner: any ScannerClient, preferences: Preferences, helper: URL, home: URL = MobcleanFolder.home(),
+                            directory: URL = MobcleanFolder.url()) {
+        self.init(scanner: scanner, preferences: preferences, directory: directory, check: .bundled(helper: helper), home: home,
+                  path: HelperPath(),
+                  applications: [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")])
     }
 
     /// For previews and e2e: the requests of a JSON file arrive as if agents had sent them,
     /// and wait for the user like any other. It listens to nobody and keeps its files in a
     /// temporary folder. It takes a `FixtureScanner` only, which removes nothing real.
-    public convenience init(scanner: FixtureScanner, preferences: Preferences, requests file: URL) throws {
-        let fixtures = try JSONDecoder().decode([FixtureRequest].self, from: Data(contentsOf: file))
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mobclean-agents-\(UUID().uuidString)", isDirectory: true)
-        self.init(scanner: scanner, preferences: preferences, directory: folder, check: PeerCheck { _ in "fixtures answer nobody" })
+    ///
+    /// `home` is a folder with agents' settings, and with the `agents.json` to start from:
+    /// what is connected and disconnected is a copy of it.
+    public convenience init(scanner: FixtureScanner, preferences: Preferences, requests file: URL?, home: URL? = nil) throws {
+        let fixtures = try file.map { try JSONDecoder().decode([FixtureRequest].self, from: Data(contentsOf: $0)) } ?? []
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appendingPathComponent("mobclean-agents-\(UUID().uuidString)", isDirectory: true)
+        let copy = folder.appendingPathComponent("home", isDirectory: true)
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        if let home {
+            try files.copyItem(at: home, to: copy)
+            try? files.moveItem(at: copy.appendingPathComponent("agents.json"), to: folder.appendingPathComponent("agents.json"))
+        }
+        self.init(scanner: scanner, preferences: preferences, directory: folder, check: PeerCheck { _ in "fixtures answer nobody" },
+                  home: copy, path: .usable("/Applications/mobclean.app/Contents/Helpers/mobclean"))
         socket = nil
         self.fixtures = fixtures
         for f in fixtures where store.connection(f.agent.id) == nil { try store.connect(f.agent) }
+        connector.refresh()
     }
 
     struct FixtureRequest: Decodable {
@@ -49,10 +67,14 @@ public final class AgentService {
         var after_ms: Int?
     }
 
-    init(scanner: any ScannerClient, preferences: Preferences, directory: URL, check: PeerCheck, retry: Duration = .seconds(15)) {
+    init(scanner: any ScannerClient, preferences: Preferences, directory: URL, check: PeerCheck, home: URL? = nil,
+         path: HelperPath = .missing, applications: [URL] = [], retry: Duration = .seconds(15)) {
         self.preferences = preferences
         self.retry = retry
         store = AgentStore(directory: directory)
+        // Without a home, one of its own: never the user's by accident.
+        connector = AgentConnector(store: store, helper: path, home: home ?? directory.appendingPathComponent("home"),
+                                   applications: applications, directory: directory)
         requests = AgentRequests(scanner: scanner, preferences: preferences)
         store.onDisconnect = { [weak requests] in requests?.cancel(agent: $0) }
         requests.beforeApproving = { [weak store] in store?.reload() }

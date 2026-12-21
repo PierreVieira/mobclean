@@ -13,6 +13,7 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape", value: .general) { GeneralPane() }
             Tab("Projects", systemImage: "folder", value: .projects) { ProjectsPane() }
             Tab("GitHub", systemImage: "arrow.triangle.branch", value: .gitHub) { GitHubPane() }
+            Tab("Agents", systemImage: "powerplug", value: .agents) { AgentsPane() }
             Tab("Notifications", systemImage: "bell", value: .notifications) { NotificationsPane() }
             Tab("Advanced", systemImage: "slider.horizontal.3", value: .advanced) { AdvancedPane() }
         }
@@ -24,7 +25,7 @@ struct SettingsView: View {
 
 /// The pane Settings shows: the one used last, or the one a button asked for.
 enum SettingsPane: String {
-    case general, projects, gitHub, notifications, advanced
+    case general, projects, gitHub, agents, notifications, advanced
     static let key = "settingsPane"
 }
 
@@ -364,14 +365,45 @@ private struct GitHubPane: View {
 
 private struct NotificationsPane: View {
     @Environment(Preferences.self) private var prefs
-    @Environment(\.notifications) private var notifications
-    @Environment(\.openURL) private var openURL
-    @State private var status: NotificationStatus?
 
     var body: some View {
         @Bindable var prefs = prefs
         Form {
             Section {
+                NotificationPermission()
+            }
+            Section {
+                Toggle("Warn me when free space runs low", isOn: $prefs.warnLowSpace)
+                    .accessibilityIdentifier("settings.lowSpace")
+                LabeledContent("Below") {
+                    HStack {
+                        Slider(value: $prefs.lowSpaceThreshold, in: 0.05...0.30, step: 0.01).frame(width: 180)
+                        Text("\(Int((prefs.lowSpaceThreshold * 100).rounded()))%").monospacedDigit().frame(width: 40, alignment: .trailing)
+                    }
+                }
+                .disabled(!prefs.warnLowSpace)
+                Toggle(isOn: $prefs.notifyFoundSpace) {
+                    Text("Tell me when a scan finds space to free")
+                    Text("Only for 5 GB or more of safe items.")
+                }
+                NotifyAgentsToggle()
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// What macOS says about mobclean's notifications, and the way to change it.
+struct NotificationPermission: View {
+    @Environment(\.notifications) private var notifications
+    @Environment(\.openURL) private var openURL
+    /// Say nothing while they are on.
+    var onlyWhenOff = false
+    @State private var status: NotificationStatus?
+
+    var body: some View {
+        Group {
+            if !onlyWhenOff || status == .denied || status == .notDetermined {
                 LabeledContent {
                     if status == .notDetermined {
                         Button("Allow…") {
@@ -389,28 +421,26 @@ private struct NotificationsPane: View {
                     }
                 }
             }
-            Section {
-                Toggle("Warn me when free space runs low", isOn: $prefs.warnLowSpace)
-                    .accessibilityIdentifier("settings.lowSpace")
-                LabeledContent("Below") {
-                    HStack {
-                        Slider(value: $prefs.lowSpaceThreshold, in: 0.05...0.30, step: 0.01).frame(width: 180)
-                        Text("\(Int((prefs.lowSpaceThreshold * 100).rounded()))%").monospacedDigit().frame(width: 40, alignment: .trailing)
-                    }
-                }
-                .disabled(!prefs.warnLowSpace)
-                Toggle(isOn: $prefs.notifyFoundSpace) {
-                    Text("Tell me when a scan finds space to free")
-                    Text("Only for 5 GB or more of safe items.")
-                }
-            }
         }
-        .formStyle(.grouped)
         .task { status = await notifications.status() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // Back from System Settings: the status may have changed.
             Task { status = await notifications.status() }
         }
+    }
+}
+
+/// In Notifications, and in Agents.
+struct NotifyAgentsToggle: View {
+    @Environment(Preferences.self) private var prefs
+
+    var body: some View {
+        @Bindable var prefs = prefs
+        Toggle(isOn: $prefs.notifyAgentRequests) {
+            Text("Notify me when an agent is waiting")
+            Text("A request expires after 10 minutes, and nothing is removed.")
+        }
+        .accessibilityIdentifier("settings.notifyAgents")
     }
 }
 

@@ -23,7 +23,11 @@ final class SettingsTests: XCTestCase {
         app.toolbars.buttons["GitHub"].click()
         el(app, "settings.githubStatus").waitToAppear()
         XCTAssertTrue(el(app, "settings.github.connected").waitForExistence(timeout: 10))
+        // Without fixtures of agents, it only says so.
+        app.toolbars.buttons["Agents"].click()
+        XCTAssertTrue(app.staticTexts["This build has no mobclean inside it."].waitForExistence(timeout: 10))
         app.toolbars.buttons["Notifications"].click()
+        el(app, "settings.notifyAgents").waitToAppear()
         el(app, "settings.lowSpace").waitToAppear()
         app.toolbars.buttons["Advanced"].click()
         el(app, "settings.scanner").waitToAppear()

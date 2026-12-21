@@ -1,0 +1,335 @@
+import Foundation
+import Observation
+
+/// Settings > Agents: which agents are on this Mac, and the steps to connect and
+/// disconnect them. It gives access in `AgentStore` and edits the agents' own settings.
+@MainActor
+@Observable
+public final class AgentConnector {
+    public enum Status: Hashable, Sendable {
+        case notConnected
+        case connected
+        /// Its settings start mobclean from where it was, or from another copy of it.
+        case elsewhere(oldIsThere: Bool)
+        /// It has access, but its settings don't start mobclean.
+        case linesMissing
+        /// It has access, and its settings can't be read.
+        case unknown(SettingsProblem)
+        /// Set up by hand: mobclean doesn't know its settings.
+        case byHand
+    }
+
+    public struct Row: Hashable, Sendable, Identifiable {
+        public var id: String { connection.id }
+        public var connection: AgentConnection
+        /// Nil for one set up by hand.
+        public var agent: SupportedAgent?
+        /// Where its settings are, from `~`.
+        public var file: String?
+        public var status: Status
+
+        public var isConnected: Bool { status != .notConnected }
+    }
+
+    /// What connecting writes, as it was when it was shown.
+    public struct Plan: Hashable, Sendable {
+        public enum Kind: Hashable, Sendable {
+            case add
+            /// Our lines are there, with the path of another copy.
+            case move
+            /// There is a `mobclean` that starts something else.
+            case replace
+            /// Our lines are there already: nothing to write.
+            case nothing
+        }
+
+        public let agent: SupportedAgent
+        public let kind: Kind
+        public let lines: [SettingsLine]
+        /// The file doesn't exist yet.
+        public let isNew: Bool
+        let snapshot: SettingsFile.Snapshot
+        let result: [UInt8]
+    }
+
+    /// Settings that can't be edited, and why.
+    public struct Obstacle: Error, Hashable, Sendable {
+        public let agent: SupportedAgent
+        public let problem: SettingsProblem
+    }
+
+    /// What the sheet shows.
+    public enum Step: Hashable, Sendable {
+        case connect(Plan)
+        case cantConnect(Obstacle)
+        case connected(SupportedAgent)
+        case disconnect(AgentConnection)
+        /// Access is gone, and the lines are still in the agent's settings.
+        case linesLeft(Obstacle)
+        case setUp
+        /// The command of one set up by hand.
+        case command(AgentConnection)
+        /// mobclean's own list of agents couldn't be written.
+        case notSaved(AgentConnection)
+    }
+
+    public enum NameIssue: Hashable, Sendable { case invalid, taken }
+
+    public private(set) var rows: [Row] = []
+    public private(set) var step: Step?
+    /// The file changed while its lines were on screen: these are the new ones.
+    public private(set) var hasNewLines = false
+
+    public let store: AgentStore
+    public let helper: HelperPath
+
+    @ObservationIgnored private let home: URL
+    @ObservationIgnored private let applications: [URL]
+    @ObservationIgnored private let copies: SettingsCopies
+
+    /// `home` has no default: only the app itself gives the user's.
+    public init(store: AgentStore, helper: HelperPath, home: URL, applications: [URL], directory: URL) {
+        self.store = store
+        self.helper = helper
+        self.home = home
+        self.applications = applications
+        copies = SettingsCopies(folder: directory.appendingPathComponent("agent-settings-copies", isDirectory: true))
+        refresh()
+    }
+
+    // MARK: - What is there
+
+    /// Reads the connections and the agents' settings again.
+    public func refresh() {
+        store.reload()
+        let supported = SupportedAgent.allCases.compactMap { agent -> Row? in
+            let isConnected = store.connection(agent.id) != nil
+            guard isConnected || agent.isFound(home: home, applications: applications) else { return nil }
+            return Row(connection: store.connection(agent.id) ?? agent.connection, agent: agent, file: path(agent),
+                       status: isConnected ? status(agent) : .notConnected)
+        }
+        let byHand = store.connections.filter { SupportedAgent(rawValue: $0.id) == nil }.map { Row(connection: $0, status: .byHand) }
+        let new = supported + byHand
+        if rows != new { rows = new }
+    }
+
+    private func status(_ agent: SupportedAgent) -> Status {
+        do {
+            let (_, document) = try read(agent)
+            switch owner(document.entry, agent) {
+            case .nobody, .another: return .linesMissing
+            case .thisCopy: return .connected
+            case .otherCopy(let path):
+                // From a disk image, the other copy is the one to keep.
+                guard helper.path != nil else { return .connected }
+                return .elsewhere(oldIsThere: FileManager.default.isExecutableFile(atPath: path))
+            }
+        } catch {
+            return .unknown(error)
+        }
+    }
+
+    public func url(_ agent: SupportedAgent) -> URL { home.appendingPathComponent(agent.settingsPath) }
+    public func path(_ agent: SupportedAgent) -> String { "~/" + agent.settingsPath }
+
+    private func read(_ agent: SupportedAgent) throws(SettingsProblem) -> (SettingsFile.Snapshot, any SettingsDocument) {
+        let snapshot = try SettingsFile(url: url(agent)).read()
+        do {
+            return (snapshot, try agent.document(snapshot.bytes ?? []))
+        } catch let error as SettingsSyntaxError {
+            throw .syntax(error)
+        } catch let error as UneditableEntry {
+            throw .uneditable(line: error.line)
+        } catch {
+            throw .unreadable(error.localizedDescription)
+        }
+    }
+
+    private enum Owner { case nobody, thisCopy, otherCopy(String), another }
+
+    /// The app wrote an entry when it starts a mobclean.app's command as this agent.
+    private func owner(_ entry: FoundEntry?, _ agent: SupportedAgent) -> Owner {
+        guard let entry else { return .nobody }
+        guard let command = entry.command, entry.arguments == Self.arguments(agent.id) else { return .another }
+        if command == helper.path { return .thisCopy }
+        return command.hasPrefix("/") && command.hasSuffix(HelperPath.inBundle) ? .otherCopy(command) : .another
+    }
+
+    // MARK: - Connect
+
+    /// Shows what connecting this agent writes. It writes nothing.
+    public func askToConnect(_ agent: SupportedAgent) {
+        hasNewLines = false
+        step = look(agent)
+    }
+
+    private func look(_ agent: SupportedAgent) -> Step? {
+        // The screen says why it can't, instead of offering it.
+        guard let path = helper.path else { return nil }
+        do {
+            return .connect(try plan(agent, path))
+        } catch {
+            return .cantConnect(Obstacle(agent: agent, problem: error))
+        }
+    }
+
+    private func plan(_ agent: SupportedAgent, _ path: String) throws(SettingsProblem) -> Plan {
+        let (snapshot, document) = try read(agent)
+        let new = ServerEntry(command: path, arguments: Self.arguments(agent.id))
+        let kind: Plan.Kind, change: SettingsChange
+        switch owner(document.entry, agent) {
+        case .nobody: (kind, change) = (.add, document.setting(new))
+        case .another: (kind, change) = (.replace, document.setting(new))
+        case .otherCopy: (kind, change) = (.move, document.moving(to: path) ?? document.setting(new))
+        case .thisCopy:
+            (kind, change) = (.nothing, SettingsChange(edits: [], lines: (document.entry?.lines ?? []).map { SettingsLine(.same, $0) }))
+        }
+        let result = change.applied(to: snapshot.bytes ?? [])
+        // The result has to read back with the entry it was meant to have.
+        guard let after = try? agent.document(result).entry, after.command == new.command, after.arguments == new.arguments else {
+            throw .uneditable(line: 1)
+        }
+        return Plan(agent: agent, kind: kind, lines: change.lines, isNew: snapshot.bytes == nil, snapshot: snapshot, result: result)
+    }
+
+    /// Keeps the shown lines those of the file: some agents write theirs all the time.
+    public func lookAgain() {
+        guard case .connect(let shown) = step else { return }
+        // The same file: nothing to work out again.
+        if let snapshot = try? SettingsFile(url: url(shown.agent)).read(), snapshot == shown.snapshot { return }
+        let now = look(shown.agent)
+        guard now != step else { return }
+        // Another part of the file changed: what is shown still holds.
+        if case .connect(let new) = now, new.lines == shown.lines, new.kind == shown.kind { step = now; return }
+        hasNewLines = true
+        step = now
+    }
+
+    /// Writes what `plan` shows, after giving the agent access.
+    public func connect(_ plan: Plan) {
+        guard case .connect(let shown) = step else { return }
+        // The lines on screen changed under the click.
+        guard shown.lines == plan.lines, shown.kind == plan.kind else { return }
+        let agent = plan.agent
+        let before = store.connection(agent.id)
+        do {
+            // Access first: if this stops halfway, no agent has lines that don't work.
+            try store.connect(agent.connection)
+        } catch {
+            step = .notSaved(agent.connection)
+            return
+        }
+        do {
+            if shown.kind != .nothing { try write(shown.result, over: shown.snapshot, of: agent) }
+            step = .connected(agent)
+        } catch {
+            // Back to how it was. If even that fails, the agent shows as connected with
+            // its lines missing, which offers to finish or to disconnect.
+            if before == nil { try? store.disconnect(agent.id) }
+            if error == .changed {
+                hasNewLines = true
+                step = look(agent)
+            } else {
+                step = .cantConnect(Obstacle(agent: agent, problem: error))
+            }
+        }
+        refresh()
+    }
+
+    private func write(_ bytes: [UInt8], over snapshot: SettingsFile.Snapshot, of agent: SupportedAgent) throws(SettingsProblem) {
+        let file = url(agent)
+        try SettingsFile(url: file).write(bytes, over: snapshot) { [copies] in
+            try copies.save($0, of: agent.id, fileExtension: file.pathExtension)
+        }
+    }
+
+    // MARK: - Disconnect
+
+    public func askToDisconnect(_ connection: AgentConnection) { step = .disconnect(connection) }
+
+    /// Takes the access away first, whatever happens to the agent's settings after.
+    public func disconnect(_ connection: AgentConnection) {
+        do {
+            try store.disconnect(connection.id)
+        } catch {
+            step = .notSaved(connection)
+            return
+        }
+        step = nil
+        if let agent = SupportedAgent(rawValue: connection.id) { removeLines(agent) }
+        refresh()
+    }
+
+    /// Tries again to take mobclean's lines out of the settings of an agent with no access.
+    public func removeLines(_ agent: SupportedAgent) {
+        do {
+            // Something may write the file at the same time; the edit is only ours.
+            for attempt in 1... {
+                let (snapshot, document) = try read(agent)
+                switch owner(document.entry, agent) {
+                case .nobody: break
+                case .another: throw SettingsProblem.notOurs
+                case .thisCopy, .otherCopy:
+                    guard let change = document.removing() else { break }
+                    do {
+                        try write(change.applied(to: snapshot.bytes ?? []), over: snapshot, of: agent)
+                    } catch SettingsProblem.changed where attempt < 3 {
+                        continue
+                    }
+                }
+                break
+            }
+            step = nil
+        } catch {
+            step = .linesLeft(Obstacle(agent: agent, problem: error as? SettingsProblem ?? .writeFailed(error.localizedDescription)))
+        }
+    }
+
+    // MARK: - By hand
+
+    public func askToSetUp() { step = .setUp }
+    public func showCommand(_ connection: AgentConnection) { step = .command(connection) }
+
+    /// The id a name suggests: "My Agent" is `my-agent`.
+    public static func suggestedID(_ name: String) -> String {
+        let plain = name.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en"))
+        let words = plain.lowercased().split { !$0.isASCII || !($0.isLetter || $0.isNumber) }
+        return String(words.joined(separator: "-").prefix(64)).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+    }
+
+    public func issue(id: String) -> NameIssue? {
+        guard AgentConnection.isValid(id: id) else { return .invalid }
+        // The names of the agents mobclean knows are for them.
+        return store.connection(id) != nil || SupportedAgent(rawValue: id) != nil ? .taken : nil
+    }
+
+    /// Gives access to an agent whose settings the user edits.
+    public func setUp(name: String, id: String) {
+        let connection = AgentConnection(id: id, name: name.onOneLine)
+        guard issue(id: id) == nil, !connection.name.isEmpty else { return }
+        do {
+            try store.connect(connection)
+            step = nil
+        } catch {
+            step = .notSaved(connection)
+        }
+        refresh()
+    }
+
+    public static func arguments(_ id: String) -> [String] { ["mcp", "--agent", id] }
+
+    /// The whole command, to paste where a shell reads it.
+    public func commandLine(_ id: String) -> String? {
+        helper.path.map { path in
+            let isPlain = path.range(of: #"^[A-Za-z0-9_@%+=:,./-]+$"#, options: .regularExpression) != nil
+            let first = isPlain ? path : "'" + path.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
+            return ([first] + Self.arguments(id)).joined(separator: " ")
+        }
+    }
+
+    public func close() {
+        step = nil
+        hasNewLines = false
+        refresh()
+    }
+}

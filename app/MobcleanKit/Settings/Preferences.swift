@@ -113,6 +113,8 @@ public final class Preferences {
     public var findGradleProjectsWithSpotlight: Bool { didSet { defaults.set(findGradleProjectsWithSpotlight, forKey: Key.spotlight) } }
     /// Notify when a scan finds this much or more safe to remove.
     public var notifyFoundSpace: Bool { didSet { defaults.set(notifyFoundSpace, forKey: Key.notifyFound) } }
+    /// Tell the user when an agent waits for an answer.
+    public var notifyAgentRequests: Bool { didSet { defaults.set(notifyAgentRequests, forKey: Key.notifyAgentRequests) } }
     public var warnLowSpace: Bool { didSet { defaults.set(warnLowSpace, forKey: Key.warnLowSpace) } }
     /// Below this share of free space, the user is warned (0…1).
     public var lowSpaceThreshold: Double { didSet { defaults.set(lowSpaceThreshold, forKey: Key.lowSpaceThreshold) } }
@@ -147,6 +149,7 @@ public final class Preferences {
         static let prLimit = "pullRequestLimit"
         static let spotlight = "findGradleProjectsWithSpotlight"
         static let notifyFound = "notifyFoundSpace"
+        static let notifyAgentRequests = "notifyAgentRequests"
         static let warnLowSpace = "warnLowSpace"
         static let lowSpaceThreshold = "lowSpaceThreshold"
     }
@@ -185,6 +188,7 @@ public final class Preferences {
         pullRequestLimit = defaults.object(forKey: Key.prLimit) as? Int ?? 500
         findGradleProjectsWithSpotlight = defaults.object(forKey: Key.spotlight) as? Bool ?? true
         notifyFoundSpace = defaults.object(forKey: Key.notifyFound) as? Bool ?? false
+        notifyAgentRequests = defaults.object(forKey: Key.notifyAgentRequests) as? Bool ?? true
         warnLowSpace = defaults.object(forKey: Key.warnLowSpace) as? Bool ?? true
         lowSpaceThreshold = defaults.object(forKey: Key.lowSpaceThreshold) as? Double ?? 0.15
     }

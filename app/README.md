@@ -96,8 +96,21 @@ For previews and e2e, `MOBCLEAN_FIXTURE_REQUESTS=<file>` makes the requests of a
 (`Fixtures/agents/`). It only works on fixtures, whose scanner removes nothing real, and each request
 still waits for the buttons: there is no switch that approves.
 
-Nothing connects an agent yet ([issue #41](https://github.com/PierreVieira/mobclean/issues/41)), so no
-agent has access.
+### Connecting an agent
+
+`AgentConnector` is what Settings > Agents shows and does (`docs/mcp.md`, "Connecting an agent"). In
+`MobcleanKit/Agents/Settings/`:
+
+- `JSONSettings` and `TOMLSettings` read a whole settings file strictly, and give back the bytes to
+  replace: ours only. Nothing is parsed and written again, so comments, order and unknown keys stay.
+- `SettingsFile` writes over the very content that was read, or not at all.
+- `AgentConnector` gives access in `AgentStore` before it writes the lines, and takes it back if they
+  can't be written; disconnecting takes the access away first. `connect` takes the plan the screen
+  showed, and does nothing when its lines are no longer those.
+
+Its `home` has no default, so a test or a preview can't reach the user's files by accident. On fixtures,
+`MOBCLEAN_FIXTURE_AGENTS_HOME=<folder>` (`Fixtures/agents-home`) gives Settings > Agents a **copy** of
+that folder to edit, with the `agents.json` to start from.
 
 ## Privacy policy and terms
 

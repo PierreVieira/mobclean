@@ -5,8 +5,12 @@ import Observation
 public enum MobcleanFolder {
     public static func url(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
         if let dir = environment["MOBCLEAN_HOME"], !dir.isEmpty { return URL(fileURLWithPath: dir, isDirectory: true) }
-        let home = URL(fileURLWithPath: environment["HOME"] ?? NSHomeDirectory(), isDirectory: true)
-        return home.appendingPathComponent("Library/Application Support/mobclean", isDirectory: true)
+        return home(environment: environment).appendingPathComponent("Library/Application Support/mobclean", isDirectory: true)
+    }
+
+    /// The user's home folder. A run with another `HOME` stays inside it.
+    public static func home(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
+        URL(fileURLWithPath: environment["HOME"] ?? NSHomeDirectory(), isDirectory: true)
     }
 }
 
@@ -89,6 +93,8 @@ public final class AgentStore {
     public private(set) var connections: [AgentConnection] = []
     /// The file is there and can't be read.
     public private(set) var isUnreadable = false
+    /// `agents.json`, to show it when it can't be read.
+    public var fileURL: URL { url }
     /// Told when a connection goes, after it did: its open requests are canceled then.
     @ObservationIgnored var onDisconnect: ((String) -> Void)?
 

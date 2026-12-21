@@ -237,9 +237,8 @@ final class AppEnvironment {
         postsNotifications = !quiet
         let agents: AgentService? = if let fixture = scanner as? FixtureScanner {
             // e2e: requests that arrive from a file, and are answered by clicking like any other.
-            environment["MOBCLEAN_FIXTURE_REQUESTS"].flatMap {
-                try? AgentService(scanner: fixture, preferences: preferences, requests: URL(fileURLWithPath: $0))
-            }
+            // MOBCLEAN_FIXTURE_AGENTS_HOME is a folder with agents' settings; a copy of it is edited.
+            Self.fixtureAgents(environment, fixture, preferences)
         } else if quiet {
             nil
         } else {
@@ -278,6 +277,13 @@ final class AppEnvironment {
         agents?.start()
         // For the app's life, not a window's: closing the window must not stop it.
         Task { await run() }
+    }
+
+    private static func fixtureAgents(_ environment: [String: String], _ scanner: FixtureScanner, _ preferences: Preferences) -> AgentService? {
+        let requests = environment["MOBCLEAN_FIXTURE_REQUESTS"].map { URL(fileURLWithPath: $0) }
+        let home = environment["MOBCLEAN_FIXTURE_AGENTS_HOME"].map { URL(fileURLWithPath: $0) }
+        guard requests != nil || home != nil else { return nil }
+        return try? AgentService(scanner: scanner, preferences: preferences, requests: requests, home: home)
     }
 
     /// Unit tests hosted in the app (MobcleanViewTests) start it like a launch from
@@ -354,6 +360,7 @@ final class AppEnvironment {
 
     /// A request is ready to be answered. The notification only leads to it.
     private func notifyWaiting(_ r: AgentRequest) async {
+        guard preferences.notifyAgentRequests else { return }
         let wasClosed = openedForAgent && agents?.requests.requests.first?.id == r.id
         let items = appString("\(r.ids.count) items.")
         await notify(id: NotificationClicks.prefix + r.id, title: appString("\(r.agent.displayName) wants to clean"),
@@ -652,7 +659,7 @@ struct NotificationQuestion: ViewModifier {
                 Button("Not Now", role: .cancel) { prompt.notNow() }
                     .accessibilityIdentifier("notifications.notNow")
             } message: {
-                Text("mobclean tells you when free space runs low and when there’s space to free. You can change this later in Settings > Notifications.")
+                Text("mobclean tells you when free space runs low, when there’s space to free and when an AI agent asks to remove something. You can change this later in Settings > Notifications.")
             }
     }
 }
