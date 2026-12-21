@@ -196,32 +196,21 @@ extension ScanProblem {
     }
 }
 
-/// The app's mark: a lowercase m with bubbles on the brand gradient.
+/// The app's mark: the logo on a rounded square.
 struct AppMark: View {
     var size: CGFloat = 56
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27)
-            .fill(LinearGradient(colors: [Color(red: 0.40, green: 0.91, blue: 0.98), Color(red: 0.05, green: 0.65, blue: 0.91),
-                                          Color(red: 0.01, green: 0.41, blue: 0.63)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+        RoundedRectangle(cornerRadius: size * 0.25)
+            .fill(AppLogo.gradient)
             .frame(width: size, height: size)
-            .overlay {
-                Text(verbatim: "m").font(.system(size: size * 0.62, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                    .offset(y: -size * 0.04)
-            }
-            .overlay(alignment: .topTrailing) {
-                ZStack {
-                    Circle().stroke(.white, lineWidth: 1.5).frame(width: size * 0.18).offset(x: -size * 0.1, y: size * 0.1)
-                    Circle().stroke(.white, lineWidth: 1.2).frame(width: size * 0.1).offset(x: -size * 0.02, y: size * 0.3)
-                }
-            }
+            .overlay { AppLogo(size: size) }
             .accessibilityHidden(true)
     }
 }
 
-/// The mark in one colour, for the menu bar: the m and its bubbles. While mobclean works
-/// they are cut out of a filled tile, which shows at menu bar size.
+/// The mark in one colour, for the menu bar: the small logo. While mobclean works it is cut out
+/// of a filled tile, which shows at menu bar size.
 struct AppGlyph: View {
     var busy = false
 
@@ -229,26 +218,13 @@ struct AppGlyph: View {
         if busy {
             ZStack {
                 RoundedRectangle(cornerRadius: 4)
-                mark.scaleEffect(0.82).blendMode(.destinationOut)
+                SmallLogo().frame(width: 15, height: 13).blendMode(.destinationOut)
             }
             .compositingGroup()
             .frame(width: 19, height: 16)
         } else {
-            mark.frame(width: 19, height: 16)
+            SmallLogo().frame(width: 17, height: 15).frame(width: 19, height: 16)
         }
-    }
-
-    private var mark: some View {
-        ZStack {
-            Text(verbatim: "m").font(.system(size: 15, weight: .heavy, design: .rounded))
-                .offset(x: -2.5, y: 1)
-            bubble(diameter: 5.5).offset(x: 6, y: -4.5)
-            bubble(diameter: 3.5).offset(x: 7.5, y: 1)
-        }
-    }
-
-    private func bubble(diameter: CGFloat) -> some View {
-        Circle().strokeBorder(lineWidth: 1).frame(width: diameter, height: diameter)
     }
 
     /// Rendered once each: the menu bar label's body runs on every change of the disk or a scan.
