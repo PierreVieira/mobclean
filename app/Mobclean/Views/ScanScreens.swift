@@ -196,26 +196,15 @@ extension ScanProblem {
     }
 }
 
-/// The app's mark: a lowercase m with bubbles on the brand gradient.
+/// The app's mark: the logo on a rounded square.
 struct AppMark: View {
     var size: CGFloat = 56
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27)
-            .fill(LinearGradient(colors: [Color(red: 0.40, green: 0.91, blue: 0.98), Color(red: 0.05, green: 0.65, blue: 0.91),
-                                          Color(red: 0.01, green: 0.41, blue: 0.63)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+        RoundedRectangle(cornerRadius: size * 0.25)
+            .fill(AppLogo.gradient)
             .frame(width: size, height: size)
-            .overlay {
-                Text("m").font(.system(size: size * 0.62, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                    .offset(y: -size * 0.04)
-            }
-            .overlay(alignment: .topTrailing) {
-                ZStack {
-                    Circle().stroke(.white, lineWidth: 1.5).frame(width: size * 0.18).offset(x: -size * 0.1, y: size * 0.1)
-                    Circle().stroke(.white, lineWidth: 1.2).frame(width: size * 0.1).offset(x: -size * 0.02, y: size * 0.3)
-                }
-            }
+            .overlay { AppLogo(size: size) }
             .accessibilityHidden(true)
     }
 }
