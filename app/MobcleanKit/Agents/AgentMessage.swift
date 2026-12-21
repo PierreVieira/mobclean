@@ -143,7 +143,10 @@ extension AgentReply.Request {
         expires_at = r.expiresAt
         unknown_ids = r.unknownIDs.isEmpty ? nil : r.unknownIDs
         problems = r.problems.isEmpty ? nil : r.problems.prefix(50).map { .init(code: $0.code, message: short($0.message), path: $0.path) }
-        var summary: CleanSummary?
+        // Set before the end too, for what went without asking.
+        let summary = r.outcome
+        freed_bytes = summary?.result.freedBytes
+        var isDone = false
         switch r.state {
         case .checking: state = "checking"
         case .waiting: state = "waiting"
@@ -159,8 +162,7 @@ extension AgentReply.Request {
             reason = "scan_failed"
             message = short(text)
         case .done(let s):
-            summary = s
-            freed_bytes = s.result.freedBytes
+            isDone = true
             // `result.error`: the CLI answered that it couldn't run.
             let error = s.error ?? s.result.error
             state = error == nil ? "done" : "failed"
@@ -183,6 +185,7 @@ extension AgentReply.Request {
                 if let verdict = skip?.itemVerdict {
                     out.now = .init(verdict: verdict.rawValue, reason_code: skip?.itemReasonCode, reason: skip?.itemReason.map(short))
                 }
+            case nil where !isDone: break
             case nil:
                 out.outcome = !AgentRequest.canBeOffered(item) ? "kept" : summary.items.contains { $0.id == item.id } ? "not_reached" : "not_approved"
             }

@@ -127,6 +127,20 @@ there that can be read, it covers the repository of the folder the agent started
 and shows the user what that scan found; items to REVIEW arrive unticked. The user ticks, and the app
 removes. The request closes 10 minutes after it was made.
 
+### Without asking
+
+In Settings > Agents, the user can let the items that are safe to remove go without asking. It is off
+by default, kept in the app's preferences, and no tool or message reads or changes it. With it on, the
+app removes the request's items its own scan found to `REMOVE`, and still asks about the others in the
+same request: those to `REVIEW`, always, and those of a repository whose `git fetch` failed. So a
+request can be `waiting`, `denied` or `expired` with some items already over: they have an `outcome`.
+
+The app reads the setting again right before the removal starts. Turned off meanwhile, a removal under
+way stops after the item it is at, and the user is asked about the rest, unless they denied the request. Each removal states the
+verdict and the reason, as an approved one does, and the command itself refuses to remove anything but
+`REMOVE` this way. The user is told each time, with a notification and in the app. The 10 minutes to
+answer about the rest start when that removal ends: `expires_at` says so.
+
 A closed app is opened by `clean`, in the background: the very app this command is inside of. It has 10
 seconds to answer; after that, or with its setup unfinished, the request is refused and nothing is
 removed. `clean_status` opens nothing, as an app that quit has forgotten its requests.
@@ -140,7 +154,7 @@ A request:
 | `reason` | *omitempty.* Why, for `refused`, `failed` and `app_unavailable`. |
 | `hint` | What the status means, and what to do next. |
 | `expires_at` | *omitempty.* When it closes by itself, while `checking` or `waiting`. |
-| `items` | *omitempty.* Each item as the app's scan has it: `id`, `name`, `category`, `bytes`, `verdict`, `reason_code`, `reason`. Once over, `outcome`, `outcome_code`, `outcome_text` and `now` too. |
+| `items` | *omitempty.* Each item as the app's scan has it: `id`, `name`, `category`, `bytes`, `verdict`, `reason_code`, `reason`. Once over, `outcome`, `outcome_code`, `outcome_text` and `now` too; [before that](#without-asking), only on items that went without asking. |
 | `unknown_ids` | *omitempty.* Ids the app's scan doesn't list. |
 | `problems` | *omitempty.* What the app's scan could not read, such as a `git fetch` that failed. |
 | `freed_bytes` | *omitempty.* |
@@ -149,7 +163,7 @@ A request:
 | --- | --- | --- |
 | `checking`, `waiting`, `removing` | Not over: call `clean_status`, which waits up to 45 seconds again | |
 | `done` | The clean ended | What has the outcome `removed` |
-| `denied` | The user did not allow it | Nothing |
+| `denied` | The user did not allow it | Nothing (here and below: but what [went without asking](#without-asking)) |
 | `expired` | 10 minutes went by | Nothing |
 | `canceled` | The user disconnected the agent | Nothing |
 | `refused` | `unknown_ids`: some id isn't in the app's scan, and that refuses all of them. `nothing_to_remove`: the app's scan keeps every item | Nothing |
@@ -159,7 +173,7 @@ A request:
 
 Outcomes: `removed`, `failed`, `skipped`, `not_approved` (left out by the user), `not_reached` (the user
 stopped the clean) and `kept` (mobclean never removes it). An item skipped with `outcome_code`
-`changed` was no longer as the user approved it; `now` has its decision. The app does not try it again:
+`changed` was no longer as the user approved it, or as the app had checked it; `now` has its decision. The app does not try it again:
 the agent has to ask again.
 
 Canceling a call, or ending the session, doesn't cancel the request: the user can still answer it. The

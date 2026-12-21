@@ -73,6 +73,8 @@ struct PluralTests {
         #expect(text("pt-BR") { appString("\(1) of \(4) done") } == "1 de 4 feito")
         #expect(text("en") { appString("Removed \(0) of \(1) items") } == "Removed 0 of 1 item")
         #expect(text("es") { appString("\(2) requests are waiting for you") } == "2 solicitudes te están esperando")
+        #expect(text("en") { appString("\("Codex") removed \(1) items without asking, as you chose in Settings.") } == "Codex removed 1 item without asking, as you chose in Settings.")
+        #expect(text("es") { appString("\("Codex") asked · you approved \(4) of \(5)") } == "Codex lo pidió · aprobaste 4 de 5")
         // A name with markup or a format in it stays as it is.
         #expect(text("pt-BR") { appString("\("**a** %@ %lld") changed after you approved it.") } == "**a** %@ %lld mudou depois que você aprovou.")
     }

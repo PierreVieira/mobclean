@@ -14,7 +14,7 @@ struct AgentSheet: View {
                 case .checking: Checking(review: review, request: r)
                 case .waiting: Confirm(review: review, request: r)
                 case .removing(let p): Removing(review: review, request: r, progress: p)
-                case .done(let s): Done(review: review, request: r, summary: s)
+                case .done(let s): Done(review: review, request: r, summary: r.outcome ?? s)
                 default: NotRemoved(review: review, request: r)
                 }
             } else {
@@ -77,6 +77,7 @@ private struct Confirm: View {
             .settles(request, on: .sheet, review)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                WentAlone(request: request)
                 FetchNotice(request: request)
                 VStack(spacing: 0) {
                     let rows = request.offered.sorted { ($0.verdict, -$0.bytes, $0.name) < ($1.verdict, -$1.bytes, $1.name) } + request.kept
@@ -186,6 +187,9 @@ private struct Removing: View {
                 if !item.isBranch { Bytes(item.bytes).foregroundStyle(.secondary) }
             }
         }
+        if request.isWithoutAsking {
+            Text("Without asking, as you chose in Settings.").font(.caption).foregroundStyle(.secondary)
+        }
         Text(verbatim: appString("You can close this. It goes on in the menu bar, and \(request.agent.displayName) gets the result."))
             .font(.caption).foregroundStyle(.secondary)
         HStack {
@@ -226,8 +230,11 @@ private struct Done: View {
         }
         ForEach(AgentText.changed(summary).prefix(3)) { skip in
             Notice(tint: .orange, symbol: "exclamationmark.triangle") {
-                Text(verbatim: appString("\(name(skip)) changed after you approved it.")).bold().foregroundStyle(.orange)
-                    + Text(verbatim: " " + (AgentText.now(skip).map { $0 + " " } ?? "") + appString("Your approval was for the item as it was."))
+                let alone = request.wentWithoutAsking(skip.id)
+                Text(verbatim: alone ? appString("\(name(skip)) changed after it was checked.") : appString("\(name(skip)) changed after you approved it."))
+                    .bold().foregroundStyle(.orange)
+                    + Text(verbatim: " " + (AgentText.now(skip).map { $0 + " " } ?? "")
+                        + (alone ? appString("mobclean left it alone.") : appString("Your approval was for the item as it was.")))
             }
         }
         if summary.result.freeBefore > 0, summary.result.freeAfter > 0 {
@@ -273,7 +280,8 @@ private struct Done: View {
         case .failed(let error): return error.onOneLine
         case .skipped(let why):
             let changed = AgentText.changed(summary).contains { $0.id == item.id }
-            return changed ? appString("It changed after you approved it") : why.onOneLine
+            guard changed else { return why.onOneLine }
+            return request.wentWithoutAsking(item.id) ? appString("It changed after it was checked") : appString("It changed after you approved it")
         case nil:
             if summary.items.contains(where: { $0.id == item.id }) { return appString("Not tried") }
             return request.offered.contains { $0.id == item.id } ? appString("You kept it") : ReasonText.short(item).onOneLine
@@ -308,6 +316,7 @@ private struct NotRemoved: View {
             switch request.state {
             case .canceled:
                 Button("Open Overview") { model.section = .overview; review.closeReview() }.buttonStyle(.glass)
+            case .denied, .expired: ShowHistory(review: review)
             default: EmptyView()
             }
             Spacer()
@@ -351,7 +360,7 @@ private struct ShowHistory: View {
     let review: AgentReview
 
     var body: some View {
-        Button("Show in History") { model.section = .history; review.closeReview() }.buttonStyle(.link)
+        Button("Show in History") { model.showHistory(.agents); review.closeReview() }.buttonStyle(.link)
             .accessibilityIdentifier("agent.sheet.history")
     }
 }

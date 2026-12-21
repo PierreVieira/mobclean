@@ -122,10 +122,11 @@ func isAgentName(s string) bool {
 		!strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) })
 }
 
-// SetAgent notes which agent connection asked for the items, for the history.
-func SetAgent(items []*Item, agent string) {
+// SetAgent notes which agent connection asked for the items, and in which
+// request (nil when the caller didn't say), for the history.
+func SetAgent(items []*Item, agent string, req *AgentRequest) {
 	for _, it := range items {
-		it.agent = agent
+		it.agent, it.request = agent, req
 	}
 }
 

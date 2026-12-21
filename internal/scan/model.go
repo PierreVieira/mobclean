@@ -82,6 +82,7 @@ type Item struct {
 	// asked, both kept in the history. Empty when clean was not told.
 	approved *Approval
 	agent    string
+	request  *AgentRequest
 	// usage is what removing it frees, kept to add up items that share APFS
 	// clones. Nil when the size came from elsewhere (simctl).
 	usage *usage

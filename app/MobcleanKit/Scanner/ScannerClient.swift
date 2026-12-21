@@ -169,6 +169,8 @@ public enum ScannerError: Error, Hashable, Sendable, LocalizedError {
     /// A branch can't be restored as asked: `code` is `branch_exists` (`existing` has the
     /// name) or `saved_copy_gone`.
     case restoreRefused(code: String, message: String, existing: ExistingBranch?)
+    /// What it was asked for wasn't wanted any more when its turn came.
+    case notStarted
     /// The CLI printed something this app cannot read.
     case unreadableOutput(String)
     /// A fixture file is missing or broken.
@@ -180,6 +182,7 @@ public enum ScannerError: Error, Hashable, Sendable, LocalizedError {
         case .failed(let status, let message, _):
             message.isEmpty ? kitString("mobclean exited with status \(Int(status)).") : message
         case .restoreRefused(_, let message, _): message
+        case .notStarted: "Not started"
         case .unreadableOutput(let detail): kitString("mobclean printed something the app can’t read: \(detail)")
         case .fixture(let detail): "Fixture: \(detail)"
         }
@@ -197,10 +200,12 @@ public protocol ScannerClient: Sendable {
     /// as it starts, goes or fails; `stop` asks it to stop after the item being removed.
     func clean(ids: [String], options: ScanOptions, stop: ProcessInterrupt?,
                progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult
-    /// Removes items an agent asked for and the user approved, each one only while its
-    /// verdict and reason are still the approved ones: the rest come back skipped, as
-    /// `changed`. The history records the agent.
-    func clean(approved: [ApprovedItem], agent: String, options: ScanOptions, stop: ProcessInterrupt?,
+    /// Removes items an agent asked for, each one only while its verdict and reason are still
+    /// the stated ones: the rest come back skipped, as `changed`. The history records whose
+    /// request it `answers`. `mayStart` is asked at the last moment, once nothing else is
+    /// running: with false, nothing starts and it throws `ScannerError.notStarted`.
+    func clean(approved: [ApprovedItem], answering answers: RequestAnswer, options: ScanOptions, stop: ProcessInterrupt?,
+               mayStart: @escaping @Sendable () async -> Bool,
                progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult
     func history() async throws -> [HistoryRecord]
     /// Adds an agent's request that removed nothing to the history.

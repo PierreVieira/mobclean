@@ -114,11 +114,16 @@ public actor FixtureScanner: ScannerClient {
     }
 
     /// Like `clean(ids:)`: `clean.json` says which approved items changed.
-    public func clean(approved: [ApprovedItem], agent: String, options: ScanOptions, stop: ProcessInterrupt?,
+    public func clean(approved: [ApprovedItem], answering answers: RequestAnswer, options: ScanOptions, stop: ProcessInterrupt?,
+                      mayStart: @escaping @Sendable () async -> Bool,
                       progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
+        guard await mayStart() else { throw ScannerError.notStarted }
         let result = try await clean(ids: approved.map(\.id), options: options, stop: stop, progress: progress)
         let removed = Set(result.removed.map(\.id))
-        for i in cleanedRecords.indices where removed.contains(cleanedRecords[i].itemID) { cleanedRecords[i].agent = agent }
+        for i in cleanedRecords.indices where removed.contains(cleanedRecords[i].itemID) {
+            cleanedRecords[i].agent = answers.agent
+            cleanedRecords[i].request = .init(answers, approved: approved.count)
+        }
         return result
     }
 

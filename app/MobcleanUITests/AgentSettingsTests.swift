@@ -88,6 +88,78 @@ final class AgentSettingsTests: XCTestCase {
         el(app, "agents.status.my-cursor").waitToAppear()
     }
 
+    /// Scrolls the pane until the element can be clicked.
+    @MainActor
+    private func reach(_ id: String, _ app: XCUIApplication) -> XCUIElement {
+        let element = el(app, id).waitToAppear()
+        let pane = app.scrollViews.containing(.any, identifier: id).firstMatch
+        for _ in 0..<10 where !element.isHittable { pane.scroll(byDeltaX: 0, deltaY: -120) }
+        return element
+    }
+
+    /// "Remove without asking": it takes the confirmation to turn it on, safe items then go
+    /// by themselves, and the one for review waits unticked.
+    @MainActor
+    func testRemoveWithoutAsking() {
+        // The request arrives once the setting is on, and never before.
+        let app = launch(["MOBCLEAN_FIXTURE_REQUESTS": AppHarness.fixturesRoot.appendingPathComponent("agents/mixed.json").path])
+        defer { app.terminate() }
+        openAgents(app)
+        let picker = reach("agents.withoutAsking", app)
+        picker.click()
+        app.menuItems["Remove without asking"].waitToAppear().click()
+        el(app, "agents.withoutAsking.sheet").waitToAppear()
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(el(app, "agents.withoutAsking.sheet").waitForNonExistence(timeout: 5))
+        XCTAssertEqual(picker.value as? String, "Ask me every time")
+        XCTAssertFalse(el(app, "agent.sidebar").exists)
+
+        picker.click()
+        app.menuItems["Remove without asking"].waitToAppear().click()
+        el(app, "agents.withoutAsking.confirm").waitToAppear().click()
+        el(app, "agent.sidebar").waitToAppear(timeout: 20)
+        XCTAssertEqual(picker.value as? String, "Remove without asking")
+        app.typeKey("w", modifierFlags: .command)
+        el(app, "agent.sidebar.review").waitToAppear().click()
+        el(app, "agent.wentAlone").waitToAppear(timeout: 20)
+        XCTAssertEqual(el(app, "agent.check.wt-mac-app-sandbox").value as? Int, 0)
+        XCTAssertFalse(el(app, "agent.check.wt-shared-strings").exists)
+        el(app, "agent.sheet.deny").click()
+        el(app, "agent.sheet.over").waitToAppear()
+
+        // History has both parts, and only under the agents' filter.
+        el(app, "agent.sheet.history").click()
+        el(app, "main.history").waitToAppear()
+        XCTAssertTrue(app.staticTexts["Claude Code removed 2 items without asking, as you chose in Settings"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.shows("Claude Code asked for 1 worktree · you didn’t allow it"))
+        app.radioButtons["By me"].click()
+        XCTAssertTrue(app.staticTexts["Claude Code removed 2 items without asking, as you chose in Settings"].waitForNonExistence(timeout: 5))
+        el(app, "sidebar.worktrees").click()
+        el(app, "row.wt-mac-app-sandbox").waitToAppear()
+        XCTAssertFalse(el(app, "row.wt-shared-strings").exists)
+    }
+
+    @MainActor
+    func testShowWhatAgentsDid() {
+        let home = AppHarness.fixturesRoot.appendingPathComponent("agents-home").path
+        let app = AppHarness.launch(fixture: "agents-history", extraEnvironment: ["MOBCLEAN_FIXTURE_AGENTS_HOME": home])
+        defer { app.terminate() }
+        el(app, "sidebar.history").waitToAppear(timeout: 30)
+        openAgents(app)
+        reach("agents.history", app).click()
+        el(app, "main.history").waitToAppear()
+        XCTAssertTrue(app.staticTexts["Claude Code asked · you approved 4 of 5"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.shows("Codex asked for 1 worktree · the request expired"))
+        XCTAssertTrue(app.shows("Agents freed 34.8 GB: 21.0 GB you approved, 13.8 GB without asking"))
+        XCTAssertFalse(app.shows("900 MB"))
+        app.radioButtons["By me"].click()
+        XCTAssertTrue(app.staticTexts["Claude Code asked · you approved 4 of 5"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.shows("900 MB"))
+        app.radioButtons["Everything"].click()
+        XCTAssertTrue(app.staticTexts["Claude Code asked · you approved 4 of 5"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.shows("900 MB"))
+    }
+
     /// With notifications off, the pane says so.
     @MainActor
     func testNotificationsThatAreOff() {

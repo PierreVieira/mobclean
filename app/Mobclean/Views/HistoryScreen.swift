@@ -6,51 +6,52 @@ import SwiftUI
 /// devices.
 struct HistoryScreen: View {
     @Environment(AppModel.self) private var model
-    @State private var onlyBackups = false
-    @State private var expanded: Set<Date> = []
+    @State private var expanded: Set<String> = []
 
     var body: some View {
-        let all = model.historyGroups
-        let groups = onlyBackups ? all.filter(\.canRestore) : all
-        let backups = all.reduce(0) { $0 + $1.openBackups.count }
+        @Bindable var model = model
+        let entries = model.shownHistory
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("History").font(.title.bold())
-                        Group {
-                            if model.branchesDeleted > 0 {
-                                Text(verbatim: appString("\(ByteFormat.string(model.freedWithMobclean)) freed and \(model.branchesDeleted) branches deleted since you installed mobclean")
-                                     + (backups > 0 ? " · " + appString("\(backups) backups of uncommitted work") : ""))
-                            } else {
-                                Text("\(ByteFormat.string(model.freedWithMobclean)) freed since you installed mobclean · \(backups) backups of uncommitted work")
-                            }
-                        }
-                        .foregroundStyle(.secondary)
+                        Text(verbatim: summary).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("history.summary")
                     }
                     Spacer()
-                    Picker("Show", selection: $onlyBackups) {
-                        Text("All cleans").tag(false)
-                        Text("With backups").tag(true)
+                    Toggle("With backups", isOn: $model.historyOnlyBackups).toggleStyle(.checkbox)
+                        .accessibilityIdentifier("history.backups")
+                    Picker("Show", selection: $model.historyFilter) {
+                        Text("Everything").tag(HistoryFilter.everything)
+                        Text("By me").tag(HistoryFilter.mine)
+                        Text("By agents").tag(HistoryFilter.agents)
                     }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                     .accessibilityIdentifier("history.filter")
                 }
                 if let restored = model.restoredBranch { RestoredBranchBanner(result: restored) }
-                if groups.isEmpty {
-                    Text("Nothing removed yet.").foregroundStyle(.secondary)
+                if entries.isEmpty {
+                    Text(nothing).foregroundStyle(.secondary)
                 } else {
                     VStack(spacing: 0) {
-                        ForEach(groups) { group in
-                            // Open at first when something in it can be brought back.
-                            let opensItself = group.canRestore || !group.devices.isEmpty
-                            GroupRow(group: group, expanded: Binding(
-                                get: { expanded.contains(group.id) != opensItself },
-                                set: { on in if on != opensItself { expanded.insert(group.id) } else { expanded.remove(group.id) } }))
-                            if group.id != groups.last?.id { Divider() }
+                        ForEach(entries) { entry in
+                            switch entry {
+                            case .clean(let group):
+                                // Open at first when something in it can be brought back.
+                                let opensItself = group.canRestore || !group.devices.isEmpty
+                                GroupRow(group: group, expanded: Binding(
+                                    get: { expanded.contains(group.id) != opensItself },
+                                    set: { on in if on != opensItself { expanded.insert(group.id) } else { expanded.remove(group.id) } }))
+                            case .nothingRemoved(let record), .broughtBack(let record): AgentRecordRow(record: record)
+                            }
+                            if entry.id != entries.last?.id { Divider() }
                         }
                     }
                     .overlay(RoundedRectangle(cornerRadius: 16).stroke(.separator))
+                }
+                if model.historyFilter == .agents {
+                    Text("Scans by agents are not listed here, because they change nothing.").font(.caption).foregroundStyle(.secondary)
                 }
                 Text("Worktrees with unsaved work are backed up under refs/mobclean before they go, and kept until you delete them. Emulators and simulators are not: they can be made again, empty, with the same settings.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -69,10 +70,75 @@ struct HistoryScreen: View {
             HistorySheet().frame(width: 500)
         }
     }
+
+    private var nothing: LocalizedStringKey {
+        switch model.historyFilter {
+        case .everything: "Nothing removed yet."
+        case .mine: "You haven’t removed anything yet."
+        case .agents: "No agent has asked to remove anything yet."
+        }
+    }
+
+    /// What was freed, by whom the filter shows.
+    private var summary: String {
+        let agents = model.agentsFreed
+        if model.historyFilter == .agents {
+            return appString("Agents freed \(ByteFormat.string(agents.total)): \(ByteFormat.string(agents.approved)) you approved, \(ByteFormat.string(agents.withoutAsking)) without asking")
+        }
+        if model.historyFilter == .mine {
+            return appString("You freed \(ByteFormat.string(model.freedWithMobclean - agents.total)) since you installed mobclean")
+        }
+        let backups = model.historyGroups.reduce(0) { $0 + $1.openBackups.count }
+        guard model.branchesDeleted > 0 else {
+            return appString("\(ByteFormat.string(model.freedWithMobclean)) freed since you installed mobclean · \(backups) backups of uncommitted work")
+        }
+        return appString("\(ByteFormat.string(model.freedWithMobclean)) freed and \(model.branchesDeleted) branches deleted since you installed mobclean")
+            + (backups > 0 ? " · " + appString("\(backups) backups of uncommitted work") : "")
+    }
+}
+
+/// When it happened, in the first column of the list.
+private struct RowTime: View {
+    let time: Date
+
+    var body: some View {
+        Text(time, format: .dateTime.month(.abbreviated).day().hour().minute())
+            .font(.caption).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
+    }
+}
+
+/// Something an agent asked for that removed nothing: denied, expired, or brought back.
+private struct AgentRecordRow: View {
+    @Environment(AppEnvironment.self) private var app: AppEnvironment?
+    let record: HistoryRecord
+
+    var body: some View {
+        let agent = AgentHistoryText.name(record.agent ?? "", app?.agents?.store)
+        let isBack = record.event == .restored || record.event == .recreated
+        HStack(spacing: 12) {
+            // Under the arrows of the lines that open.
+            Image(systemName: "chevron.right").hidden().accessibilityHidden(true)
+            RowTime(time: record.time)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: isBack ? appString("\(record.name.onOneLine) is back") : appString("Nothing removed")).fontWeight(.semibold)
+                Text(verbatim: isBack ? broughtBack(agent) : AgentHistoryText.refused(record, agent: agent)).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if isBack { Text(verbatim: "—").foregroundStyle(.secondary).accessibilityHidden(true) } else { Bytes(0).fontWeight(.bold).foregroundStyle(Color.accentColor) }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("history.\(record.event.rawValue).\(record.itemID)")
+    }
+
+    private func broughtBack(_ agent: String) -> String {
+        record.event == .restored ? appString("\(agent) asked to restore it · you approved") : appString("\(agent) asked to recreate it · you approved")
+    }
 }
 
 private struct GroupRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppEnvironment.self) private var app: AppEnvironment?
     let group: HistoryGroup
     @Binding var expanded: Bool
     @State private var showAll = false
@@ -85,9 +151,15 @@ private struct GroupRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(expanded ? "Hide items" : "Show items"))
-                Text(group.time, format: .dateTime.month(.abbreviated).day().hour().minute())
-                    .font(.caption).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
-                Text(title).fontWeight(group.backups.isEmpty && group.devices.isEmpty && !group.isBranches ? .regular : .semibold)
+                RowTime(time: group.time)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).fontWeight(group.backups.isEmpty && group.devices.isEmpty && !group.isBranches && group.agent == nil ? .regular : .semibold)
+                    if let agent = group.agent {
+                        Text(verbatim: AgentHistoryText.approval(group.request, count: group.removed.count, agent: AgentHistoryText.name(agent, app?.agents?.store)))
+                            .font(.caption).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("history.agent.\(agent)")
+                    }
+                }
                 Spacer()
                 if !group.openBackups.isEmpty {
                     Text(group.openBackups.count == 1 ? "1 BACKUP" : "\(group.openBackups.count) BACKUPS").font(.caption2.weight(.bold))

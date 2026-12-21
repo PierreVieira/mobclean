@@ -34,6 +34,7 @@ struct AppDelegateTests {
         #expect(NotificationClicks.request(notification: "agent-request.req-1", action: "review") == "req-1")
         #expect(NotificationClicks.request(notification: "agent-request.req-1", action: "not-now") == nil)
         #expect(NotificationClicks.request(notification: "agent-request.req-1", action: UNNotificationDismissActionIdentifier) == nil)
+        #expect(NotificationClicks.request(notification: "agent-removed.req-1", action: UNNotificationDefaultActionIdentifier) == "req-1")
         #expect(NotificationClicks.request(notification: "low-space", action: UNNotificationDefaultActionIdentifier) == nil)
     }
 }

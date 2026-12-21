@@ -127,6 +127,9 @@ func main() {
 	var match string
 	var ids []string
 	var agent *string
+	var requestID string
+	var asked int
+	var withoutAsking bool
 	fs := flag.NewFlagSet("mobclean", flag.ContinueOnError)
 	fs.Var((*listFlag)(&opts.Repos), "repo", "git repository to scan (repeatable; default: the one you are in)")
 	fs.Var((*listFlag)(&opts.ScanDirs), "scan-dir", "scan every git repository directly inside this folder (repeatable)")
@@ -151,6 +154,9 @@ func main() {
 	fs.Var((*listFlag)(&ids), "id", "clean: remove exactly this item, by the id a scan printed, REVIEW ones too (repeatable); for a branch, ID@COMMIT skips it when it is no longer at that commit; ID=VERDICT:REASON_CODE (or ID@COMMIT=...) skips it when its verdict or reason is no longer that one")
 	fs.Func("agent", "clean: the agent connection that asked, such as claude-code, for the history; every --id must then say what was approved (ID=VERDICT:REASON_CODE)",
 		func(v string) error { agent = &v; return nil })
+	fs.StringVar(&requestID, "request", "", "clean: the request of --agent this answers, for the history (req-...)")
+	fs.IntVar(&asked, "asked", 0, "clean: how many items of --request the user was asked about")
+	fs.BoolVar(&withoutAsking, "without-asking", false, "clean: --request goes without asking, as the user chose in the app; REMOVE items only")
 	fs.Usage = func() {
 		fmt.Fprint(os.Stderr, usage)
 		fs.PrintDefaults()
@@ -173,10 +179,16 @@ func main() {
 	switch {
 	case agent != nil && cmd != "clean":
 		usageError(false, "--agent only goes with clean")
+	case (requestID != "" || asked != 0 || withoutAsking) && cmd != "clean":
+		usageError(false, "--request, --asked and --without-asking only go with clean")
 	case len(ids) > 0 && cmd != "clean":
 		usageError(false, "--id only goes with clean")
 	}
 	named, err := scan.ParseTargets(ids, agent)
+	if err != nil {
+		usageError(wantsJSON, err.Error())
+	}
+	request, err := scan.NewAgentRequest(requestID, asked, withoutAsking, agent, named)
 	if err != nil {
 		usageError(wantsJSON, err.Error())
 	}
@@ -214,7 +226,7 @@ func main() {
 		// Why: only the named items are shown and removed, so only they are measured.
 		targets, skipped := scan.Select(items, named, includeReview)
 		if agent != nil {
-			scan.SetAgent(targets, *agent)
+			scan.SetAgent(targets, *agent, request)
 		}
 		scan.Measure(targets, opts.Progress)
 		if asJSON {
@@ -412,7 +424,7 @@ func history(asJSON bool) int {
 		}
 		fmt.Printf("%s  %-8s %s  (%s, id %s)\n", r.Time.Local().Format("2006-01-02 15:04"), report.HumanBytes(r.Bytes), r.Name, r.Category, r.ID)
 		if r.Agent != "" {
-			fmt.Printf("    asked by %s\n", r.Agent)
+			fmt.Printf("    asked by %s%s\n", r.Agent, howApproved(r.Request))
 		}
 		if r.Category == scan.CatBranch {
 			at := fmt.Sprintf("    was at %s in %s", scan.ShortHash(r.Head), r.Repo)
@@ -439,6 +451,19 @@ func history(asJSON bool) int {
 		fmt.Printf("\nHistory file: %s\n", path)
 	}
 	return 0
+}
+
+// howApproved says how an agent's request was answered, after "asked by NAME".
+func howApproved(r *scan.AgentRequest) string {
+	switch {
+	case r == nil:
+		return ""
+	case r.WithoutAsking:
+		return ", removed without asking, as you chose in the app"
+	case r.Asked == 0:
+		return ""
+	}
+	return fmt.Sprintf("; you approved %d of %d", r.Approved, r.Asked)
 }
 
 // cleanJSON removes the targets and prints one JSON object.

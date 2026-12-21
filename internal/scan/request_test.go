@@ -44,6 +44,43 @@ func TestRequestRecords(t *testing.T) {
 	}
 }
 
+func TestAgentRequestOfAClean(t *testing.T) {
+	agent := "codex"
+	of := func(args ...string) []Target {
+		ts, err := ParseTargets(args, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ts
+	}
+	safe, risky := of("aaaaaaaaaaaa=REMOVE:pr_merged", "bbbbbbbbbbbb=REMOVE:pr_merged"), of("aaaaaaaaaaaa=REMOVE:pr_merged", "cccccccccccc=REVIEW:no_pr")
+	const id = "req-01234567"
+	if r, err := NewAgentRequest("", 0, false, &agent, safe); r != nil || err != nil {
+		t.Errorf("nothing said: %+v %v", r, err)
+	}
+	if r, err := NewAgentRequest(id, 5, false, &agent, risky); err != nil || *r != (AgentRequest{ID: id, Asked: 5, Approved: 2}) {
+		t.Errorf("%+v %v", r, err)
+	}
+	if r, err := NewAgentRequest(id, 0, true, &agent, safe); err != nil || *r != (AgentRequest{ID: id, WithoutAsking: true}) {
+		t.Errorf("%+v %v", r, err)
+	}
+	for name, bad := range map[string]func() (*AgentRequest, error){
+		"an item for review without asking": func() (*AgentRequest, error) { return NewAgentRequest(id, 0, true, &agent, risky) },
+		"no approval without asking":        func() (*AgentRequest, error) { return NewAgentRequest(id, 0, true, &agent, of("aaaaaaaaaaaa")) },
+		"both":                              func() (*AgentRequest, error) { return NewAgentRequest(id, 2, true, &agent, safe) },
+		"no agent":                          func() (*AgentRequest, error) { return NewAgentRequest(id, 2, false, nil, safe) },
+		"no request":                        func() (*AgentRequest, error) { return NewAgentRequest("", 2, false, &agent, safe) },
+		"an item's id":                      func() (*AgentRequest, error) { return NewAgentRequest("aaaaaaaaaaaa", 2, false, &agent, safe) },
+		"fewer asked than approved":         func() (*AgentRequest, error) { return NewAgentRequest(id, 1, false, &agent, safe) },
+		"how many asked is missing":         func() (*AgentRequest, error) { return NewAgentRequest(id, 0, false, &agent, safe) },
+		"too many":                          func() (*AgentRequest, error) { return NewAgentRequest(id, 201, false, &agent, safe) },
+	} {
+		if r, err := bad(); err == nil {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+}
+
 func TestBadRequestRecords(t *testing.T) {
 	const good = `{"event":"expired","id":"req-01234567","agent":"codex","items":[{"id":"aaaaaaaaaaaa"}]}`
 	if _, err := ParseRequest(good); err != nil {
