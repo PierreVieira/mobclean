@@ -47,6 +47,23 @@ An entry has the `command`, `/Applications/mobclean.app/Contents/Helpers/mobclea
 agent": the user gives it a name and an id, and edits its settings. So does an agent whose settings are
 somewhere else, with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`: the app only looks in the places above.
 
+By hand, with the app in Applications, that is, for an agent with JSON settings:
+
+```json
+{
+  "mcpServers": {
+    "mobclean": {
+      "command": "/Applications/mobclean.app/Contents/Helpers/mobclean",
+      "args": ["mcp", "--agent", "my-agent"]
+    }
+  }
+}
+```
+
+The id has to be one connected in Settings > Agents, or every tool refuses the agent. The same goes for
+`"command": "mobclean"` when that is Homebrew's link to the app. Without `--agent`, or with the command
+installed without the app, there is nothing to connect, and the agent only reads.
+
 Sessions already open see the server after a restart. The Code tab of Claude Desktop reads both Claude
 files, so with both connected it can show mobclean twice.
 
@@ -169,7 +186,8 @@ simulator. They work like `clean`, with these differences:
 
 - They **always ask the user**, whatever the setting for safe items says.
 - They take the id of one removal in the history, and nothing about where it goes or under what name.
-  The app looks it up and shows what the history says.
+  The app looks it up and shows what the history says. When several removals have the same id, it takes
+  the newest one not brought back yet.
 - What is there now is never replaced. With the folder, the branch or a device of that name in the way,
   the request fails and nothing changes; the user can pick another folder or name in the app's History.
 - While the app works, `status` is `restoring`. When `done`, the item's `outcome` is `restored` or
@@ -199,3 +217,16 @@ Worktrees and branches are then compared with what was last fetched, so a verdic
 command's and the app's, which fetch first. An old copy of the default branch makes merged work look
 unmerged (REVIEW). An old copy of a deleted branch can hide commits pushed after the merge (REMOVE,
 where a scan after a fetch says REVIEW). Whatever removes an item has to scan again, with a fetch; `clean` does.
+
+## What to know before connecting an agent
+
+- **What it reads can leave the Mac.** Scans and the history have names, paths, branches and pull
+  requests, and the history has what other agents asked for too. The agent gets them without mobclean
+  asking, and can send them to the company that runs its model. mobclean itself sends them nowhere.
+- **The user's approval only covers these tools.** So does "Remove without asking", the setting in
+  Settings > Agents, off by default, that lets safe items go without a question. An agent that can run commands
+  can run `mobclean clean --yes` or delete the files itself. What limits that is the agent's own
+  permissions. See [what this does not protect from](agent-socket.md#what-this-does-not-protect-from).
+- **What the app keeps**: the requests in the [history](cli-json.md#history---json), denied and expired
+  ones included, and the [copies of the agents' settings](#connecting-an-agent), which disconnecting
+  doesn't delete. `mobclean privacy` says how to erase each.

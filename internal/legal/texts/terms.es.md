@@ -1,12 +1,12 @@
 ---
 title: Términos de uso
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 > **En resumen**
 >
 > - mobclean es gratis y de código abierto, bajo la licencia MIT.
-> - Borra archivos de tu Mac. Tú eliges lo que se va, así que mira la lista antes de limpiar.
+> - Borra archivos de tu Mac. Tú eliges lo que se va, así que mira la lista antes de limpiar. Los agentes de IA solo quitan elementos seguros sin preguntar si se lo permites.
 > - El trabajo sin commit de un worktree se guarda antes. Los emuladores y simuladores no tienen copia de seguridad.
 > - Viene sin garantía.
 
@@ -20,7 +20,7 @@ El código está bajo la [licencia MIT](https://github.com/PierreVieira/mobclean
 
 ## Lo que hace mobclean {#service}
 
-mobclean lista lo que los agentes de código y las herramientas de desarrollo dejaron en tu Mac, dice qué haría con cada elemento y por qué, y quita lo que confirmas.
+mobclean lista lo que los agentes de código y las herramientas de desarrollo dejaron en tu Mac, dice qué haría con cada elemento y por qué, y quita lo que confirmas. En la app, también puedes dejar que los agentes de IA que conectaste quiten elementos seguros sin preguntarte cada vez. Está desactivado hasta que lo actives.
 
 - **Quitar:** el trabajo está fusionado, enviado o se puede rehacer.
 - **Revisar:** quitarlo puede perder algo. Solo se va si tú lo eliges.
@@ -32,13 +32,13 @@ mobclean lista lo que los agentes de código y las herramientas de desarrollo de
 
 ## Tu parte {#you}
 
-- Mira la lista antes de confirmar, sobre todo los elementos por revisar y cuando uses opciones que saltan la pregunta, como `--yes`.
+- Mira la lista antes de confirmar, sobre todo los elementos por revisar y cuando uses opciones que saltan la pregunta, como `--yes`. Con “Quitar sin preguntar” activado en la app, los elementos seguros se quitan antes de que veas una lista.
 - Ten una copia de seguridad de lo que no puedes perder.
 - Úsalo solo en Macs, repositorios y cuentas que tengas permiso para usar.
 
 ## Otros servicios {#others}
 
-mobclean trabaja con herramientas que no son nuestras, como git, GitHub, Xcode, Android Studio, Gradle y Homebrew. A cada una se le aplican sus propios términos, y un cambio en alguna puede hacer que parte de mobclean deje de funcionar. Los nombres son de sus dueños, y ninguno de ellos patrocina mobclean.
+mobclean trabaja con herramientas que no son nuestras, como git, GitHub, Xcode, Android Studio, Gradle, Homebrew y los agentes de IA que conectas. A cada una se le aplican sus propios términos, y un cambio en alguna puede hacer que parte de mobclean deje de funcionar. Los nombres son de sus dueños, y ninguno de ellos patrocina mobclean.
 
 ## Sin garantía {#liability}
 
