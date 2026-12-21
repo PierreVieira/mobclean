@@ -1,0 +1,11 @@
+{
+  "groups" : [
+    {
+      "layers" : [ { "glass" : false, "image-name" : "logo.svg", "name" : "logo" } ],
+      "shadow" : { "kind" : "none", "opacity" : 0.5 },
+      "specular" : false,
+      "translucency" : { "enabled" : false, "value" : 0.5 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

@@ -12,12 +12,12 @@ remove on its own.
 | `MobcleanKit/` | Everything that is not a view: the `ScannerClient` protocol and its CLI and fixture implementations, decoding, formatting, view models. Covered by the coverage gate. |
 | `MobcleanKit/Agents/` | What AI agents ask: the socket (`docs/agent-socket.md`), who may use it, and the requests with their approval. |
 | `Mobclean/` | The app: SwiftUI views and assets. |
+| `Mobclean/AppIcon.icon` | The app icon, for Icon Composer: the site's logo, full-bleed. The system cuts its shape. |
 | `MobcleanKitTests/` | Unit tests, with Swift Testing. |
 | `MobcleanUITests/` | End-to-end tests, with XCUITest, on fixtures. |
 | `MobcleanViewTests/` | Tests hosted in the app: plural strings, the app delegate, and off-screen renders of the screens to PNG files, to compare them with the design canvas. |
 | `Fixtures/` | JSON shaped like the CLI's output (see `docs/cli-json.md`), one folder per scenario. |
 | `scripts/coverage-gate.sh` | Fails under 80% line coverage of `MobcleanKit`, measured with `xccov`. |
-| `scripts/app-icon.sh` | Draws the app icon, the site's logo (`AppLogo`), into the asset catalog. Run it again when the logo changes. |
 
 ## Why XcodeGen
 
