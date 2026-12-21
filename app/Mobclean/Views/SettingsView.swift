@@ -42,7 +42,7 @@ private struct GeneralPane: View {
                     .accessibilityIdentifier("settings.menuBar")
                 Toggle("Open at login", isOn: $prefs.openAtLogin)
                 Picker(selection: $prefs.menuBarIcon) {
-                    Label("Logo", systemImage: "bubbles.and.sparkles").tag(MenuBarIcon.logo)
+                    Label { Text("Logo") } icon: { Image(nsImage: AppGlyph.idleImage) }.tag(MenuBarIcon.logo)
                     Label("Disk ring", systemImage: "circle.dotted").tag(MenuBarIcon.diskRing)
                 } label: {
                     Text("Menu bar icon")

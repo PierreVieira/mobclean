@@ -13843,22 +13843,6 @@
         }
       }
     },
-    "m": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "m"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "m"
-          }
-        }
-      }
-    },
     "macOS frees some space\na few seconds after": {
       "localizations": {
         "es": {
