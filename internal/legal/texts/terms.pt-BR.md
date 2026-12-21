@@ -1,6 +1,6 @@
 ---
 title: Termos de uso
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 > **Em resumo**
@@ -20,7 +20,7 @@ O código está sob a [licença MIT](https://github.com/PierreVieira/mobclean/bl
 
 ## O que o mobclean faz {#service}
 
-O mobclean lista o que agentes de código e ferramentas de desenvolvimento deixaram no seu Mac, diz o que faria com cada item e por quê, e remove o que você confirma.
+O mobclean lista o que agentes de código e ferramentas de desenvolvimento deixaram no seu Mac, diz o que faria com cada item e por quê, e remove o que você confirma. No app, você também pode deixar os agentes de IA que conectou removerem itens seguros sem perguntar a cada vez. Isso fica desligado até você ligar.
 
 - **Remover:** o trabalho foi mesclado, enviado ou pode ser refeito.
 - **Revisar:** remover pode perder algo. Só sai se você escolher.
@@ -32,7 +32,7 @@ O mobclean lista o que agentes de código e ferramentas de desenvolvimento deixa
 
 ## A sua parte {#you}
 
-- Olhe a lista antes de confirmar, principalmente os itens para revisar e quando usar opções que pulam a pergunta, como `--yes`.
+- Olhe a lista antes de confirmar, principalmente os itens para revisar e quando usar opções que pulam a pergunta, como `--yes`. Com “Remover sem perguntar” ligado no app, os itens seguros saem antes de você ver uma lista.
 - Tenha backup do que você não pode perder.
 - Use só em Macs, repositórios e contas que você tem permissão para usar.
 

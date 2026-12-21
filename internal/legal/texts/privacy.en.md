@@ -1,12 +1,13 @@
 ---
 title: Privacy policy
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 > **In short**
 >
 > - The app and the command work on your Mac. They send us nothing: no usage data, no crash reports, no list of what you have.
 > - They talk to GitHub, with your own sign-in, to learn which pull requests merged and to look for updates.
+> - If you connect an AI agent, it can read what mobclean finds and what it did. That can go to the company that runs the agent's model.
 > - This site counts visits without cookies.
 > - mobclean is open source, so you can check all of this in the code.
 
@@ -16,9 +17,11 @@ mobclean is a free, open source tool by **PI Software LTDA** (Quartel Enterprise
 
 ## What stays on your Mac {#mac}
 
-To find what can go, mobclean reads your project folders, git worktrees, emulators, simulators, build caches and the list of running processes. The results stay on your Mac. So does what it saves:
+To find what can go, mobclean reads your project folders, git worktrees, emulators, simulators, build caches and the list of running processes. The results stay on your Mac, and so does what it saves. The one exception is what an [AI agent you connect](/privacy#agents) reads.
 
-- **History:** what each clean removed, in `~/Library/Application Support/mobclean`.
+mobclean saves:
+
+- **History:** what each clean removed, what was brought back and what AI agents asked for, in `~/Library/Application Support/mobclean`.
 - **Saved work:** uncommitted changes of a worktree it removed, as a commit in your own repository, under `refs/mobclean`.
 - **Settings** of the app, such as your project folders.
 - **GitHub token**, only if you sign in with the browser: in your Mac's Keychain.
@@ -31,6 +34,18 @@ To find what can go, mobclean reads your project folders, git worktrees, emulato
 - **These texts:** when you open this policy or the terms in the app or the command, it asks mobclean.app for the current version. Offline, it shows the last version it downloaded, or the one it came with.
 
 GitHub handles those requests under its own privacy statement, and each git host under its own. We don't see them. mobclean.app sees only what any website sees in a request, described next.
+
+## AI agents you connect {#agents}
+
+AI agents, such as Claude Code, can use mobclean through a server that runs on your Mac, `mobclean mcp`. mobclean connects none on its own: you do it, in the app's Settings > Agents or in the agent's own settings. The server opens no network port, and mobclean still sends us nothing.
+
+- **What an agent can read:** the results of its scans, with names, paths, branches, pull requests, sizes and reasons, and the whole history, with what other agents asked for. mobclean doesn't ask you each time.
+- **Where that can go:** to the company that runs the agent's model, under that company's privacy policy. We don't see it and don't control it. The same goes for an agent that runs the `mobclean` command by itself.
+- **Settings the app edits:** when you connect, update or disconnect an agent in the app, it changes only mobclean's lines in that agent's settings, and it shows you the lines before it adds them. The files are `~/.claude.json` (Claude Code), `~/.codex/config.toml` (Codex), `~/.gemini/config/mcp_config.json` (Antigravity) and `~/Library/Application Support/Claude/claude_desktop_config.json` (Claude Desktop). The app reads one when you ask to connect its agent and, while that agent is connected, when you open Settings > Agents.
+- **Copies of those settings:** before it changes one of those files, the app saves a copy in `agent-settings-copies`, in mobclean's folder. A copy can hold keys that were in the file, so only your user on the Mac can read it. The app keeps the newest 5 of each agent, even after you disconnect it.
+- **List of agents:** the agents you connected and your project folders, in `agents.json`, in the same folder.
+- **Requests:** when an agent asks to remove something or bring it back, the history keeps which agent it was, how many items you were asked about and approved, and what went without asking. If you deny the request or don't answer in time, it keeps that too, with the names, paths and sizes of the items.
+- **Remove without asking:** off by default. If you turn it on, connected agents can remove items that are safe to remove without asking you each time. Items for review, and bringing something back, always wait for you. The choice is only in the app's settings, and no tool mobclean gives an agent can change it. It doesn't limit an agent that can run commands on your Mac.
 
 ## This website {#site}
 
@@ -49,7 +64,14 @@ We rely on legitimate interest (LGPD, art. 7, IX) and, for requests about your d
 
 ## How to erase it {#erase}
 
-Deleting the app and the folder `~/Library/Application Support/mobclean` erases the history. The app's settings let you stop using the GitHub sign-in, and you can revoke it on GitHub at any time. The work saved under `refs/mobclean` is in your repositories and is yours to delete. To erase the site's choices, clear its data in your browser.
+Disconnect your agents in Settings > Agents first, so the app takes its lines out of their settings. If you set one up by hand, take them out yourself. Then deleting the app and the folder `~/Library/Application Support/mobclean` erases the history, the list of agents and the copies of their settings. To erase only a part:
+
+- **History:** delete `history.jsonl` in that folder. The agents' requests go with it, and mobclean can no longer restore or recreate what it removed before.
+- **Copies of agents' settings:** delete `agent-settings-copies` in that folder. Disconnecting an agent doesn't delete them.
+- **Remove without asking:** turn it off in Settings > Agents. To erase all of the app's settings, quit it and run `defaults delete io.github.pierrevieira.mobclean` in Terminal.
+- **What an agent already read:** mobclean can't erase it. Ask the company that runs the agent's model.
+
+The app's settings let you stop using the GitHub sign-in, and you can revoke it on GitHub at any time. The work saved under `refs/mobclean` is in your repositories and is yours to delete. To erase the site's choices, clear its data in your browser.
 
 ## Your rights {#rights}
 

@@ -48,6 +48,23 @@ An entry has the `command`, `/Applications/mobclean.app/Contents/Helpers/mobclea
 agent": the user gives it a name and an id, and edits its settings. So does an agent whose settings are
 somewhere else, with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`: the app only looks in the places above.
 
+By hand, with the app in Applications, that is, for an agent with JSON settings:
+
+```json
+{
+  "mcpServers": {
+    "mobclean": {
+      "command": "/Applications/mobclean.app/Contents/Helpers/mobclean",
+      "args": ["mcp", "--agent", "my-agent"]
+    }
+  }
+}
+```
+
+The id has to be one the app knows, or every tool refuses the agent. Without `--agent`, or with the
+command alone (`"command": "mobclean"`, or its whole path where the agent doesn't use your `PATH`), there
+is nothing to connect in the app, and the agent only reads.
+
 Sessions already open see the server after a restart. The Code tab of Claude Desktop reads both Claude
 files, so with both connected it can show mobclean twice.
 
@@ -168,3 +185,15 @@ Worktrees and branches are then compared with what was last fetched, so a verdic
 command's and the app's, which fetch first. An old copy of the default branch makes merged work look
 unmerged (REVIEW). An old copy of a deleted branch can hide commits pushed after the merge (REMOVE,
 where a scan after a fetch says REVIEW). Whatever removes an item has to scan again, with a fetch; `clean` does.
+
+## What to know before connecting an agent
+
+- **What it reads can leave the Mac.** Scans and the history have names, paths, branches and pull
+  requests, and the history has what other agents asked for too. The agent gets them without mobclean
+  asking, and can send them to the company that runs its model. mobclean itself sends them nowhere.
+- **The approval, and "Remove without asking", only cover these tools.** An agent that can run commands
+  can run `mobclean clean --yes` or delete the files itself. What limits that is the agent's own
+  permissions. See [what this does not protect from](agent-socket.md#what-this-does-not-protect-from).
+- **What the app keeps**: the requests in the [history](cli-json.md#history---json), denied and expired
+  ones included, and the [copies of the agents' settings](#connecting-an-agent), which disconnecting
+  doesn't delete. `mobclean privacy` says how to erase each.

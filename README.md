@@ -6,7 +6,7 @@
 Free the disk that AI coding agents fill on a mobile developer's Mac, with a Mac app or from Terminal.
 See it work at **[mobclean.app](https://mobclean.app)**, in English, Brazilian Portuguese and Spanish.
 
-Agents such as Claude Code, Codex, Cursor and Antigravity work in a git worktree per task. On a
+Agents such as Claude Code, Codex, Grok Build and Antigravity can work in a git worktree per task. On a
 mobile project each of those tasks also leaves its own build output, sometimes an Android
 emulator or an iOS simulator, and Xcode DerivedData behind. Repeat that a few dozen times and the
 disk is full. mobclean removes what is **provably** safe to remove, and shows you the rest.
@@ -267,31 +267,37 @@ for the image and profile only). `history --json` records carry `event`: `remove
 
 ## MCP server
 
-`mobclean mcp` lets an AI agent see what mobclean would remove, over
-[MCP](https://modelcontextprotocol.io) on stdin and stdout. It opens no network port, needs no account,
-and removes nothing by itself.
+`mobclean mcp` lets an AI agent see what mobclean would remove and, with the Mac app, ask you to remove
+it, over [MCP](https://modelcontextprotocol.io). It opens no network port, needs no account, and removes
+nothing by itself.
+
+In the app, Settings > Agents finds Claude Code, Codex, Antigravity and Claude Desktop, shows the lines it
+will add to their settings, and adds them when you say so. For any other agent, "Another agent" gives you
+the command to add yourself. With the command alone, add it to the agent by hand:
 
 ```bash
 claude mcp add --scope user mobclean -- mobclean mcp --agent claude-code
 ```
 
-The agent gets four tools: `scan`, `scan_status` (a scan that takes over 45 seconds, or the next page of
-a long one), `explain_item` and `history`.
+| Tools | What they do | Who decides |
+| --- | --- | --- |
+| `scan`, `scan_status`, `explain_item`, `history` | Only read | mobclean doesn't ask |
+| `clean` (with the app) | Asks to remove items a scan listed | You, in the app |
+| `restore`, `recreate` (with the app) | Asks to bring back something from the history | Always you, in the app |
+| `request_status` (with the app) | Says how a request is going | mobclean doesn't ask |
 
-With the Mac app, whose command Homebrew's cask puts on the `PATH`, two things change. The agent has to
-be one you connected in the app's Settings > Agents, which adds the server to its settings for you, or
-every tool refuses it; leave `--agent` out to only read. And it also gets
-`clean` and `clean_status`, which ask for items to be removed: the app scans them again, and removes
-only what you approve there.
+The app checks the items again before it shows them. "Remove without asking", in Settings > Agents, lets
+the ones that are safe to remove go without asking; it is off by default, and items to review always wait
+for you. It is no limit for an agent that can run commands: that one can run `mobclean clean --yes` itself.
 
-What they return, names and paths of your projects included,
-goes to the agent, and so can go to the company that runs its model. See [`docs/mcp.md`](docs/mcp.md).
+What the tools return, names and paths of your projects included, goes to the agent, and so can go to the
+company that runs its model. See [`docs/mcp.md`](docs/mcp.md).
 
 ## Agent skill
 
 [`skills/mobclean/SKILL.md`](skills/mobclean/SKILL.md) teaches Claude Code (or any agent that reads
-skills) to run the scan, show you the report and remove only what you approve. Copy it into
-`~/.claude/skills/mobclean/`.
+skills) to scan, show you the report and remove only what you approve, with the MCP tools when it has them
+and the command when it doesn't. Copy it into `~/.claude/skills/mobclean/`.
 
 ## License
 
