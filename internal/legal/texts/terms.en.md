@@ -1,12 +1,12 @@
 ---
 title: Terms of use
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 > **In short**
 >
 > - mobclean is free and open source, under the MIT license.
-> - It deletes files on your Mac. You choose what goes, so look at the list before you clean.
+> - It deletes files on your Mac. You choose what goes, so look at the list before you clean. AI agents only remove safe items without asking if you let them.
 > - Uncommitted work in a worktree is saved first. Emulators and simulators are not backed up.
 > - It comes with no warranty.
 
@@ -20,7 +20,7 @@ The code is under the [MIT license](https://github.com/PierreVieira/mobclean/blo
 
 ## What mobclean does {#service}
 
-mobclean lists what coding agents and development tools left on your Mac, says what it would do with each item and why, and removes what you confirm.
+mobclean lists what coding agents and development tools left on your Mac, says what it would do with each item and why, and removes what you confirm. In the app, you can also let the AI agents you connected remove items that are safe to remove without asking you each time. That is off until you turn it on.
 
 - **Remove:** the work is merged, pushed, or can be rebuilt.
 - **Review:** removing it may lose something. It only goes if you pick it.
@@ -32,13 +32,13 @@ mobclean lists what coding agents and development tools left on your Mac, says w
 
 ## Your part {#you}
 
-- Look at the list before you confirm, above all at the items for review and when you use options that skip the question, such as `--yes`.
+- Look at the list before you confirm, above all at the items for review and when you use options that skip the question, such as `--yes`. With “Remove without asking” on in the app, safe items go before you see a list.
 - Keep backups of what you can't lose.
 - Run it only on Macs, repositories and accounts you are allowed to use.
 
 ## Other services {#others}
 
-mobclean works with tools that aren't ours, such as git, GitHub, Xcode, Android Studio, Gradle and Homebrew. Their own terms apply to them, and a change in one may stop part of mobclean from working. Their names belong to their owners, and none of them sponsors mobclean.
+mobclean works with tools that aren't ours, such as git, GitHub, Xcode, Android Studio, Gradle, Homebrew and the AI agents you connect. Their own terms apply to them, and a change in one may stop part of mobclean from working. Their names belong to their owners, and none of them sponsors mobclean.
 
 ## No warranty {#liability}
 

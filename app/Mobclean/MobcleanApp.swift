@@ -497,7 +497,7 @@ struct MenuBarIconView: View {
             } else if style == .diskRing && !busy {
                 Image(nsImage: Self.ring(used: used))
             } else {
-                Image(systemName: busy ? "bubbles.and.sparkles.fill" : "bubbles.and.sparkles")
+                Image(nsImage: busy ? AppGlyph.busyImage : AppGlyph.idleImage)
             }
         }
         .accessibilityLabel(Text(verbatim: waiting > 0 ? "mobclean, " + appString("\(waiting) requests are waiting for you") : "mobclean"))
@@ -506,31 +506,22 @@ struct MenuBarIconView: View {
     /// The icon with a dot at its corner, as a template image.
     @MainActor
     static func waiting(style: MenuBarIcon, busy: Bool, used: Double) -> NSImage {
-        let renderer = ImageRenderer(content: Group {
+        .template(Group {
             if style == .diskRing {
                 Ring(fraction: used, label: nil, lineWidth: 2.2, diameter: 13)
             } else {
-                Image(systemName: busy ? "bubbles.and.sparkles.fill" : "bubbles.and.sparkles").font(.system(size: 14))
+                AppGlyph(busy: busy)
             }
         }
-        .padding(.trailing, 5)
-        .overlay(alignment: .topTrailing) { Circle().frame(width: 6, height: 6) }
-        .foregroundStyle(.black).tint(.black))
-        renderer.scale = 2
-        let image = renderer.nsImage ?? NSImage()
-        image.isTemplate = true
-        return image
+        // The mark has a bubble in that corner, so its dot sits further out.
+        .padding(.trailing, style == .diskRing ? 5 : 7)
+        .overlay(alignment: .topTrailing) { Circle().frame(width: 6, height: 6) })
     }
 
-    /// The panel's Ring, as a template image: menu bar labels draw images, not views.
+    /// The panel's Ring, as a template image.
     @MainActor
     static func ring(used: Double) -> NSImage {
-        let renderer = ImageRenderer(content: Ring(fraction: used, label: nil, lineWidth: 2.2, diameter: 13)
-            .foregroundStyle(.black).tint(.black))
-        renderer.scale = 2
-        let image = renderer.nsImage ?? NSImage()
-        image.isTemplate = true
-        return image
+        .template(Ring(fraction: used, label: nil, lineWidth: 2.2, diameter: 13))
     }
 }
 
