@@ -252,3 +252,11 @@ func TestScanUsesTheAppsFolders(t *testing.T) {
 		t.Errorf("%+v", out)
 	}
 }
+
+func TestAClosedAppIsSaidToBeOpenedOnlyWhenItWas(t *testing.T) {
+	closed := unavailable(&applink.Unavailable{Why: applink.NotRunning}, false)
+	opened := unavailable(&applink.Unavailable{Why: applink.NotRunning, Opened: true}, false)
+	if strings.Contains(closed, "10 seconds") || !strings.Contains(opened, "10 seconds") {
+		t.Errorf("closed: %q, opened: %q", closed, opened)
+	}
+}

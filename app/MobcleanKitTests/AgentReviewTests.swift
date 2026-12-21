@@ -94,6 +94,23 @@ import Testing
         #expect(await scanner.approvals.isEmpty)
     }
 
+    /// Asked again for what is on screen, a surface keeps its wait.
+    @Test func showingTheSameRequestAgainKeepsItSettled() async throws {
+        let a = try await arrive([T.safe])
+        review.review(a.id)
+        await review.settle(a.id, on: .sheet)
+        review.review(a.id)
+        #expect(review.isSettled(a.id, on: .sheet))
+        review.panelOpened()
+        await review.settle(a.id, on: .panel)
+        let b = try await arrive([T.risky], from: codex)
+        review.deny([b.id])
+        review.dismiss(b.id)
+        #expect(review.panel == .request(a.id) && review.isSettled(a.id, on: .panel))
+        review.review(b.id)
+        #expect(!review.isSettled(b.id, on: .sheet) && !review.isSettled(a.id, on: .sheet))
+    }
+
     @Test func onlyWhatWasSeenIsApproved() async throws {
         let r = try await arrive([T.safe, T.risky])
         await review.settle(r.id, on: .sheet)
@@ -211,6 +228,8 @@ import Testing
         #expect(AgentConnection(id: "x", name: " \u{200B}\n").displayName == "x")
         #expect(AgentConnection(id: "x", name: String(repeating: "a", count: 99)).displayName.count == 40)
         #expect("**bold** %@ [a](b)".onOneLine == "**bold** %@ [a](b)")
+        // Joiners make one emoji, and some scripts need them.
+        #expect("👨\u{200D}👩\u{200D}👧 می\u{200C}خواهم".onOneLine == "👨\u{200D}👩\u{200D}👧 می\u{200C}خواهم")
     }
 
     /// Fixtures only deliver requests: each still waits for the user.

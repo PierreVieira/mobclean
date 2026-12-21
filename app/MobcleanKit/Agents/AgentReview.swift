@@ -85,8 +85,11 @@ public final class AgentReview {
 
     /// The user asked for the requests the panel isn't showing.
     public func showRequestsInPanel() {
+        let next = ofRequests
+        // The same content stays on screen, and its wait isn't started again.
+        guard next != pinned else { return }
         settled[.panel] = nil
-        pinned = ofRequests
+        pinned = next
     }
 
     /// The user has seen how a request ended.
@@ -106,7 +109,8 @@ public final class AgentReview {
 
     public func review(_ id: String) {
         guard requests.request(id) != nil else { return }
-        settled[.sheet] = nil
+        // The same sheet stays on screen, and its wait isn't started again.
+        if reviewing != id { settled[.sheet] = nil }
         reviewing = id
     }
 

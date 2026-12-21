@@ -185,7 +185,9 @@ extension String {
     /// read from the disk must not look like something else where the user approves it.
     public var onOneLine: String {
         let shown = unicodeScalars.map { scalar -> Character in
-            switch scalar.properties.generalCategory {
+            // Joiners stay: emoji sequences and some scripts need them.
+            if scalar == "\u{200C}" || scalar == "\u{200D}" { return Character(scalar) }
+            return switch scalar.properties.generalCategory {
             case .control, .format, .lineSeparator, .paragraphSeparator: " "
             default: Character(scalar)
             }

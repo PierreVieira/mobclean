@@ -17,6 +17,14 @@ struct AgentSheet: View {
                 case .done(let s): Done(review: review, request: r, summary: s)
                 default: NotRemoved(review: review, request: r)
                 }
+            } else {
+                // Forgotten while the sheet was open: nothing left to show, but a way out.
+                HStack {
+                    Spacer()
+                    Button("Close") { review.closeReview() }
+                        .keyboardShortcut(.cancelAction)
+                        .buttonStyle(.glassProminent)
+                }
             }
         }
         .padding(22)

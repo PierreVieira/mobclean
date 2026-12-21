@@ -83,12 +83,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    /// Runs as mobclean quits.
+    @MainActor static var willQuit: @MainActor () -> Void = {}
+    /// The alert is on screen: another Quit doesn't show one more.
+    @MainActor private static var explaining = false
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard Self.isRemoving() else { return .terminateNow }
+        guard !Self.explaining else { return .terminateCancel }
+        Self.explaining = true
         // Not from inside this call: macOS waits for its answer.
-        Task { @MainActor in Self.explain() }
+        Task { @MainActor in
+            Self.explain()
+            Self.explaining = false
+        }
         return .terminateCancel
     }
+
+    func applicationWillTerminate(_ notification: Notification) { Self.willQuit() }
 }
 
 /// Keeps the way to open the main window for a click on a notification, which comes
@@ -248,7 +260,16 @@ final class AppEnvironment {
         agents?.requests.onWaiting = { [weak self] r in Task { await self?.notifyWaiting(r) } }
         agents?.requests.onNotWaiting = { [weak self] id in self?.withdrawNotification(id) }
         notificationClicks.onRequest = { [weak self] id in self?.showRequest(id) }
-        if !quiet { notificationClicks.listen() }
+        if !quiet {
+            notificationClicks.listen()
+            notificationClicks.nameActions()
+            preferences.onLanguageChange = { [notificationClicks] in
+                AppLocale.apply($0)
+                notificationClicks.nameActions()
+            }
+        }
+        // Requests don't outlive the app: neither do the notifications that lead to them.
+        AppDelegate.willQuit = { [weak self] in self?.withdrawAllRequestNotifications() }
         AppDelegate.isRemoving = { [weak self] in self?.isRemoving ?? false }
         delegate.isBusy = { [weak self] in self?.isBusy ?? false }
         applyAppearance()
@@ -344,6 +365,11 @@ final class AppEnvironment {
         if agents?.requests.request(r.id)?.state != .waiting { withdrawNotification(r.id) }
     }
 
+    private func withdrawAllRequestNotifications() {
+        guard postsNotifications, let ids = agents?.requests.requests.map({ NotificationClicks.prefix + $0.id }), !ids.isEmpty else { return }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+    }
+
     private func withdrawNotification(_ id: String) {
         guard postsNotifications else { return }
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [NotificationClicks.prefix + id])
@@ -369,10 +395,7 @@ final class AppEnvironment {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        if let category {
-            notificationClicks.nameActions()
-            content.categoryIdentifier = category
-        }
+        if let category { content.categoryIdentifier = category }
         try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 

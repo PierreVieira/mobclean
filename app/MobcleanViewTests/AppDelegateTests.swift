@@ -20,6 +20,8 @@ struct AppDelegateTests {
         AppDelegate.explain = { told += 1 }
         AppDelegate.isRemoving = { true }
         #expect(AppDelegate().applicationShouldTerminate(NSApplication.shared) == .terminateCancel)
+        // Quit again before the alert shows: still one alert.
+        #expect(AppDelegate().applicationShouldTerminate(NSApplication.shared) == .terminateCancel)
         while told == 0 { await Task.yield() }
         AppDelegate.isRemoving = { false }
         #expect(AppDelegate().applicationShouldTerminate(NSApplication.shared) == .terminateNow)

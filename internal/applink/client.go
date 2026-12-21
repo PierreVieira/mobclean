@@ -43,7 +43,9 @@ const (
 type Unavailable struct {
 	Why  Why
 	Sent bool
-	Err  error
+	// Opened: the app was closed, and opening it was tried.
+	Opened bool
+	Err    error
 }
 
 func (u *Unavailable) Error() string {
@@ -136,7 +138,7 @@ func (c *Client) dialOrOpen(ctx context.Context) (*link, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, &Unavailable{Why: NotRunning, Err: fmt.Errorf("the app did not answer %s after it was opened", c.timeout)}
+		return nil, &Unavailable{Why: NotRunning, Opened: true, Err: fmt.Errorf("the app did not answer %s after it was opened", c.timeout)}
 	}
 	select {
 	case c.opening <- struct{}{}:
@@ -153,7 +155,7 @@ func (c *Client) dialOrOpen(ctx context.Context) (*link, error) {
 		}
 		if !opened {
 			if err := c.Open(limit); err != nil && limit.Err() == nil {
-				return nil, &Unavailable{Why: NotRunning, Err: fmt.Errorf("the app could not be opened: %w", err)}
+				return nil, &Unavailable{Why: NotRunning, Opened: true, Err: fmt.Errorf("the app could not be opened: %w", err)}
 			}
 		}
 		select {

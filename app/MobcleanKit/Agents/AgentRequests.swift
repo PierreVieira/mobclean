@@ -253,12 +253,15 @@ public final class AgentRequests {
         forgetOld()
     }
 
+    /// The oldest finished requests go first: those the user has seen, then the others.
     private func forgetOld() {
         var extra = requests.count { !$0.isOpen } - Self.keptFinished
-        requests.removeAll { r in
-            guard extra > 0, !r.isOpen else { return false }
-            extra -= 1
-            return true
+        for seen in [true, false] {
+            requests.removeAll { r in
+                guard extra > 0, !r.isOpen, r.isDismissed == seen else { return false }
+                extra -= 1
+                return true
+            }
         }
     }
 

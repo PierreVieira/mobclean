@@ -390,7 +390,7 @@ func TestAnAppThatDoesNotAnswerIsGivenUpOn(t *testing.T) {
 	// It never listens.
 	c := closedApp(t, 300*time.Millisecond, func(string) error { return nil })
 	start := time.Now()
-	if _, err := c.Clean(t.Context(), "codex", ids, time.Hour); why(t, err).Why != NotRunning || why(t, err).Sent {
+	if _, err := c.Clean(t.Context(), "codex", ids, time.Hour); why(t, err).Why != NotRunning || why(t, err).Sent || !why(t, err).Opened {
 		t.Error(err)
 	}
 	// It listens, and says nothing.
@@ -406,7 +406,7 @@ func TestAnAppThatDoesNotAnswerIsGivenUpOn(t *testing.T) {
 		t.Errorf("took %s", took)
 	}
 	failed := closedApp(t, time.Minute, func(string) error { return errors.New("no such app") })
-	if _, err := failed.Clean(t.Context(), "codex", ids, 0); why(t, err).Why != NotRunning || !strings.Contains(err.Error(), "no such app") {
+	if _, err := failed.Clean(t.Context(), "codex", ids, 0); why(t, err).Why != NotRunning || !why(t, err).Opened || !strings.Contains(err.Error(), "no such app") {
 		t.Error(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -455,12 +455,12 @@ func TestAnOpenedAppIsChecked(t *testing.T) {
 
 func TestOnlyANewRequestOpensTheApp(t *testing.T) {
 	c := closedApp(t, time.Second, func(string) error { t.Error("opened"); return nil })
-	if _, err := c.Status(t.Context(), "codex", "req-01234567", 0); why(t, err).Why != NotRunning {
+	if _, err := c.Status(t.Context(), "codex", "req-01234567", 0); why(t, err).Why != NotRunning || why(t, err).Opened {
 		t.Error(err)
 	}
 	// No app could listen there.
 	c.Socket = "/tmp/" + strings.Repeat("a", 100)
-	if _, err := c.Clean(t.Context(), "codex", ids, 0); why(t, err).Why != NotRunning {
+	if _, err := c.Clean(t.Context(), "codex", ids, 0); why(t, err).Why != NotRunning || why(t, err).Opened {
 		t.Error(err)
 	}
 }
