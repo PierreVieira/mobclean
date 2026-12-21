@@ -497,7 +497,7 @@ struct MenuBarIconView: View {
             } else if style == .diskRing && !busy {
                 Image(nsImage: Self.ring(used: used))
             } else {
-                Image(systemName: busy ? "bubbles.and.sparkles.fill" : "bubbles.and.sparkles")
+                Image(nsImage: AppGlyph.image(busy: busy))
             }
         }
         .accessibilityLabel(Text(verbatim: waiting > 0 ? "mobclean, " + appString("\(waiting) requests are waiting for you") : "mobclean"))
@@ -510,10 +510,11 @@ struct MenuBarIconView: View {
             if style == .diskRing {
                 Ring(fraction: used, label: nil, lineWidth: 2.2, diameter: 13)
             } else {
-                Image(systemName: busy ? "bubbles.and.sparkles.fill" : "bubbles.and.sparkles").font(.system(size: 14))
+                AppGlyph(busy: busy)
             }
         }
-        .padding(.trailing, 5)
+        // The mark has a bubble in that corner, so its dot sits further out.
+        .padding(.trailing, style == .diskRing ? 5 : 7)
         .overlay(alignment: .topTrailing) { Circle().frame(width: 6, height: 6) }
         .foregroundStyle(.black).tint(.black))
         renderer.scale = 2

@@ -219,3 +219,37 @@ struct AppMark: View {
             .accessibilityHidden(true)
     }
 }
+
+/// The mark in one colour, for the menu bar: the m and its bubbles, filled while mobclean works.
+struct AppGlyph: View {
+    var busy = false
+
+    var body: some View {
+        ZStack {
+            Text("m").font(.system(size: 15, weight: .heavy, design: .rounded))
+                .offset(x: -2.5, y: 1)
+            bubble(diameter: 5.5).offset(x: 6, y: -4.5)
+            bubble(diameter: 3.5).offset(x: 7.5, y: 1)
+        }
+        .foregroundStyle(.black)
+        .frame(width: 19, height: 16)
+    }
+
+    @ViewBuilder private func bubble(diameter: CGFloat) -> some View {
+        if busy {
+            Circle().frame(width: diameter, height: diameter)
+        } else {
+            Circle().strokeBorder(lineWidth: 1).frame(width: diameter, height: diameter)
+        }
+    }
+
+    /// As a template image, which the menu bar tints: its labels draw images, not views.
+    @MainActor
+    static func image(busy: Bool) -> NSImage {
+        let renderer = ImageRenderer(content: AppGlyph(busy: busy))
+        renderer.scale = 2
+        let image = renderer.nsImage ?? NSImage()
+        image.isTemplate = true
+        return image
+    }
+}
