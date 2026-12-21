@@ -92,7 +92,9 @@ call, so it counts with the app closed too.
 ```
 
 `scan` has the app's project folders, for a scan that names none. Without the file there is no
-connection. A damaged one, or one of another version, lets nobody in.
+connection. A damaged one, or one of another version, lets nobody in. Settings > Agents writes
+`connections`; the copies it saves of the agents' own settings are in
+[`agent-settings-copies`](mcp.md#connecting-an-agent), next to it.
 
 ## What this does not protect from
 

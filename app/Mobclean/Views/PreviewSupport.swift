@@ -79,6 +79,52 @@ struct AgentPreview: View {
 }
 #Preview("Agent · done", traits: .fixedLayout(width: 404, height: 260)) { AgentPreview(drive: PreviewData.approve) }
 
+/// Settings > Agents on the fixture's home, or a step of its sheet.
+struct AgentSettingsPreview: View {
+    var language = "en"
+    var drive: ((AgentConnector) -> Void)?
+    @State private var service: AgentService?
+
+    var body: some View {
+        VStack {
+            if let service {
+                Group {
+                    if drive != nil { AgentSettingsSheet(connector: service.connector) } else { AgentsForm(agents: service) }
+                }
+                .environment(Preferences(defaults: UserDefaults(suiteName: "preview-\(UUID())")!))
+                .environment(\.notifications, FixtureNotifications(.denied))
+                .environment(\.locale, Locale(identifier: language))
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .task {
+            AppLocale.apply(AppLanguage(rawValue: language) ?? .english)
+            guard let scanner = PreviewData.model().scanner as? FixtureScanner else { return }
+            let home = scanner.directory.deletingLastPathComponent().appendingPathComponent("agents-home")
+            let new = try? AgentService(scanner: scanner, preferences: Preferences(defaults: UserDefaults(suiteName: "preview-\(UUID())")!), requests: nil, home: home)
+            new?.connector.refresh()
+            if let new { drive?(new.connector) }
+            service = new
+        }
+    }
+}
+
+private extension AgentConnector {
+    func connectNow(_ agent: SupportedAgent) {
+        askToConnect(agent)
+        if case .connect(let plan) = step { connect(plan) }
+    }
+}
+
+#Preview("Agents · settings", traits: .fixedLayout(width: 620, height: 640)) { AgentSettingsPreview() }
+#Preview("Agents · settings, pt", traits: .fixedLayout(width: 620, height: 640)) { AgentSettingsPreview(language: "pt-BR") }
+#Preview("Agents · connect", traits: .fixedLayout(width: 500, height: 520)) { AgentSettingsPreview { $0.askToConnect(.claudeCode) } }
+#Preview("Agents · update", traits: .fixedLayout(width: 500, height: 380)) { AgentSettingsPreview(language: "es") { $0.askToConnect(.codex) } }
+#Preview("Agents · damaged", traits: .fixedLayout(width: 500, height: 300)) { AgentSettingsPreview { $0.askToConnect(.antigravity) } }
+#Preview("Agents · connected", traits: .fixedLayout(width: 500, height: 420)) { AgentSettingsPreview(language: "pt-BR") { $0.connectNow(.claudeCode) } }
+#Preview("Agents · disconnect", traits: .fixedLayout(width: 500, height: 200)) { AgentSettingsPreview { $0.askToDisconnect(.init(id: "codex", name: "Codex")) } }
+#Preview("Agents · by hand", traits: .fixedLayout(width: 500, height: 560)) { AgentSettingsPreview { $0.askToSetUp() } }
+
 #Preview("Main · worktrees", traits: .fixedLayout(width: 1280, height: 820)) {
     let model = PreviewData.model()
     MainWindow().environment(model)

@@ -1,0 +1,10 @@
+{
+  "numStartups": 12,
+  "mcpServers": {
+    "docs": {
+      "type": "http",
+      "url": "https://example.com/mcp"
+    }
+  },
+  "projects": {}
+}

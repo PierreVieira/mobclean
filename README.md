@@ -279,7 +279,8 @@ The agent gets four tools: `scan`, `scan_status` (a scan that takes over 45 seco
 a long one), `explain_item` and `history`.
 
 With the Mac app, whose command Homebrew's cask puts on the `PATH`, two things change. The agent has to
-be one the app knows, or every tool refuses it; leave `--agent` out to only read. And it also gets
+be one you connected in the app's Settings > Agents, which adds the server to its settings for you, or
+every tool refuses it; leave `--agent` out to only read. And it also gets
 `clean` and `clean_status`, which ask for items to be removed: the app scans them again, and removes
 only what you approve there.
 

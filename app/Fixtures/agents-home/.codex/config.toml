@@ -1,0 +1,10 @@
+# What I use every day
+model = "gpt-5"
+
+[mcp_servers.docs]
+url = "https://example.com/mcp"
+
+[mcp_servers.mobclean]
+command = "/Users/dev/Downloads/mobclean.app/Contents/Helpers/mobclean"
+args = ["mcp", "--agent", "codex"]
+tool_timeout_sec = 90

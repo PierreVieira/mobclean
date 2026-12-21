@@ -13,6 +13,7 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape", value: .general) { GeneralPane() }
             Tab("Projects", systemImage: "folder", value: .projects) { ProjectsPane() }
             Tab("GitHub", systemImage: "arrow.triangle.branch", value: .gitHub) { GitHubPane() }
+            Tab("Agents", systemImage: "powerplug", value: .agents) { AgentsPane() }
             Tab("Notifications", systemImage: "bell", value: .notifications) { NotificationsPane() }
             Tab("Advanced", systemImage: "slider.horizontal.3", value: .advanced) { AdvancedPane() }
         }
@@ -24,7 +25,7 @@ struct SettingsView: View {
 
 /// The pane Settings shows: the one used last, or the one a button asked for.
 enum SettingsPane: String {
-    case general, projects, gitHub, notifications, advanced
+    case general, projects, gitHub, agents, notifications, advanced
     static let key = "settingsPane"
 }
 
@@ -364,30 +365,13 @@ private struct GitHubPane: View {
 
 private struct NotificationsPane: View {
     @Environment(Preferences.self) private var prefs
-    @Environment(\.notifications) private var notifications
-    @Environment(\.openURL) private var openURL
     @State private var status: NotificationStatus?
 
     var body: some View {
         @Bindable var prefs = prefs
         Form {
             Section {
-                LabeledContent {
-                    if status == .notDetermined {
-                        Button("Allow…") {
-                            Task { status = await notifications.request() }
-                        }
-                        .accessibilityIdentifier("settings.allowNotifications")
-                    } else {
-                        Button("Open Settings") { openURL(SystemNotifications.settingsURL) }
-                    }
-                } label: {
-                    switch status {
-                    case .authorized: Text("Notifications are on in System Settings.")
-                    case .denied: Text("Notifications are off in System Settings.")
-                    default: Text("mobclean hasn’t asked for notifications yet.")
-                    }
-                }
+                NotificationPermission(status: $status)
             }
             Section {
                 Toggle("Warn me when free space runs low", isOn: $prefs.warnLowSpace)
@@ -403,14 +387,71 @@ private struct NotificationsPane: View {
                     Text("Tell me when a scan finds space to free")
                     Text("Only for 5 GB or more of safe items.")
                 }
+                NotifyAgentsToggle()
             }
         }
         .formStyle(.grouped)
-        .task { status = await notifications.status() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            // Back from System Settings: the status may have changed.
-            Task { status = await notifications.status() }
+        .tracksNotifications($status)
+    }
+}
+
+/// What macOS says about mobclean's notifications, and the way to change it. Its pane
+/// keeps the status (`tracksNotifications`): a view that isn't there can't ask for it.
+struct NotificationPermission: View {
+    @Environment(\.notifications) private var notifications
+    @Environment(\.openURL) private var openURL
+    @Binding var status: NotificationStatus?
+
+    var body: some View {
+        LabeledContent {
+            if status == .notDetermined {
+                Button("Allow…") {
+                    Task { status = await notifications.request() }
+                }
+                .accessibilityIdentifier("settings.allowNotifications")
+            } else {
+                Button("Open Settings") { openURL(SystemNotifications.settingsURL) }
+            }
+        } label: {
+            switch status {
+            case .authorized: Text("Notifications are on in System Settings.")
+            case .denied: Text("Notifications are off in System Settings.")
+            default: Text("mobclean hasn’t asked for notifications yet.")
+            }
         }
+        .containerID("settings.notificationPermission")
+    }
+}
+
+private struct TracksNotifications: ViewModifier {
+    @Environment(\.notifications) private var notifications
+    @Binding var status: NotificationStatus?
+
+    func body(content: Content) -> some View {
+        content
+            .task { status = await notifications.status() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                // Back from System Settings: the status may have changed.
+                Task { status = await notifications.status() }
+            }
+    }
+}
+
+extension View {
+    func tracksNotifications(_ status: Binding<NotificationStatus?>) -> some View { modifier(TracksNotifications(status: status)) }
+}
+
+/// In Notifications, and in Agents.
+struct NotifyAgentsToggle: View {
+    @Environment(Preferences.self) private var prefs
+
+    var body: some View {
+        @Bindable var prefs = prefs
+        Toggle(isOn: $prefs.notifyAgentRequests) {
+            Text("Notify me when an agent is waiting")
+            Text("A request expires after \(Int(AgentRequests.lifetime / 60)) minutes, and nothing is removed.")
+        }
+        .accessibilityIdentifier("settings.notifyAgents")
     }
 }
 

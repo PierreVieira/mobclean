@@ -261,7 +261,8 @@ private struct DenyButton: View {
 
 private struct AgentFooter: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openMain) private var openMain
+    @Environment(\.showSettings) private var showSettings
+    @AppStorage(SettingsPane.key) private var pane = SettingsPane.general
 
     var body: some View {
         Divider()
@@ -271,8 +272,12 @@ private struct AgentFooter: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Open mobclean") { openMain(nil) }.buttonStyle(.link)
-                .accessibilityIdentifier("menubar.open")
+            Button("Agent Settings…") {
+                pane = .agents
+                showSettings()
+            }
+            .buttonStyle(.link)
+            .accessibilityIdentifier("agent.panel.settings")
         }
         .font(.caption)
     }
