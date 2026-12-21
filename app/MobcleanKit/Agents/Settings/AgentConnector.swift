@@ -85,21 +85,28 @@ public final class AgentConnector {
 
     @ObservationIgnored private let home: URL
     @ObservationIgnored private let applications: [URL]
+    /// Where the `mobclean` command is linked, for settings that name it without a path.
+    @ObservationIgnored private let commandFolders: [String]
     @ObservationIgnored private let copies: SettingsCopies
+    /// The file as it was when its lines were last worked out.
+    @ObservationIgnored private var stamp: SettingsFile.Stamp?
+    /// How many times in a row the file couldn't be read while its lines were on screen.
+    @ObservationIgnored private var failedLooks = 0
 
     /// `home` has no default: only the app itself gives the user's.
-    public init(store: AgentStore, helper: HelperPath, home: URL, applications: [URL], directory: URL) {
+    public init(store: AgentStore, helper: HelperPath, home: URL, applications: [URL], commandFolders: [String] = [], directory: URL) {
         self.store = store
         self.helper = helper
         self.home = home
         self.applications = applications
+        self.commandFolders = commandFolders
         copies = SettingsCopies(folder: directory.appendingPathComponent("agent-settings-copies", isDirectory: true))
-        refresh()
     }
 
     // MARK: - What is there
 
-    /// Reads the connections and the agents' settings again.
+    /// Reads the connections and the settings of the connected agents again. The pane does
+    /// it when it shows: nothing is read at launch.
     public func refresh() {
         store.reload()
         let supported = SupportedAgent.allCases.compactMap { agent -> Row? in
@@ -147,12 +154,22 @@ public final class AgentConnector {
 
     private enum Owner { case nobody, thisCopy, otherCopy(String), another }
 
-    /// The app wrote an entry when it starts a mobclean.app's command as this agent.
+    /// An entry is mobclean's when it starts a mobclean.app's command as this agent, by its
+    /// path or by a link to it, such as Homebrew's.
     private func owner(_ entry: FoundEntry?, _ agent: SupportedAgent) -> Owner {
         guard let entry else { return .nobody }
         guard let command = entry.command, entry.arguments == Self.arguments(agent.id) else { return .another }
-        if command == helper.path { return .thisCopy }
+        if command == helper.path || startsHelper(command) { return .thisCopy }
         return command.hasPrefix("/") && command.hasSuffix(HelperPath.inBundle) ? .otherCopy(command) : .another
+    }
+
+    private func startsHelper(_ command: String) -> Bool {
+        guard let helper = helper.path else { return false }
+        let files = FileManager.default
+        let found = command.hasPrefix("/") ? command
+            : command.contains("/") ? nil : commandFolders.lazy.map { $0 + "/" + command }.first(where: files.fileExists(atPath:))
+        guard let found, files.fileExists(atPath: found) else { return false }
+        return URL(fileURLWithPath: found).resolvingSymlinksInPath().path == URL(fileURLWithPath: helper).resolvingSymlinksInPath().path
     }
 
     // MARK: - Connect
@@ -166,6 +183,9 @@ public final class AgentConnector {
     private func look(_ agent: SupportedAgent) -> Step? {
         // The screen says why it can't, instead of offering it.
         guard let path = helper.path else { return nil }
+        failedLooks = 0
+        // Before reading: a write in between shows the next time.
+        stamp = SettingsFile(url: url(agent)).stamp
         do {
             return .connect(try plan(agent, path))
         } catch {
@@ -186,7 +206,7 @@ public final class AgentConnector {
         }
         let result = change.applied(to: snapshot.bytes ?? [])
         // The result has to read back with the entry it was meant to have.
-        guard let after = try? agent.document(result).entry, after.command == new.command, after.arguments == new.arguments else {
+        guard let after = try? agent.document(result).entry, kind == .nothing || after.command == new.command, after.arguments == new.arguments else {
             throw .uneditable(line: 1)
         }
         return Plan(agent: agent, kind: kind, lines: change.lines, isNew: snapshot.bytes == nil, snapshot: snapshot, result: result)
@@ -195,9 +215,15 @@ public final class AgentConnector {
     /// Keeps the shown lines those of the file: some agents write theirs all the time.
     public func lookAgain() {
         guard case .connect(let shown) = step else { return }
-        // The same file: nothing to work out again.
-        if let snapshot = try? SettingsFile(url: url(shown.agent)).read(), snapshot == shown.snapshot { return }
-        let now = look(shown.agent)
+        // The same file: nothing to read again.
+        let agent = shown.agent, failed = failedLooks
+        if failed == 0, SettingsFile(url: url(agent)).stamp == stamp { return }
+        let now = look(agent)
+        // Read halfway through a write, it has an error it won't have the next time.
+        if case .cantConnect = now, failed < 2 {
+            failedLooks = failed + 1
+            return
+        }
         guard now != step else { return }
         // Another part of the file changed: what is shown still holds.
         if case .connect(let new) = now, new.lines == shown.lines, new.kind == shown.kind { step = now; return }
@@ -241,6 +267,7 @@ public final class AgentConnector {
         try SettingsFile(url: file).write(bytes, over: snapshot) { [copies] in
             try copies.save($0, of: agent.id, fileExtension: file.pathExtension)
         }
+        copies.dropOld(of: agent.id)
     }
 
     // MARK: - Disconnect
@@ -277,8 +304,8 @@ public final class AgentConnector {
         do {
             let (snapshot, document) = try read(agent)
             switch owner(document.entry, agent) {
-            case .nobody: return nil
-            case .another: return .notOurs
+            // What starts something else was never mobclean's to take out.
+            case .nobody, .another: return nil
             case .thisCopy, .otherCopy: break
             }
             guard let change = document.removing() else { return nil }

@@ -104,7 +104,7 @@ struct TOMLSettings: SettingsDocument {
     }
 
     private func lines(_ text: String) -> [String] {
-        var all = text.split(omittingEmptySubsequences: false) { $0.isNewline }.map(String.init)
+        var all = ByteReader.lines(text)
         if all.last == "" { all.removeLast() }
         return all
     }
@@ -238,22 +238,35 @@ struct TOMLSettings: SettingsDocument {
         }
     }
 
+    private static let day = #"\d{4}-\d{2}-\d{2}"#
+    private static let isDay = whole(day)
+    private static let isScalar: NSRegularExpression = {
+        let time = #"\d{2}:\d{2}(:\d{2}(\.\d+)?)?"#, zone = #"([Zz]|[+-]\d{2}:\d{2})?"#, digits = #"\d(_?\d)*"#
+        return whole(["true|false", "[+-]?(inf|nan)", "[+-]?(0|[1-9](_?\\d)*)(\\.\(digits))?([eE][+-]?\(digits))?",
+                      "0x[0-9A-Fa-f](_?[0-9A-Fa-f])*", "0o[0-7](_?[0-7])*", "0b[01](_?[01])*",
+                      "\(day)([Tt ]\(time)\(zone))?", time].joined(separator: "|"))
+    }()
+
+    private static func whole(_ pattern: String) -> NSRegularExpression {
+        // A pattern of this file: a mistake in it fails the first test that reads a file.
+        try! NSRegularExpression(pattern: "^(\(pattern))$")
+    }
+
+    private static func matches(_ regex: NSRegularExpression, _ text: String) -> Bool {
+        regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
     /// Numbers, dates and true or false.
     private static func scalar(_ r: inout ByteReader) throws {
         let start = r.at
         while let c = r.next, isBare(c) || c == 0x2B || c == 0x2E || c == 0x3A { r.at += 1 }
-        let day = #"\d{4}-\d{2}-\d{2}"#, time = #"\d{2}:\d{2}(:\d{2}(\.\d+)?)?"#, zone = #"([Zz]|[+-]\d{2}:\d{2})?"#
         // A date and its time can have a space between them.
-        if r.next == 0x20, r.at - start == 10, r.text(start..<r.at).range(of: "^\(day)$", options: .regularExpression) != nil,
+        if r.next == 0x20, r.at - start == 10, matches(isDay, r.text(start..<r.at)),
            r.at + 1 < r.bytes.count, (0x30...0x39).contains(r.bytes[r.at + 1]) {
             r.at += 1
             while let c = r.next, isBare(c) || c == 0x2B || c == 0x2E || c == 0x3A { r.at += 1 }
         }
-        let digits = #"\d(_?\d)*"#
-        let forms = ["true|false", "[+-]?(inf|nan)", "[+-]?(0|[1-9](_?\\d)*)(\\.\(digits))?([eE][+-]?\(digits))?",
-                     "0x[0-9A-Fa-f](_?[0-9A-Fa-f])*", "0o[0-7](_?[0-7])*", "0b[01](_?[01])*",
-                     "\(day)([Tt ]\(time)\(zone))?", time]
-        guard r.text(start..<r.at).range(of: "^(\(forms.joined(separator: "|")))$", options: .regularExpression) != nil else {
+        guard matches(isScalar, r.text(start..<r.at)) else {
             if r.at == start { throw r.surprise() }
             throw r.error(.unexpected, at: start)
         }

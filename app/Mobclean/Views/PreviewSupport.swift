@@ -102,6 +102,7 @@ struct AgentSettingsPreview: View {
             guard let scanner = PreviewData.model().scanner as? FixtureScanner else { return }
             let home = scanner.directory.deletingLastPathComponent().appendingPathComponent("agents-home")
             let new = try? AgentService(scanner: scanner, preferences: Preferences(defaults: UserDefaults(suiteName: "preview-\(UUID())")!), requests: nil, home: home)
+            new?.connector.refresh()
             if let new { drive?(new.connector) }
             service = new
         }

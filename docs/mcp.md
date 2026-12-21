@@ -58,8 +58,9 @@ The app changes only its own entry, and leaves the file as it was when:
 - it is read-only, or changed after its lines were shown;
 - a copy of it can't be saved first.
 
-A `mobclean` that starts something else is shown, and replaced only if the user says so. A link is
-followed, and the file keeps its permissions. The newest five copies of each agent's settings are in
+An entry that starts the app's command through a link, as Homebrew's `mobclean`, counts as the app's own.
+A `mobclean` that starts something else is shown, replaced only if the user says so, and left there when
+disconnecting. A link to the settings file is followed, and the file keeps its permissions. The copies of the last five changes to each agent's settings are in
 `agent-settings-copies`, in mobclean's data folder, where only the user can read them: settings can hold
 keys.
 

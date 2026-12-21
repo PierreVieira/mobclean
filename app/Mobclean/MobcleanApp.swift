@@ -360,8 +360,13 @@ final class AppEnvironment {
 
     /// A request is ready to be answered. The notification only leads to it.
     private func notifyWaiting(_ r: AgentRequest) async {
-        guard preferences.notifyAgentRequests else { return }
         let wasClosed = openedForAgent && agents?.requests.requests.first?.id == r.id
+        let isAuthorized = await notifications.status() == .authorized
+        guard preferences.notifyAgentRequests, isAuthorized else {
+            // It opened with no window for this request, and no notification says so.
+            if wasClosed { await showWindowBehind(r.id) }
+            return
+        }
         let items = appString("\(r.ids.count) items.")
         await notify(id: NotificationClicks.prefix + r.id, title: appString("\(r.agent.displayName) wants to clean"),
                      body: wasClosed
@@ -370,6 +375,14 @@ final class AppEnvironment {
                      category: NotificationClicks.category)
         // Answered while macOS was asked about the permission.
         if agents?.requests.request(r.id)?.state != .waiting { withdrawNotification(r.id) }
+    }
+
+    /// The main window, whose sidebar has the request, without taking the user's keyboard.
+    private func showWindowBehind(_ id: String) async {
+        // The view that can open it may not be there yet, this early.
+        for _ in 0..<50 where openMainWindow == nil { try? await Task.sleep(for: .milliseconds(100)) }
+        guard agents?.requests.request(id)?.state == .waiting else { return }
+        openMainWindow?()
     }
 
     private func withdrawAllRequestNotifications() {

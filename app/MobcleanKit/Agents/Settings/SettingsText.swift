@@ -138,7 +138,11 @@ struct ByteReader {
 
     /// The lines of a piece, without line endings and without `indent`.
     func lines(_ range: Range<Int>, indent: String = "") -> [String] {
-        text(range).split(omittingEmptySubsequences: false) { $0.isNewline }
+        Self.lines(text(range), indent: indent)
+    }
+
+    static func lines(_ text: String, indent: String = "") -> [String] {
+        text.split(omittingEmptySubsequences: false) { $0.isNewline }
             .map { $0.hasPrefix(indent) ? String($0.dropFirst(indent.count)) : String($0) }
     }
 }

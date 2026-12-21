@@ -16,8 +16,6 @@ public enum SettingsProblem: Error, Hashable, Sendable {
     /// The copy couldn't be saved, so the file wasn't touched.
     case copyFailed(String)
     case writeFailed(String)
-    /// `mobclean` there starts something else, so it isn't mobclean's to remove.
-    case notOurs
 }
 
 /// An agent's settings file. It is read whole, and only written over the very content
@@ -28,6 +26,20 @@ struct SettingsFile: Hashable, Sendable {
         var target: URL
         /// Nil when there is no file yet.
         var bytes: [UInt8]?
+    }
+
+    /// What tells that a file is the same without reading it. Nil without a file.
+    struct Stamp: Hashable, Sendable {
+        var file: UInt64
+        var size: Int64
+        var seconds: Int
+        var nanoseconds: Int
+    }
+
+    var stamp: Stamp? {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { return nil }
+        return Stamp(file: info.st_ino, size: info.st_size, seconds: info.st_mtimespec.tv_sec, nanoseconds: info.st_mtimespec.tv_nsec)
     }
 
     /// Runs between the last look at the file and its replacement. For tests.
@@ -62,8 +74,12 @@ struct SettingsFile: Hashable, Sendable {
         }
     }
 
-    /// Puts `new` in place of what `old` read, in one step, after `copy` saved it.
-    func write(_ new: [UInt8], over old: Snapshot, copy: ([UInt8]) throws -> Void) throws(SettingsProblem) {
+    /// Puts `new` in place of what `old` read, in one step, after `copy` saved it
+    /// and said where. A copy of a change that wasn't made doesn't stay.
+    func write(_ new: [UInt8], over old: Snapshot, copy: ([UInt8]) throws -> URL) throws(SettingsProblem) {
+        var replaced = false
+        var saved: URL?
+        defer { if !replaced, let saved { unlink(saved.path) } }
         guard try read() == old else { throw .changed }
         let folder = old.target.deletingLastPathComponent()
         if let bytes = old.bytes {
@@ -72,7 +88,7 @@ struct SettingsFile: Hashable, Sendable {
             guard fd >= 0 else { throw .readOnly }
             close(fd)
             guard access(folder.path, W_OK) == 0 else { throw .readOnly }
-            do { try copy(bytes) } catch { throw .copyFailed(error.localizedDescription) }
+            do { saved = try copy(bytes) } catch { throw .copyFailed(error.localizedDescription) }
         } else {
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -81,7 +97,6 @@ struct SettingsFile: Hashable, Sendable {
             }
         }
         let draft = folder.appendingPathComponent(".mobclean-\(UUID().uuidString)")
-        var replaced = false
         defer { if !replaced { unlink(draft.path) } }
         try Self.create(draft, new, like: old.bytes == nil ? nil : old.target)
         Self.beforeReplacing?()
@@ -129,7 +144,8 @@ struct SettingsCopies: Sendable {
     static let kept = 5
     var folder: URL
 
-    func save(_ bytes: [UInt8], of agent: String, fileExtension: String, now: Date = Date()) throws {
+    /// Where the copy is. `dropOld` comes after the change it is for.
+    func save(_ bytes: [UInt8], of agent: String, fileExtension: String, now: Date = Date()) throws -> URL {
         let files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         // The names sort by date. The number keeps apart two of the same millisecond.
@@ -144,7 +160,12 @@ struct SettingsCopies: Sendable {
         guard files.createFile(atPath: copy.path, contents: Data(bytes), attributes: [.posixPermissions: 0o600]) else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: copy.path])
         }
-        let all = try files.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix("\(agent)_") }.sorted()
+        return copy
+    }
+
+    func dropOld(of agent: String) {
+        let files = FileManager.default
+        let all = ((try? files.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasPrefix("\(agent)_") }.sorted()
         for old in all.dropLast(Self.kept) { try? files.removeItem(at: folder.appendingPathComponent(old)) }
     }
 }

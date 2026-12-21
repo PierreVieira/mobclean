@@ -365,12 +365,13 @@ private struct GitHubPane: View {
 
 private struct NotificationsPane: View {
     @Environment(Preferences.self) private var prefs
+    @State private var status: NotificationStatus?
 
     var body: some View {
         @Bindable var prefs = prefs
         Form {
             Section {
-                NotificationPermission()
+                NotificationPermission(status: $status)
             }
             Section {
                 Toggle("Warn me when free space runs low", isOn: $prefs.warnLowSpace)
@@ -390,44 +391,54 @@ private struct NotificationsPane: View {
             }
         }
         .formStyle(.grouped)
+        .tracksNotifications($status)
     }
 }
 
-/// What macOS says about mobclean's notifications, and the way to change it.
+/// What macOS says about mobclean's notifications, and the way to change it. Its pane
+/// keeps the status (`tracksNotifications`): a view that isn't there can't ask for it.
 struct NotificationPermission: View {
     @Environment(\.notifications) private var notifications
     @Environment(\.openURL) private var openURL
-    /// Say nothing while they are on.
-    var onlyWhenOff = false
-    @State private var status: NotificationStatus?
+    @Binding var status: NotificationStatus?
 
     var body: some View {
-        Group {
-            if !onlyWhenOff || status == .denied || status == .notDetermined {
-                LabeledContent {
-                    if status == .notDetermined {
-                        Button("Allow…") {
-                            Task { status = await notifications.request() }
-                        }
-                        .accessibilityIdentifier("settings.allowNotifications")
-                    } else {
-                        Button("Open Settings") { openURL(SystemNotifications.settingsURL) }
-                    }
-                } label: {
-                    switch status {
-                    case .authorized: Text("Notifications are on in System Settings.")
-                    case .denied: Text("Notifications are off in System Settings.")
-                    default: Text("mobclean hasn’t asked for notifications yet.")
-                    }
+        LabeledContent {
+            if status == .notDetermined {
+                Button("Allow…") {
+                    Task { status = await notifications.request() }
                 }
+                .accessibilityIdentifier("settings.allowNotifications")
+            } else {
+                Button("Open Settings") { openURL(SystemNotifications.settingsURL) }
+            }
+        } label: {
+            switch status {
+            case .authorized: Text("Notifications are on in System Settings.")
+            case .denied: Text("Notifications are off in System Settings.")
+            default: Text("mobclean hasn’t asked for notifications yet.")
             }
         }
-        .task { status = await notifications.status() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            // Back from System Settings: the status may have changed.
-            Task { status = await notifications.status() }
-        }
+        .containerID("settings.notificationPermission")
     }
+}
+
+private struct TracksNotifications: ViewModifier {
+    @Environment(\.notifications) private var notifications
+    @Binding var status: NotificationStatus?
+
+    func body(content: Content) -> some View {
+        content
+            .task { status = await notifications.status() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                // Back from System Settings: the status may have changed.
+                Task { status = await notifications.status() }
+            }
+    }
+}
+
+extension View {
+    func tracksNotifications(_ status: Binding<NotificationStatus?>) -> some View { modifier(TracksNotifications(status: status)) }
 }
 
 /// In Notifications, and in Agents.
@@ -438,7 +449,7 @@ struct NotifyAgentsToggle: View {
         @Bindable var prefs = prefs
         Toggle(isOn: $prefs.notifyAgentRequests) {
             Text("Notify me when an agent is waiting")
-            Text("A request expires after 10 minutes, and nothing is removed.")
+            Text("A request expires after \(Int(AgentRequests.lifetime / 60)) minutes, and nothing is removed.")
         }
         .accessibilityIdentifier("settings.notifyAgents")
     }

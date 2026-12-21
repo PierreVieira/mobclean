@@ -88,6 +88,16 @@ final class AgentSettingsTests: XCTestCase {
         el(app, "agents.status.my-cursor").waitToAppear()
     }
 
+    /// With notifications off, the pane says so.
+    @MainActor
+    func testNotificationsThatAreOff() {
+        let app = launch(["MOBCLEAN_NOTIFICATIONS": "denied"])
+        defer { app.terminate() }
+        app.buttons["notifications.notNow"].firstMatch.waitToAppear().click()
+        openAgents(app)
+        el(app, "settings.notificationPermission").waitToAppear()
+    }
+
     /// The way there from a request, in the menu bar.
     @MainActor
     func testAgentSettingsFromTheMenuBar() {

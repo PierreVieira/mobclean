@@ -33,7 +33,8 @@ public final class AgentService {
                             directory: URL = MobcleanFolder.url()) {
         self.init(scanner: scanner, preferences: preferences, directory: directory, check: .bundled(helper: helper), home: home,
                   path: HelperPath(),
-                  applications: [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")])
+                  applications: [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")],
+                  commandFolders: TerminalCommandInstaller.defaultFolders(home: home.path))
     }
 
     /// For previews and e2e: the requests of a JSON file arrive as if agents had sent them,
@@ -57,7 +58,6 @@ public final class AgentService {
         socket = nil
         self.fixtures = fixtures
         for f in fixtures where store.connection(f.agent.id) == nil { try store.connect(f.agent) }
-        connector.refresh()
     }
 
     struct FixtureRequest: Decodable {
@@ -68,13 +68,13 @@ public final class AgentService {
     }
 
     init(scanner: any ScannerClient, preferences: Preferences, directory: URL, check: PeerCheck, home: URL? = nil,
-         path: HelperPath = .missing, applications: [URL] = [], retry: Duration = .seconds(15)) {
+         path: HelperPath = .missing, applications: [URL] = [], commandFolders: [String] = [], retry: Duration = .seconds(15)) {
         self.preferences = preferences
         self.retry = retry
         store = AgentStore(directory: directory)
         // Without a home, one of its own: never the user's by accident.
         connector = AgentConnector(store: store, helper: path, home: home ?? directory.appendingPathComponent("home"),
-                                   applications: applications, directory: directory)
+                                   applications: applications, commandFolders: commandFolders, directory: directory)
         requests = AgentRequests(scanner: scanner, preferences: preferences)
         store.onDisconnect = { [weak requests] in requests?.cancel(agent: $0) }
         requests.beforeApproving = { [weak store] in store?.reload() }

@@ -17,6 +17,7 @@ struct AgentsPane: View {
 
 struct AgentsForm: View {
     let agents: AgentService
+    @State private var notifications: NotificationStatus?
 
     var body: some View {
         let connector = agents.connector
@@ -51,10 +52,11 @@ struct AgentsForm: View {
             }
             Section {
                 NotifyAgentsToggle()
-                NotificationPermission(onlyWhenOff: true)
+                if notifications == .denied || notifications == .notDetermined { NotificationPermission(status: $notifications) }
             }
         }
         .formStyle(.grouped)
+        .tracksNotifications($notifications)
         .onAppear { connector.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // The agents' settings may have been edited meanwhile.
@@ -159,7 +161,7 @@ private struct AgentRow: View {
             }
             Spacer(minLength: 8)
             if row.isConnected {
-                Pill(needsUpdate: needsUpdate).accessibilityIdentifier("agents.status.\(row.id)")
+                Pill(state: isUnknown ? .cantRead : needsUpdate ? .needsUpdate : .connected).accessibilityIdentifier("agents.status.\(row.id)")
             }
             if row.status == .byHand {
                 Button("Command…") { connector.showCommand(row.connection) }
@@ -167,10 +169,11 @@ private struct AgentRow: View {
                     .accessibilityLabel(Text(verbatim: appString("Command for \(name)")))
                     .accessibilityIdentifier("agents.command.\(row.id)")
             }
-            if let agent = row.agent, !row.isConnected || needsUpdate {
-                Button(isMoved ? "Update…" : "Connect…") { connector.askToConnect(agent) }
+            if let agent = row.agent, !row.isConnected || needsUpdate || isUnknown {
+                // The sheet says what is wrong with settings that can't be read.
+                Button(isUnknown ? "Show…" : isMoved ? "Update…" : "Connect…") { connector.askToConnect(agent) }
                     .disabled(connector.helper.path == nil)
-                    .accessibilityLabel(Text(verbatim: isMoved ? appString("Update \(name)") : appString("Connect \(name)")))
+                    .accessibilityLabel(Text(verbatim: isUnknown ? AgentSettingsText.cantRead(name) : isMoved ? appString("Update \(name)") : appString("Connect \(name)")))
                     .accessibilityIdentifier("agents.connect.\(row.id)")
             }
             if row.isConnected {
@@ -182,18 +185,21 @@ private struct AgentRow: View {
         .containerID("agents.row.\(row.id)")
     }
 
+    private var isUnknown: Bool { if case .unknown = row.status { true } else { false } }
     private var isMoved: Bool { if case .elsewhere = row.status { true } else { false } }
     private var needsUpdate: Bool { isMoved || row.status == .linesMissing }
 }
 
 private struct Pill: View {
-    let needsUpdate: Bool
+    enum State { case connected, needsUpdate, cantRead }
+    let state: State
 
     var body: some View {
-        Text(needsUpdate ? "NEEDS UPDATE" : "CONNECTED").font(.caption2.weight(.bold)).fixedSize()
+        let tint = state == .connected ? Color.green : .orange
+        Text(state == .connected ? "CONNECTED" : state == .needsUpdate ? "NEEDS UPDATE" : "CAN’T READ").font(.caption2.weight(.bold)).fixedSize()
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background((needsUpdate ? Color.orange : .green).opacity(0.15), in: .rect(cornerRadius: 8))
-            .foregroundStyle(needsUpdate ? Color.orange : .green)
+            .background(tint.opacity(0.15), in: .rect(cornerRadius: 8))
+            .foregroundStyle(tint)
     }
 }
 
@@ -246,17 +252,28 @@ enum AgentSettingsText {
         case .changed: appString("\(file) changed meanwhile, so mobclean left it as it was. Try again.")
         case .copyFailed(let e): appString("mobclean couldn’t save a copy of \(file), so it left the file as it was.") + " " + e.onOneLine
         case .writeFailed(let e): appString("\(file) couldn’t be written, and is as it was.") + " " + e.onOneLine
-        case .notOurs: appString("“mobclean” in \(file) starts something else, so mobclean left it as it was.")
         }
     }
 
     static func connectTitle(_ plan: AgentConnector.Plan) -> String {
         let name = plan.agent.name
         return switch plan.kind {
-        case .add, .nothing, .move: plan.kind == .move ? appString("Update \(name)?") : appString("Connect \(name)?")
+        case .add, .nothing: appString("Connect \(name)?")
+        case .move: appString("Update \(name)?")
         case .replace: appString("Replace mobclean in \(name)?")
         }
     }
+
+    /// The button under that title.
+    static func connectButton(_ plan: AgentConnector.Plan) -> LocalizedStringKey {
+        switch plan.kind {
+        case .add, .nothing: "Connect"
+        case .move: "Update"
+        case .replace: "Replace"
+        }
+    }
+
+    static func cantRead(_ name: String) -> String { appString("\(name)’s settings can’t be read") }
 
     static func connectText(_ plan: AgentConnector.Plan, file: String) -> String {
         let copy = appString("The rest of the file stays as it is, and a copy is saved first.")
@@ -348,7 +365,7 @@ private struct ConnectStep: View {
             Spacer()
             CancelButton(connector: connector)
             // Taking something out of the user's file isn't one Return away.
-            Button(label) { connector.connect(plan) }
+            Button(AgentSettingsText.connectButton(plan)) { connector.connect(plan) }
                 .keyboardShortcut(plan.kind == .replace ? nil : .defaultAction)
                 .buttonStyle(.glassProminent)
                 .accessibilityIdentifier("agents.sheet.confirm")
@@ -360,14 +377,6 @@ private struct ConnectStep: View {
                 try? await Task.sleep(for: .seconds(1))
                 connector.lookAgain()
             }
-        }
-    }
-
-    private var label: LocalizedStringKey {
-        switch plan.kind {
-        case .add, .nothing: "Connect"
-        case .move: "Update"
-        case .replace: "Replace"
         }
     }
 
@@ -480,7 +489,7 @@ private struct ObstacleStep: View {
 
     private func title(_ agent: SupportedAgent) -> String {
         switch obstacle.problem {
-        case .syntax, .unreadable: appString("\(agent.name)’s settings can’t be read")
+        case .syntax, .unreadable: AgentSettingsText.cantRead(agent.name)
         default: appString("\(agent.name)’s settings can’t be changed")
         }
     }
@@ -528,9 +537,11 @@ private struct DisconnectStep: View {
     let connection: AgentConnection
 
     var body: some View {
-        let file = SupportedAgent(rawValue: connection.id).map(connector.path)
+        let row = connector.rows.first { $0.id == connection.id }
+        let file = row?.file
         StepTitle(title: appString("Disconnect \(connection.displayName)?"),
-                  text: (file.map { appString("mobclean removes its lines from \($0).") } ?? appString("Its settings keep mobclean until you take it out of them."))
+                  text: (row?.status == .linesMissing ? appString("Its settings don’t have mobclean’s lines.")
+                      : file.map { appString("mobclean removes its lines from \($0).") } ?? appString("Its settings keep mobclean until you take it out of them."))
                       + " " + appString("Open sessions lose access the next time they use it, and requests waiting for you are canceled. History stays."))
             .containerID("agents.sheet.disconnect")
         HStack {

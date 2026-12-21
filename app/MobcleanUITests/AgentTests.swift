@@ -73,6 +73,16 @@ final class AgentTests: XCTestCase {
         }
     }
 
+    /// Opened by a request it can't notify about, it shows its window.
+    @MainActor
+    func testOpenedForAnAgentWithoutNotifications() {
+        let file = AppHarness.fixturesRoot.appendingPathComponent("agents/request.json").path
+        let app = AppHarness.launch(fixture: "standard", extraArguments: ["--opened-for-agent"],
+                                    extraEnvironment: ["MOBCLEAN_FIXTURE_REQUESTS": file, "MOBCLEAN_NOTIFICATIONS": "denied"])
+        defer { app.terminate() }
+        el(app, "agent.sidebar").waitToAppear(timeout: 30)
+    }
+
     /// Each is answered on its own, and a kept item can't be ticked.
     @MainActor
     func testSeveralRequests() {

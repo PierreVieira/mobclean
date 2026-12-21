@@ -10,12 +10,27 @@ struct JSONSettings: SettingsDocument {
 
     private struct Node {
         var range: Range<Int>
-        /// What is in an object or a list, down to the depth this reads.
+        /// What is in an object or a list, on the way to our server only.
         var members: [Member]?
         var elements: [Node]?
     }
 
     private static let servers = "mcpServers"
+
+    /// Where a value is on the way to our server. The rest of the file, which can be
+    /// large, is only checked.
+    private enum Level {
+        case root, servers, own, field
+
+        func inside(_ name: String) -> Level? {
+            switch self {
+            case .root: name == JSONSettings.servers ? .servers : nil
+            case .servers: name == ServerEntry.name ? .own : nil
+            case .own: .field
+            case .field: nil
+            }
+        }
+    }
 
     private let reader: ByteReader
     /// Nil when the file has nothing.
@@ -27,7 +42,7 @@ struct JSONSettings: SettingsDocument {
         if r.next == nil {
             root = nil
         } else {
-            let node = try Self.value(&r, depth: 0)
+            let node = try Self.value(&r, depth: 0, level: .root)
             Self.skipSpace(&r)
             guard r.next == nil else { throw r.surprise() }
             guard node.members != nil else { throw r.error(.unexpected, at: node.range.lowerBound) }
@@ -108,8 +123,7 @@ struct JSONSettings: SettingsDocument {
         let shifted = SettingsChange(edits: [.init(range: node.range.lowerBound - start..<node.range.upperBound - start, text: edit.text)])
         let after = String(decoding: shifted.applied(to: Array(reader.bytes[start..<own.value.range.upperBound])), as: UTF8.self)
         let indent = reader.indent(before: start) ?? ""
-        let new = after.split(omittingEmptySubsequences: false) { $0.isNewline }.map { $0.hasPrefix(indent) ? String($0.dropFirst(indent.count)) : String($0) }
-        return SettingsChange(edits: [edit], lines: shown(from: lines(of: own), to: new, unit: "  "))
+        return SettingsChange(edits: [edit], lines: shown(from: lines(of: own), to: ByteReader.lines(after, indent: indent), unit: "  "))
     }
 
     func removing() -> SettingsChange? {
@@ -160,6 +174,8 @@ struct JSONSettings: SettingsDocument {
 
     private static func string(_ r: ByteReader, _ range: Range<Int>) -> String? {
         guard r.bytes[range.lowerBound] == 0x22 else { return nil }
+        // Nothing escaped, as in most: it is what is between the quotes.
+        if !r.bytes[range].contains(0x5C) { return r.text(range.lowerBound + 1..<range.upperBound - 1) }
         return try? JSONDecoder().decode(String.self, from: Data(r.bytes[range]))
     }
 
@@ -169,7 +185,7 @@ struct JSONSettings: SettingsDocument {
         while let c = r.next, c == 0x20 || c == 0x0A || c == 0x0D || c == 0x09 { r.at += 1 }
     }
 
-    private static func value(_ r: inout ByteReader, depth: Int) throws -> Node {
+    private static func value(_ r: inout ByteReader, depth: Int, level: Level?) throws -> Node {
         guard depth < ByteReader.deepest else { throw r.error(.tooDeep) }
         let start = r.at
         switch r.next {
@@ -180,19 +196,19 @@ struct JSONSettings: SettingsDocument {
                 guard r.next == 0x22 else { throw r.surprise() }
                 try skipString(&r)
                 let keyRange = key..<r.at
+                let name = level == nil ? nil : string(r, keyRange)
                 skipSpace(&r)
                 guard r.take(":") else { throw r.surprise() }
                 skipSpace(&r)
-                let v = try value(&r, depth: depth + 1)
-                // The servers are two levels down, and what one has is a third.
-                if depth < 3, let name = string(r, keyRange) { members.append(Member(name: name, key: keyRange, value: v)) }
+                let v = try value(&r, depth: depth + 1, level: name.flatMap { level?.inside($0) })
+                if let name { members.append(Member(name: name, key: keyRange, value: v)) }
             }
             return Node(range: start..<r.at, members: members)
         case UInt8(ascii: "["):
             var elements: [Node] = []
             try items(&r, end: "]") { r in
-                let v = try value(&r, depth: depth + 1)
-                if depth < 4 { elements.append(v) }
+                let v = try value(&r, depth: depth + 1, level: nil)
+                if level == .field { elements.append(v) }
             }
             return Node(range: start..<r.at, elements: elements)
         case 0x22:

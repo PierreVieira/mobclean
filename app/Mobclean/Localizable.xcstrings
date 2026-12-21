@@ -2435,18 +2435,18 @@
         }
       }
     },
-    "A request expires after 10 minutes, and nothing is removed.": {
+    "A request expires after %lld minutes, and nothing is removed.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una solicitud caduca a los 10 minutos y no se elimina nada."
+            "value": "Una solicitud caduca a los %lld minutos y no se elimina nada."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um pedido expira depois de 10 minutos, e nada é removido."
+            "value": "Um pedido expira depois de %lld minutos, e nada é removido."
           }
         }
       }
@@ -3455,6 +3455,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Caches de uma versão que você atualizou"
+          }
+        }
+      }
+    },
+    "CAN’T READ": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NO SE PUEDE LEER"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NÃO DÁ PARA LER"
           }
         }
       }
@@ -12673,22 +12689,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” aparece duas vezes."
-          }
-        }
-      }
-    },
-    "“mobclean” in %@ starts something else, so mobclean left it as it was.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El «mobclean» de %@ inicia otra cosa, así que mobclean lo dejó como estaba."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O “mobclean” em %@ inicia outra coisa, então o mobclean o deixou como estava."
           }
         }
       }

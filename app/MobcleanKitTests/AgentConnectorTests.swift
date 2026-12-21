@@ -22,7 +22,10 @@ private final class Home {
             try Data(text.utf8).write(to: file)
         }
         connector = AgentConnector(store: store, helper: helper, home: url, applications: [url.appendingPathComponent("Apps")],
-                                   directory: url.appendingPathComponent("data"))
+                                   commandFolders: [url.appendingPathComponent("bin").path], directory: url.appendingPathComponent("data"))
+        // Nothing is read until Settings > Agents asks.
+        #expect(connector.rows.isEmpty)
+        connector.refresh()
     }
 
     deinit {
@@ -194,6 +197,8 @@ struct AgentConnectorTests {
         let file = h.connector.url(.claudeCode)
         SettingsFile.$beforeReplacing.withValue({ try? Data("{}".utf8).write(to: file) }) { h.connector.connect(plan) }
         #expect(h.text(".claude.json") == "{}" && h.store.connections.isEmpty && h.drafts.isEmpty)
+        // The copy of a change that wasn't made doesn't push older ones out.
+        #expect(h.copies.isEmpty)
         // Nor one that appears where there was none.
         let missing = try Home(["Apps/Antigravity.app/x": ""])
         let new = try missing.plan(.antigravity), path = missing.connector.url(.antigravity)
@@ -226,6 +231,20 @@ struct AgentConnectorTests {
         try Data(someSettings.replacingOccurrences(of: "3", with: "4").utf8).write(to: h.connector.url(.claudeCode))
         h.connector.lookAgain()
         #expect(!h.connector.hasNewLines && h.connector.step != .connect(plan))
+        // Caught halfway through a write: it waits before it says the file has an error.
+        let whole = try #require(h.text(".claude.json")), before = h.connector.step
+        try Data("{\n".utf8).write(to: h.connector.url(.claudeCode))
+        h.connector.lookAgain()
+        h.connector.lookAgain()
+        #expect(h.connector.step == before)
+        try Data(whole.utf8).write(to: h.connector.url(.claudeCode))
+        h.connector.lookAgain()
+        #expect(h.connector.step == before)
+        try Data("{\n".utf8).write(to: h.connector.url(.claudeCode))
+        for _ in 1...3 { h.connector.lookAgain() }
+        #expect(h.connector.step == .cantConnect(obstacle(.claudeCode, .syntax(.init(line: 2, reason: .endsEarly)))))
+        try Data(whole.utf8).write(to: h.connector.url(.claudeCode))
+        h.connector.askToConnect(.claudeCode)
         // A `mobclean` that wasn't there: the lines are others, and a click on the old ones does nothing.
         try Data(someSettings.replacingOccurrences(of: "\"docs\": {}", with: "\"mobclean\": {\"url\": \"x\"}").utf8).write(to: h.connector.url(.claudeCode))
         h.connector.lookAgain()
@@ -245,13 +264,37 @@ struct AgentConnectorTests {
         let h = try Home([".claude.json": other], connections: [AgentConnection(id: "claude-code", name: "Claude Code")])
         #expect(h.status("claude-code") == .linesMissing)
         h.connector.disconnect(try #require(h.store.connection("claude-code")))
-        #expect(h.connector.step == .linesLeft(obstacle(.claudeCode, .notOurs)))
+        // Nothing of mobclean's was there to take out.
+        #expect(h.connector.step == nil && h.store.connections.isEmpty)
         #expect(h.text(".claude.json") == other)
         let plan = try h.plan(.claudeCode)
         #expect(plan.kind == .replace && plan.lines.contains { $0.kind == .removed && $0.text.contains("/usr/local/bin") })
         h.connector.connect(plan)
         #expect(h.status("claude-code") == .connected)
         #expect(h.copies.count == 1)
+    }
+
+    /// Homebrew links the command: by the link's path or by its name, it is this helper.
+    @Test func aLinkToTheHelperIsOurs() throws {
+        let h = try Home(["App/mobclean.app/Contents/Helpers/mobclean": "x", "other/mobclean": "x"])
+        let helper = h.url.appendingPathComponent("App/mobclean.app/Contents/Helpers/mobclean").path
+        try FileManager.default.createDirectory(at: h.url.appendingPathComponent("bin"), withIntermediateDirectories: true)
+        let link = h.url.appendingPathComponent("bin/mobclean").path
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: helper)
+        h.connector = AgentConnector(store: h.store, helper: .usable(helper), home: h.url, applications: [], commandFolders: [h.url.appendingPathComponent("bin").path], directory: h.data)
+        try h.store.connect(.init(id: "claude-code", name: "Claude Code"))
+        func status(_ command: String) throws -> AgentConnector.Status? {
+            try Data(#"{"mcpServers": {"mobclean": {"command": "\#(command)", "args": ["mcp", "--agent", "claude-code"]}}}"#.utf8).write(to: h.connector.url(.claudeCode))
+            h.connector.refresh()
+            return h.status("claude-code")
+        }
+        #expect(try status(h.url.path + "/other/mobclean") == .linesMissing)
+        #expect(try status("nothing-here") == .linesMissing && status("./mobclean") == .linesMissing)
+        #expect(try status(link) == .connected)
+        #expect(try status("mobclean") == .connected)
+        #expect(try h.plan(.claudeCode).kind == .nothing)
+        h.connector.disconnect(try #require(h.store.connection("claude-code")))
+        #expect(h.text(".claude.json") == #"{"mcpServers": {}}"#)
     }
 
     @Test func theAppMoved() throws {
@@ -341,8 +384,9 @@ struct AgentConnectorTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let copies = SettingsCopies(folder: folder)
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        try copies.save([0], of: "codex", fileExtension: "toml", now: now)
-        for i in 1...6 { try copies.save([UInt8(i)], of: "claude-code", fileExtension: "json", now: now.addingTimeInterval(Double(i / 2))) }
+        _ = try copies.save([0], of: "codex", fileExtension: "toml", now: now)
+        for i in 1...6 { _ = try copies.save([UInt8(i)], of: "claude-code", fileExtension: "json", now: now.addingTimeInterval(Double(i / 2))) }
+        copies.dropOld(of: "claude-code")
         let all = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
         #expect(all.filter { $0.hasPrefix("claude-code_") }.count == 5 && all.filter { $0.hasPrefix("codex_") }.count == 1)
         #expect(try Data(contentsOf: folder.appendingPathComponent(all[0])) == Data([2]))
@@ -380,6 +424,7 @@ struct AgentConnectorTests {
         let home = Fixtures.url("agents-home")
         let service = try AgentService(scanner: scanner, preferences: prefs, requests: nil, home: home)
         let connector = service.connector
+        connector.refresh()
         #expect(connector.rows.map(\.id) == ["claude-code", "codex", "antigravity", "claude-desktop"])
         #expect(connector.rows[1].status == .elsewhere(oldIsThere: false))
         connector.askToConnect(.claudeDesktop)
