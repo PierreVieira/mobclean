@@ -37,10 +37,17 @@ public struct AgentRequest: Identifiable, Hashable, Sendable {
     /// The items asked for, by id.
     public let ids: [String]
     public let receivedAt: Date
-    public let expiresAt: Date
+    public internal(set) var expiresAt: Date
     public internal(set) var state: State = .checking
     /// The step the check is on.
     public internal(set) var checkProgress: ScanProgress?
+    /// What is being removed, or was, without asking: only safe items, and only while the
+    /// user's setting lets them. The items it didn't get to are offered like the others.
+    public internal(set) var withoutAsking: CleanSummary?
+    /// `removing` is that removal, not one the user approved.
+    public internal(set) var isWithoutAsking = false
+    /// The user denied it meanwhile: nobody is asked about the rest.
+    var isDenied = false
     /// The items asked for as the app's scan found them, kept ones included, in the
     /// order they were asked for. Empty until the check ends.
     public internal(set) var items: [Item] = []
@@ -53,7 +60,23 @@ public struct AgentRequest: Identifiable, Hashable, Sendable {
     public internal(set) var isDismissed = false
 
     /// The items the user can tick.
-    public var offered: [Item] { items.filter(Self.canBeOffered) }
+    public var offered: [Item] { items.filter { Self.canBeOffered($0) && !wentWithoutAsking($0.id) } }
+    /// It was removed, or tried, without asking.
+    public func wentWithoutAsking(_ item: String) -> Bool { withoutAsking?.outcomes[item] != nil }
+    /// How many items it is still about, kept ones included.
+    public var askedCount: Int { ids.count - (withoutAsking?.outcomes.count ?? 0) }
+    /// Over, and the user was never asked.
+    public var endedWithoutAsking: Bool {
+        if case .done(let s) = state { s == withoutAsking } else { false }
+    }
+    /// Everything that was tried, without asking and approved. Nil before any of it ended.
+    public var outcome: CleanSummary? {
+        guard case .done(let approved) = state else { return withoutAsking }
+        guard let first = withoutAsking, !endedWithoutAsking else { return approved }
+        return first.followed(by: approved)
+    }
+    /// What can go without asking: safe items that no failed fetch may have left out of date.
+    var goesWithoutAsking: [Item] { offered.filter { $0.verdict == .remove && !mayBeOutdated($0) } }
     /// Asked for, and never removed: in use, or still needed.
     public var kept: [Item] { items.filter { !Self.canBeOffered($0) } }
     /// What approving now removes.
@@ -113,6 +136,25 @@ public struct ApprovedItem: Hashable, Sendable {
               code.range(of: "^[a-z0-9]+(_[a-z0-9]+)*\\z", options: .regularExpression) != nil else { return nil }
         id = item.id
         argument = "\(item.cleanID)=\(item.verdict.rawValue):\(code)"
+    }
+}
+
+/// Whose request a clean answers, for the history.
+public struct RequestAnswer: Hashable, Sendable {
+    public let agent: String
+    public let requestID: String
+    /// How many items the user was asked about; nil when it goes without asking.
+    public let asked: Int?
+
+    public init(agent: String, requestID: String, asked: Int?) {
+        self.agent = agent
+        self.requestID = requestID
+        self.asked = asked
+    }
+
+    /// What `clean` is told (docs/cli-json.md, "Answering a request").
+    var flags: [String] {
+        ["--agent", agent, "--request", requestID] + (asked.map { ["--asked", String($0)] } ?? ["--without-asking"])
     }
 }
 

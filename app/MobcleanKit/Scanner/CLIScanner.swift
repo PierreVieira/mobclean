@@ -122,16 +122,17 @@ public struct CLIScanner: ScannerClient {
         try await clean(ids, options: options, stop: stop, progress: progress)
     }
 
-    public func clean(approved: [ApprovedItem], agent: String, options: ScanOptions, stop: ProcessInterrupt?,
+    public func clean(approved: [ApprovedItem], answering answers: RequestAnswer, options: ScanOptions, stop: ProcessInterrupt?,
+                      mayStart: @escaping @Sendable () async -> Bool,
                       progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
-        try await clean(approved.map(\.argument), agent: agent, options: options, stop: stop, progress: progress)
+        try await clean(approved.map(\.argument), flags: answers.flags, options: options, stop: stop, mayStart: mayStart, progress: progress)
     }
 
-    private func clean(_ ids: [String], agent: String? = nil, options: ScanOptions, stop: ProcessInterrupt?,
+    private func clean(_ ids: [String], flags: [String] = [], options: ScanOptions, stop: ProcessInterrupt?,
+                       mayStart: @escaping @Sendable () async -> Bool = { true },
                        progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
         precondition(!ids.isEmpty, "clean needs ids: the app never cleans by verdict alone")
-        var args = ["clean"]
-        if let agent { args += ["--agent", agent] }
+        var args = ["clean"] + flags
         for id in ids { args += ["--id", id] }
         args += ["--yes", "--json"]
         if reportsProgress { args.append("--progress") }
@@ -140,7 +141,8 @@ public struct CLIScanner: ScannerClient {
         // rest and still prints its result (exit 143), with stopped and not_reached.
         let command = args
         let out = try await gate.run {
-            try await run(command, interrupt: stop) { line in
+            guard await mayStart() else { throw ScannerError.notStarted }
+            return try await run(command, interrupt: stop) { line in
                 if let p = Self.parseProgress(line) { progress(p) }
             }
         }

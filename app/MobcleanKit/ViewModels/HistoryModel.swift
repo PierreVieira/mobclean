@@ -2,12 +2,18 @@ import Foundation
 
 /// The records of one clean, as History lists it: removals close together in time.
 public struct HistoryGroup: Hashable, Sendable, Identifiable {
-    public var id: Date { time }
+    /// Of its newest record: two groups can end in the same second.
+    public var id: String { removed.first?.id ?? "" }
     public var time: Date
     /// What was removed, newest first.
     public var removed: [HistoryRecord]
     /// Ids of removed records brought back since (restored worktrees, recreated devices).
     public var broughtBack: Set<String>
+
+    /// The agent connection that asked for it; nil when the user cleaned.
+    public var agent: String? { removed.first?.agent }
+    /// The agent's request; nil in records from before mobclean kept it.
+    public var request: HistoryRecord.Request? { removed.first?.request }
 
     public var bytes: Int64 { removed.reduce(0) { $0 + $1.bytes } }
     /// Deleted branches: a group holds only branches, or none.
@@ -31,8 +37,15 @@ public struct HistoryGroup: Hashable, Sendable, Identifiable {
 
     public func wasBroughtBack(_ r: HistoryRecord) -> Bool { broughtBack.contains(r.id) }
 
-    /// Groups removals that came within `gap` of each other, branches apart from what
-    /// takes space, and marks the ones brought
+    /// Whether a removal of no request belongs with these: by the same hand, and at most
+    /// `gap` before.
+    private func takes(_ r: HistoryRecord, gap: TimeInterval) -> Bool {
+        guard isBranches == r.isBranch, agent == r.agent, request == nil, let oldest = removed.last else { return false }
+        return oldest.time.timeIntervalSince(r.time) <= gap
+    }
+
+    /// Groups removals that came within `gap` of each other, or in one request of an
+    /// agent, branches apart from what takes space, and marks the ones brought
     /// back since: a worktree by the backup that was restored (or by name, when it had
     /// none), a device by name. `restoredLocally` adds restores the history didn't
     /// record (the CLI restored but couldn't write the record).
@@ -48,17 +61,98 @@ public struct HistoryGroup: Hashable, Sendable, Identifiable {
             // A branch restored under a worktree's name doesn't bring its folder back.
             return restored.contains { $0.time > r.time && $0.name == r.name && $0.isBranch == r.isBranch }
         }
+        /// One line of a request: what was approved and what went without asking are two.
+        struct Part: Hashable {
+            var agent: String?
+            var request: String
+            var withoutAsking, isBranches: Bool
+        }
+        var parts: [Part: Int] = [:]
         var groups: [HistoryGroup] = []
         for r in removals {
             let isBack = back(r)
-            if let last = groups.last, last.isBranches == r.isBranch, let oldest = last.removed.last, oldest.time.timeIntervalSince(r.time) <= gap {
-                groups[groups.count - 1].removed.append(r)
-                if isBack { groups[groups.count - 1].broughtBack.insert(r.id) }
+            // A request can take worktrees and branches in turns, so its groups aren't
+            // always the last one.
+            let part = r.request.map { Part(agent: r.agent, request: $0.id, withoutAsking: $0.withoutAsking, isBranches: r.isBranch) }
+            if let i = part.map({ parts[$0] }) ?? groups.indices.last.flatMap({ groups[$0].takes(r, gap: gap) ? $0 : nil }) {
+                groups[i].removed.append(r)
+                if isBack { groups[i].broughtBack.insert(r.id) }
             } else {
+                if let part { parts[part] = groups.count }
                 groups.append(HistoryGroup(time: r.time, removed: [r], broughtBack: isBack ? [r.id] : []))
             }
         }
         return groups
+    }
+}
+
+/// Whose doings History shows.
+public enum HistoryFilter: String, CaseIterable, Hashable, Sendable {
+    case everything, mine, agents
+
+    /// `agent` is the connection that asked, nil for the user's own.
+    func shows(agent: String?) -> Bool {
+        switch self {
+        case .everything: true
+        case .mine: agent == nil
+        case .agents: agent != nil
+        }
+    }
+}
+
+/// One line of History.
+public enum HistoryEntry: Hashable, Sendable, Identifiable {
+    case clean(HistoryGroup)
+    /// A request of an agent the user denied, or let expire.
+    case nothingRemoved(HistoryRecord)
+    /// Something an agent asked to restore or recreate, and the user approved.
+    case broughtBack(HistoryRecord)
+
+    public var id: String {
+        switch self {
+        case .clean(let g): g.id
+        case .nothingRemoved(let r), .broughtBack(let r): r.id
+        }
+    }
+
+    public var time: Date {
+        switch self {
+        case .clean(let g): g.time
+        case .nothingRemoved(let r), .broughtBack(let r): r.time
+        }
+    }
+
+    public var agent: String? {
+        switch self {
+        case .clean(let g): g.agent
+        case .nothingRemoved(let r), .broughtBack(let r): r.agent
+        }
+    }
+
+    /// The cleans, and what agents asked for besides them, the newest first. What the user
+    /// brings back shows on the clean that removed it.
+    static func entries(_ records: [HistoryRecord], groups: [HistoryGroup]) -> [HistoryEntry] {
+        let others = records.compactMap { r -> HistoryEntry? in
+            switch r.event {
+            case .denied, .expired: .nothingRemoved(r)
+            case .restored, .recreated: r.agent == nil ? nil : .broughtBack(r)
+            case .removed, .unknown: nil
+            }
+        }
+        return (groups.map(HistoryEntry.clean) + others).sorted { ($0.time, $0.id) > ($1.time, $1.id) }
+    }
+}
+
+/// What agents freed, by the history.
+public struct AgentsFreed: Hashable, Sendable {
+    public var approved: Int64 = 0
+    public var withoutAsking: Int64 = 0
+    public var total: Int64 { approved + withoutAsking }
+
+    init(_ records: [HistoryRecord] = []) {
+        for r in records where r.event == .removed && r.agent != nil {
+            if r.request?.withoutAsking == true { withoutAsking += r.bytes } else { approved += r.bytes }
+        }
     }
 }
 
@@ -131,6 +225,22 @@ public struct RestoreFailure: Hashable, Sendable {
 }
 
 extension AppModel {
+    /// The lines of History its filters let through.
+    public var shownHistory: [HistoryEntry] {
+        historyEntries.filter { entry in
+            guard historyFilter.shows(agent: entry.agent) else { return false }
+            guard historyOnlyBackups else { return true }
+            if case .clean(let group) = entry { return group.canRestore }
+            return false
+        }
+    }
+
+    /// Opens History on these.
+    public func showHistory(_ filter: HistoryFilter) {
+        historyFilter = filter
+        historyOnlyBackups = false
+        section = .history
+    }
 
     public func askToRestore(_ record: HistoryRecord) { restoredBranch = nil; historyAction = .confirmRestore(record) }
     public func askToRecreate(_ record: HistoryRecord) { historyAction = .confirmRecreate(record) }

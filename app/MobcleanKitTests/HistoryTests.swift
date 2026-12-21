@@ -27,7 +27,7 @@ struct HistoryTests {
         #expect(!groups[0].wasBroughtBack(groups[0].removed[0]))
         // Worktrees and leftover folders are one kind.
         #expect(groups[1].counts.map(\.section) == [.worktrees, .gradle] && groups[1].counts[0].count == 2)
-        #expect(groups[0].id == groups[0].time)
+        #expect(groups[0].id == groups[0].removed[0].id)
     }
 
     @Test func aRestoreMarksOnlyItsOwnBackup() {

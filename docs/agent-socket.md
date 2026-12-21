@@ -5,7 +5,9 @@ How the [MCP server](mcp.md) asks the Mac app to remove something. The command's
 sides.
 
 **No message approves anything.** A server can ask for items to be removed, by id, and ask how a
-request is going. The app scans again, the user decides in the app, and the app runs `clean`.
+request is going. The app scans again, the user decides in the app, and the app runs `clean`. The user
+can also decide beforehand, in the app's settings, that [safe items go without
+asking](mcp.md#without-asking): no message says whether they did, or changes it.
 
 ## The socket
 
@@ -103,6 +105,7 @@ Another program of the same user. It can:
 - start the real `mobclean mcp` and ask through it, under any connection's name. The user still has to
   approve in the app, which says it can't verify who is asking;
 - add a connection to `agents.json`;
+- change the app's preferences, "Remove without asking" included;
 - run `mobclean clean --yes`, or delete the files.
 
 The checks keep another program from posing as the app to the server, or as the server to the app.

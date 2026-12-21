@@ -138,6 +138,20 @@ func TestChangedItemsAreReported(t *testing.T) {
 	}
 }
 
+// TestSafeItemsThatWentWithoutAsking: the rest of the request can still end in any
+// way, and the agent must not hear that nothing was removed.
+func TestSafeItemsThatWentWithoutAsking(t *testing.T) {
+	for _, state := range []string{"waiting", "denied", "expired", "canceled"} {
+		a := newApp(t, `"request":{"id":"req-01234567","state":"`+state+`","expires_at":"2026-12-19T15:10:00Z","freed_bytes":1,"items":[{"id":"aaaaaaaaaaaa","name":"x","category":"Git worktrees","bytes":1,"verdict":"REMOVE","outcome":"removed"},{"id":"bbbbbbbbbbbb","name":"y","category":"Git worktrees","bytes":1,"verdict":"REVIEW"}]}`)
+		cfg := connected(a)
+		cfg.Wait = 0
+		out := call[CleanOutput](t, client(t, cfg), "clean_status", map[string]any{"request_id": "req-01234567"})
+		if out.Status != state || out.FreedBytes != 1 || strings.Contains(out.Hint, "Nothing was removed") || !strings.HasPrefix(out.Hint, "The items with an outcome") {
+			t.Errorf("%+v", out)
+		}
+	}
+}
+
 func TestTheWaitEndsBeforeTheUserAnswers(t *testing.T) {
 	a := newApp(t, inState("checking", ""), inState("waiting", ""))
 	cfg := connected(a)

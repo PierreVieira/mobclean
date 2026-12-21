@@ -115,6 +115,17 @@ public final class Preferences {
     public var notifyFoundSpace: Bool { didSet { defaults.set(notifyFoundSpace, forKey: Key.notifyFound) } }
     /// Tell the user when an agent waits for an answer.
     public var notifyAgentRequests: Bool { didSet { defaults.set(notifyAgentRequests, forKey: Key.notifyAgentRequests) } }
+    /// Agents remove safe items without asking the user. Only Settings > Agents turns it on:
+    /// no tool or message of an agent reads it or changes it. What needs a review, or
+    /// brings something back, asks whatever it says.
+    public var agentsRemoveWithoutAsking: Bool {
+        didSet {
+            defaults.set(agentsRemoveWithoutAsking, forKey: Key.agentsRemoveWithoutAsking)
+            if !agentsRemoveWithoutAsking { onAskAgain?() }
+        }
+    }
+    /// Told when the user wants to be asked again, which holds from that moment.
+    @ObservationIgnored var onAskAgain: (() -> Void)?
     public var warnLowSpace: Bool { didSet { defaults.set(warnLowSpace, forKey: Key.warnLowSpace) } }
     /// Below this share of free space, the user is warned (0…1).
     public var lowSpaceThreshold: Double { didSet { defaults.set(lowSpaceThreshold, forKey: Key.lowSpaceThreshold) } }
@@ -150,6 +161,7 @@ public final class Preferences {
         static let spotlight = "findGradleProjectsWithSpotlight"
         static let notifyFound = "notifyFoundSpace"
         static let notifyAgentRequests = "notifyAgentRequests"
+        static let agentsRemoveWithoutAsking = "agentsRemoveWithoutAsking"
         static let warnLowSpace = "warnLowSpace"
         static let lowSpaceThreshold = "lowSpaceThreshold"
     }
@@ -189,6 +201,7 @@ public final class Preferences {
         findGradleProjectsWithSpotlight = defaults.object(forKey: Key.spotlight) as? Bool ?? true
         notifyFoundSpace = defaults.object(forKey: Key.notifyFound) as? Bool ?? false
         notifyAgentRequests = defaults.object(forKey: Key.notifyAgentRequests) as? Bool ?? true
+        agentsRemoveWithoutAsking = defaults.bool(forKey: Key.agentsRemoveWithoutAsking)
         warnLowSpace = defaults.object(forKey: Key.warnLowSpace) as? Bool ?? true
         lowSpaceThreshold = defaults.object(forKey: Key.lowSpaceThreshold) as? Double ?? 0.15
     }

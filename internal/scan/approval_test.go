@@ -167,7 +167,7 @@ func TestHistoryRecordsTheAgentAndWhatWasApproved(t *testing.T) {
 	items := []*Item{removable("asked", Review), removable("approved", Remove), removable("plain", Remove)}
 	items[0].ReasonCode, items[1].ReasonCode = CodePRClosed, CodePRMerged
 	asked, _ := Select(items, named(t, "asked=REVIEW:pr_closed"), false)
-	SetAgent(asked, "claude-code")
+	SetAgent(asked, "claude-code", nil)
 	rest, _ := Select(items, named(t, "approved=REMOVE:pr_merged", "plain"), false)
 	for i, it := range append(asked, rest...) {
 		if err := AppendHistory(it, time.Date(2026, 12, 19, 10, i, 0, 0, time.UTC)); err != nil {

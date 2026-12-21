@@ -12,14 +12,15 @@ enum PreviewData {
     }
 
     /// Requests of agents on a fixture, taken through the steps of `drive`.
-    static func review(_ model: AppModel, _ file: String = "request", drive: (AgentReview) async -> Void = { _ in }) async -> AgentReview? {
+    static func review(_ model: AppModel, _ file: String = "request", withoutAsking: Bool = false, drive: (AgentReview) async -> Void = { _ in }) async -> AgentReview? {
         guard let scanner = model.scanner as? FixtureScanner else { return nil }
         let url = scanner.directory.deletingLastPathComponent().appendingPathComponent("agents/\(file).json")
         let preferences = Preferences(defaults: UserDefaults(suiteName: "preview-\(UUID())")!)
+        preferences.agentsRemoveWithoutAsking = withoutAsking
         guard let service = try? AgentService(scanner: scanner, preferences: preferences, requests: url) else { return nil }
         service.start()
         let all = file == "queue" ? 2 : 1
-        while service.requests.requests.count < all || service.requests.requests.contains(where: { $0.state == .checking }) {
+        while service.requests.requests.count < all || service.requests.requests.contains(where: { $0.state == .checking || $0.isWithoutAsking }) {
             try? await Task.sleep(for: .milliseconds(10))
         }
         let review = AgentReview(requests: service.requests, sleep: { _ in })
@@ -42,6 +43,7 @@ struct AgentPreview: View {
     var file = "request"
     var sheet = false
     var language = "en"
+    var withoutAsking = false
     var drive: (AgentReview) async -> Void = { _ in }
     @State private var model: AppModel?
     @State private var review: AgentReview?
@@ -61,7 +63,7 @@ struct AgentPreview: View {
             AppLocale.apply(AppLanguage(rawValue: language) ?? .english)
             let m = PreviewData.model(fixture)
             await m.refreshDisk()
-            review = await PreviewData.review(m, file, drive: drive)
+            review = await PreviewData.review(m, file, withoutAsking: withoutAsking, drive: drive)
             model = m
         }
     }
@@ -78,6 +80,18 @@ struct AgentPreview: View {
     AgentPreview(language: "es") { r in r.deny(r.requests.waiting.map(\.id)) }
 }
 #Preview("Agent · done", traits: .fixedLayout(width: 404, height: 260)) { AgentPreview(drive: PreviewData.approve) }
+
+#Preview("Agent · some went without asking", traits: .fixedLayout(width: 520, height: 520)) {
+    AgentPreview(file: "mixed", sheet: true, withoutAsking: true)
+}
+#Preview("Agent · the rest was denied", traits: .fixedLayout(width: 404, height: 300)) {
+    AgentPreview(file: "mixed", language: "pt-BR", withoutAsking: true) { r in r.deny(r.requests.waiting.map(\.id)) }
+}
+#Preview("Agents · remove without asking?", traits: .fixedLayout(width: 500, height: 420)) { ConfirmWithoutAsking { _ in } }
+#Preview("History · by agents", traits: .fixedLayout(width: 1000, height: 700)) {
+    let model = PreviewData.model("agents-history")
+    HistoryScreen().environment(model).task { await model.refreshDiskAndHistory(); model.historyFilter = .agents }
+}
 
 /// Settings > Agents on the fixture's home, or a step of its sheet.
 struct AgentSettingsPreview: View {
@@ -116,7 +130,7 @@ private extension AgentConnector {
     }
 }
 
-#Preview("Agents · settings", traits: .fixedLayout(width: 620, height: 640)) { AgentSettingsPreview() }
+#Preview("Agents · settings", traits: .fixedLayout(width: 620, height: 960)) { AgentSettingsPreview() }
 #Preview("Agents · settings, pt", traits: .fixedLayout(width: 620, height: 640)) { AgentSettingsPreview(language: "pt-BR") }
 #Preview("Agents · connect", traits: .fixedLayout(width: 500, height: 520)) { AgentSettingsPreview { $0.askToConnect(.claudeCode) } }
 #Preview("Agents · update", traits: .fixedLayout(width: 500, height: 380)) { AgentSettingsPreview(language: "es") { $0.askToConnect(.codex) } }

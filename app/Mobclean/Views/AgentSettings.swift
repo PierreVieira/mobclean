@@ -8,7 +8,7 @@ struct AgentsPane: View {
 
     var body: some View {
         if let agents = app.agents {
-            AgentsForm(agents: agents)
+            AgentsForm(agents: agents) { app.showHistory(.agents) }
         } else {
             Form { Text("This build has no mobclean inside it.").foregroundStyle(.secondary) }.formStyle(.grouped)
         }
@@ -17,6 +17,8 @@ struct AgentsPane: View {
 
 struct AgentsForm: View {
     let agents: AgentService
+    /// Opens History on what agents did.
+    var showHistory: () -> Void = {}
     @State private var notifications: NotificationStatus?
 
     var body: some View {
@@ -48,12 +50,18 @@ struct AgentsForm: View {
                 AgentAbility(symbol: "checkmark", tint: .green, title: "Scan, explain and read the history",
                              text: "It only reads, so mobclean doesn’t ask.")
                 AgentAbility(symbol: "lock", tint: .secondary, title: "Remove",
-                             text: "You approve it in mobclean, even if the agent asks you too.")
+                             text: "You decide in mobclean, even if the agent asks you too.")
             }
+            WhenAgentsAsk()
             Section {
                 NotifyAgentsToggle()
                 if notifications == .denied || notifications == .notDetermined { NotificationPermission(status: $notifications) }
             }
+            HStack {
+                Spacer()
+                Button("Show What Agents Did", action: showHistory).accessibilityIdentifier("agents.history")
+            }
+            .listRowBackground(Color.clear)
         }
         .formStyle(.grouped)
         .tracksNotifications($notifications)
@@ -65,6 +73,84 @@ struct AgentsForm: View {
         .sheet(isPresented: Binding(get: { connector.step != nil }, set: { if !$0 { connector.close() } })) {
             AgentSettingsSheet(connector: connector)
         }
+    }
+}
+
+/// "When an agent asks to remove": what the user lets go without asking, and what always asks.
+private struct WhenAgentsAsk: View {
+    @Environment(Preferences.self) private var prefs
+    @State private var confirms = false
+
+    var body: some View {
+        Section("When an agent asks to remove") {
+            // Asking again needs no question; not being asked does.
+            Picker(selection: Binding(get: { prefs.agentsRemoveWithoutAsking },
+                                      set: { if $0 { confirms = !prefs.agentsRemoveWithoutAsking } else { prefs.agentsRemoveWithoutAsking = false } })) {
+                Text("Ask me every time").tag(false)
+                Text("Remove without asking").tag(true)
+            } label: {
+                Text("Items that are safe to remove")
+                Text("Merged, pushed or rebuilt when needed.")
+            }
+            .accessibilityIdentifier("agents.withoutAsking")
+            .sheet(isPresented: $confirms) {
+                ConfirmWithoutAsking { on in
+                    if on { prefs.agentsRemoveWithoutAsking = true }
+                    confirms = false
+                }
+            }
+            AlwaysAsks(title: "Items for review", text: "They may hold work you want, so this can’t be changed.")
+            AlwaysAsks(title: "Restoring and recreating", text: "Brings something back and uses disk space.")
+        }
+    }
+}
+
+private struct AlwaysAsks: View {
+    let title: LocalizedStringKey
+    let text: LocalizedStringKey
+
+    var body: some View {
+        LabeledContent {
+            Label("Always ask", systemImage: "lock").foregroundStyle(.secondary)
+        } label: {
+            Text(title)
+            Text(text)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What removing without asking means, before it is turned on.
+struct ConfirmWithoutAsking: View {
+    let answer: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            StepTitle(title: appString("Let agents remove safe items without asking?"),
+                      text: appString("This applies to every connected agent, until you change it back."))
+                .containerID("agents.withoutAsking.sheet")
+            Card(spacing: 10) {
+                AgentAbility(symbol: "checkmark", tint: .green, title: "Safe items go right away", text: "Merged, pushed or rebuilt when needed.")
+                Divider()
+                AgentAbility(symbol: "clock", tint: .secondary, title: "Items for review still wait for you", text: "So do restoring and recreating.")
+                Divider()
+                AgentAbility(symbol: "clock.arrow.circlepath", tint: .secondary, title: "History shows each one",
+                             text: "Worktrees can be restored. Emulators and simulators come back empty.")
+            }
+            Text("mobclean checks each item again before it goes, and skips what changed. If it couldn’t update a repository, it asks you. This setting doesn’t limit an agent that can run commands in Terminal.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancel") { answer(false) }.keyboardShortcut(.cancelAction).buttonStyle(.glass)
+                    .accessibilityIdentifier("agents.withoutAsking.cancel")
+                // No default key: it isn't one Return away.
+                Button("Remove Without Asking") { answer(true) }.buttonStyle(.glassProminent)
+                    .accessibilityIdentifier("agents.withoutAsking.confirm")
+            }
+            .controlSize(.large)
+        }
+        .padding(22)
+        .frame(width: 500)
     }
 }
 
@@ -351,7 +437,7 @@ private struct ConnectStep: View {
                              text: "Names, sizes, branches and pull requests.")
                 Divider()
                 AgentAbility(symbol: "lock", tint: .secondary, title: "It asks before it removes anything",
-                             text: "You approve in mobclean.")
+                             text: "You approve in mobclean. For safe items, you can turn this off later.")
             }
         }
         VStack(alignment: .leading, spacing: 6) {

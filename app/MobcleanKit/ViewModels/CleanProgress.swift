@@ -207,6 +207,33 @@ public struct CleanSummary: Hashable, Sendable {
         }
     }
 
+    /// Only the items that were tried; nil when none was, as when the CLI couldn't run at all.
+    var tried: CleanSummary? {
+        let said = !(result.removed.isEmpty && result.failed.isEmpty && result.skipped.isEmpty)
+        guard !outcomes.isEmpty, result.error == nil || said else { return nil }
+        var s = self
+        s.items.removeAll { outcomes[$0.id] == nil }
+        s.result.notReached = []
+        s.result.stopped = false
+        s.stopped = false
+        return s
+    }
+
+    /// This clean and the one that came after it, of other items, as one. How it ended is how
+    /// the later one did; what went wrong in this one stays in its items' outcomes.
+    func followed(by next: CleanSummary) -> CleanSummary {
+        var s = next
+        s.items = items + next.items
+        s.outcomes.merge(outcomes) { new, _ in new }
+        s.result.removed = result.removed + next.result.removed
+        s.result.failed = result.failed + next.result.failed
+        s.result.skipped = result.skipped + next.result.skipped
+        s.result.freedBytes += result.freedBytes
+        if result.freeBefore > 0 { s.result.freeBefore = result.freeBefore }
+        s.logs.merge(logs) { new, _ in new }
+        return s
+    }
+
     public var removedCount: Int { result.removed.count }
     public var failedItems: [(item: Item, error: String)] {
         items.compactMap { item in

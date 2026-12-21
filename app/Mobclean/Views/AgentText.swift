@@ -7,7 +7,7 @@ import SwiftUI
 enum AgentText {
     /// "Claude Code wants to remove 5 items".
     static func title(_ r: AgentRequest) -> String {
-        appString("\(r.agent.displayName) wants to remove \(r.ids.count) items")
+        appString("\(r.agent.displayName) wants to remove \(r.askedCount) items")
     }
 
     static func connection(_ r: AgentRequest) -> String {
@@ -16,6 +16,13 @@ enum AgentText {
 
     static func expires(_ r: AgentRequest, at now: Date) -> String {
         appString("expires in \(r.minutesLeft(at: now)) min")
+    }
+
+    /// What already went without asking, wherever the rest of the request is shown.
+    static func wentAlone(_ r: AgentRequest) -> String? {
+        guard let s = r.withoutAsking, !r.endedWithoutAsking else { return nil }
+        guard s.removedCount == s.items.count else { return aloneText(s, agent: r.agent.displayName) }
+        return appString("\(s.removedCount) safe items went without asking, as you chose in Settings.")
     }
 
     /// Who may be asking, said wherever something can be approved.
@@ -64,6 +71,14 @@ enum AgentText {
 
     /// A request that is over: its title, and what it means.
     static func ending(_ r: AgentRequest) -> (title: String, text: String)? {
+        guard let ending = plainEnding(r) else { return nil }
+        // "Nothing was removed" is about what the user was asked.
+        if case .done = r.state { return ending }
+        guard let alone = wentAlone(r) else { return ending }
+        return (ending.title, appString("What you were asked about stays.") + " " + alone)
+    }
+
+    private static func plainEnding(_ r: AgentRequest) -> (title: String, text: String)? {
         let agent = r.agent.displayName
         switch r.state {
         case .checking, .waiting, .removing: return nil
@@ -83,11 +98,13 @@ enum AgentText {
                     appString("mobclean keeps every item it asked for: they are in use or still needed. Nothing was removed."))
         case .checkFailed(let message):
             return (appString("mobclean couldn’t check the items"), message.onOneLine + " " + appString("Nothing was removed."))
-        case .done(let s): return done(s)
+        case .done(let s): return done(r, s)
         }
     }
 
-    private static func done(_ s: CleanSummary) -> (title: String, text: String) {
+    /// `last` is what the user approved, or all there was when nobody was asked.
+    private static func done(_ r: AgentRequest, _ last: CleanSummary) -> (title: String, text: String) {
+        let s = r.outcome ?? last
         let left = s.items.count - s.removedCount
         let freed = ByteFormat.string(s.result.freedBytes)
         let title = if s.error ?? s.result.error != nil {
@@ -99,7 +116,24 @@ enum AgentText {
         } else {
             left == 0 ? appString("Freed \(freed)") : appString("Freed \(freed), \(left) items kept")
         }
-        return (title, doneText(s, left: left))
+        if r.endedWithoutAsking { return (title, aloneText(s, agent: r.agent.displayName)) }
+        let text = doneText(last, left: last.items.count - last.removedCount)
+        return (title, [text, wentAlone(r)].compactMap(\.self).joined(separator: " "))
+    }
+
+    /// What became of a request nobody was asked about.
+    static func aloneText(_ s: CleanSummary, agent: String) -> String {
+        let left = s.items.count - s.removedCount
+        var said: [String] = []
+        if s.removedCount > 0 { said.append(appString("\(agent) removed \(s.removedCount) items without asking, as you chose in Settings.")) }
+        if let halfway = s.items.first(where: { $0.id == s.halfway }) {
+            said.append(appString("mobclean stopped while removing \(halfway.name.onOneLine): part of it may be gone."))
+        } else if let error = s.error ?? s.result.error {
+            said.append(error)
+        } else if left > 0 {
+            said.append(appString("\(left) items were kept as they were."))
+        }
+        return said.joined(separator: " ")
     }
 
     private static func doneText(_ s: CleanSummary, left: Int) -> String {
@@ -134,6 +168,36 @@ enum AgentText {
         case .removing: appString("Removing items for \(agent)")
         default: ending(r)?.title ?? ""
         }
+    }
+}
+
+/// What History says of agents. Its records hold the id of a connection.
+@MainActor
+enum AgentHistoryText {
+    /// The connection's name now, or the one mobclean knows, or its id.
+    static func name(_ id: String, _ store: AgentStore?) -> String {
+        let known = store?.connection(id) ?? SupportedAgent(rawValue: id).map { AgentConnection(id: id, name: $0.name) }
+        return (known ?? AgentConnection(id: id, name: id)).displayName
+    }
+
+    /// How a removal an agent asked for was allowed.
+    static func approval(_ request: HistoryRecord.Request?, count: Int, agent: String) -> String {
+        if request?.withoutAsking == true { return appString("\(agent) removed \(count) items without asking, as you chose in Settings") }
+        guard let asked = request?.asked, let approved = request?.approved else { return appString("\(agent) asked · you approved") }
+        return appString("\(agent) asked · you approved \(approved) of \(asked)")
+    }
+
+    /// A request that removed nothing.
+    static func refused(_ r: HistoryRecord, agent: String) -> String {
+        // Without a scan, it isn't known what they were.
+        let kinds = r.items.compactMap(\.category).count == r.items.count ? self.kinds(r.items) : appString("\(r.items.count) items")
+        return r.event == .expired ? appString("\(agent) asked for \(kinds) · the request expired") : appString("\(agent) asked for \(kinds) · you didn’t allow it")
+    }
+
+    private static func kinds(_ items: [RequestedItem]) -> String {
+        AgentText.kinds(items.map {
+            Item(id: $0.id, category: $0.category ?? "", name: $0.name ?? "", path: $0.path ?? "", bytes: 0, verdict: .keep, reason: "")
+        })
     }
 }
 
