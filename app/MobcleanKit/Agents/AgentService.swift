@@ -65,6 +65,8 @@ public final class AgentService {
         var ids: [String]
         /// How long after the launch it arrives.
         var after_ms: Int?
+        /// It arrives once the user lets safe items go without asking.
+        var once_without_asking: Bool?
     }
 
     init(scanner: any ScannerClient, preferences: Preferences, directory: URL, check: PeerCheck, home: URL? = nil,
@@ -78,6 +80,7 @@ public final class AgentService {
         requests = AgentRequests(scanner: scanner, preferences: preferences)
         store.onDisconnect = { [weak requests] in requests?.cancel(agent: $0) }
         requests.beforeApproving = { [weak store] in store?.reload() }
+        requests.isConnected = { [weak store] in store?.connection($0) != nil }
         socket = AgentSocket(directory: directory, check: check) { [weak self] call in
             await self?.answer(call) ?? AgentReply(error: .notReady)
         }
@@ -88,6 +91,7 @@ public final class AgentService {
         for f in fixtures {
             Task {
                 try? await Task.sleep(for: .milliseconds(f.after_ms ?? 0))
+                while f.once_without_asking == true, !preferences.agentsRemoveWithoutAsking { try? await Task.sleep(for: .milliseconds(100)) }
                 _ = try? requests.submit(ids: f.ids, from: f.agent)
             }
         }

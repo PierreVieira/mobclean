@@ -278,7 +278,7 @@ line on stderr).
 ## clean --yes --json
 
 ```bash
-mobclean clean --yes --json [--id ID[@COMMIT][=VERDICT:REASON_CODE]]... [--agent NAME] [--include-review] [the scan's flags]
+mobclean clean --yes --json [--id ID[@COMMIT][=VERDICT:REASON_CODE]]... [--agent NAME [--request ID (--asked N | --without-asking)]] [--include-review] [the scan's flags]
 ```
 
 Removes what the scan would and prints one object. `--json` needs `--yes`: a program can't answer
@@ -324,6 +324,17 @@ decision too, and so skips the item.
 connection in mobclean, such as `claude-code` (up to 100 bytes, with no control characters). It decides
 nothing. With it, every `--id` must state what was approved, and there must be at least one;
 otherwise it is a usage error.
+
+#### Answering a request
+
+With `--agent`, the Mac app also says which [request](mcp.md#asking-to-remove) of that agent this
+answers, for the history: `--request req-...`, and one of
+
+- `--asked N`: the user was asked about N items (200 at most), and approved the ones named by `--id`;
+- `--without-asking`: nobody was asked, as the user had chosen in the app. Every `--id` must then state
+  `REMOVE`.
+
+Anything else is a usage error. These say what happened; they give no permission.
 
 ### What clean prints
 
@@ -494,6 +505,10 @@ does not parse (cut off by a crash while it was written) is skipped without a no
 | `agent` | string | *omitempty.* The agent connection that asked for it, from `clean --agent` (records from 1.0 on). Missing when no agent did. |
 | `approved` | object | *omitempty.* What the user approved, when `clean --id` [stated it](#stating-what-was-approved) (records from 1.0 on). |
 | `approved.verdict`, `approved.reason_code` | string | The item's verdict and reason code then, which were still so when it went. |
+| `request` | object | *omitempty.* The agent's request a removal was part of, when `clean` [was told](#answering-a-request) (records from 1.0 on). |
+| `request.id` | string | `req-` and letters and digits. |
+| `request.asked`, `request.approved` | int | *omitempty.* How many items the user was asked about in that request, and how many of them they approved. An approved item that `clean` then skipped has no record, so fewer records than `approved` is normal. |
+| `request.without_asking` | bool | *omitempty.* `true` when it went without asking, as the user had chosen in the app; `asked` and `approved` are then missing. |
 | `items` | array of object | *omitempty.* What a denied or expired request asked to remove: `id` and, when the app's scan had ended, `category`, `name`, `path`, `bytes`, `verdict` and `reason_code`. |
 | `restorable` | bool | *omitempty.* Set on every deleted branch's record: whether its saved commit is still there. `false` once `delete-copies` deleted it; missing while its repository can't be read (moved, or on a disk that is not mounted), which says nothing about the copy. Offer a restore only when `true`. Read from git each time, not stored. |
 

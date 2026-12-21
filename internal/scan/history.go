@@ -123,6 +123,8 @@ type HistoryRecord struct {
 	// when the caller of clean stated it.
 	Agent    string    `json:"agent,omitempty"`
 	Approved *Approval `json:"approved,omitempty"`
+	// Request is the agent's request this was a part of, when the caller said so.
+	Request *AgentRequest `json:"request,omitempty"`
 	// Items are what a denied or expired request asked to remove. ID is then the
 	// request's, and Category, Name and Path are empty.
 	Items []RequestedItem `json:"items,omitempty"`
@@ -159,7 +161,7 @@ func AppendHistory(it *Item, now time.Time) error { return appendRecord(it, Even
 
 func appendRecord(it *Item, event string, now time.Time) error {
 	rec := HistoryRecord{Time: JSONTime(now), Event: event, ID: it.ID, Category: it.Category, Name: it.Name, Path: it.Path,
-		Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device, Agent: it.agent, Approved: it.approved}
+		Bytes: it.Bytes, BackupRef: it.BackupRef, Device: it.Device, Agent: it.agent, Approved: it.approved, Request: it.request}
 	if it.Category == CatWorktree {
 		rec.Repo, rec.Branch, rec.Head = it.repo, it.Details.Branch, it.head
 	}

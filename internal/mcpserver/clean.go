@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,7 +47,7 @@ func (s *server) addCleanTools(srv *mcp.Server) {
 	yes, no := true, false
 	mcp.AddTool(srv, &mcp.Tool{Name: "clean", Title: "Ask to remove items",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: &yes, OpenWorldHint: &yes},
-		Description: "Ask the user to remove items, by the ids a scan returned. The mobclean app scans them again, shows them, and removes only what the user ticks there: nothing goes without it. Items to REVIEW arrive unticked. " +
+		Description: "Ask the user to remove items, by the ids a scan returned. The mobclean app scans them again and shows them, and the user decides there. Only the user can let the app remove items that are safe to REMOVE without asking, in its settings; items to REVIEW always wait for them, unticked. " +
 			"While the user decides, it returns status \"waiting\" and a request_id to pass to clean_status; the request closes after 10 minutes. An id the app doesn't find refuses the whole request." + untrustedInItems}, s.clean)
 	mcp.AddTool(srv, &mcp.Tool{Name: "clean_status", Title: "Check a request to remove items",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: &no, OpenWorldHint: &no},
@@ -104,14 +105,22 @@ func (s *server) requested(r *applink.Request, err error) (*mcp.CallToolResult, 
 }
 
 func hint(r *applink.Request) string {
-	const nothing = "Nothing was removed. "
+	nothing := "Nothing was removed. "
+	if already(r) {
+		// Why: the user can let safe items go without asking, and be asked about the
+		// others of the same request.
+		nothing = "The items with an outcome went before the user was asked, as they chose in mobclean; nothing else was removed. "
+	}
 	switch r.State {
 	case applink.Checking:
 		return "mobclean is checking the items again before it shows them to the user. Call clean_status with this request_id to wait."
 	case applink.Waiting:
+		if already(r) {
+			return "The items with an outcome are over: mobclean didn't have to ask about them. The user has to answer in the mobclean app about the others: tell them. Call clean_status with this request_id to wait."
+		}
 		return "The user has to answer in the mobclean app: tell them. Call clean_status with this request_id to wait."
 	case applink.Removing:
-		return "The user approved, and mobclean is removing the items. Call clean_status with this request_id to wait."
+		return "mobclean is removing the items. Call clean_status with this request_id to wait."
 	case applink.Done:
 		h := "Over: the outcome of each item says what happened to it."
 		for _, it := range r.Items {
@@ -139,6 +148,12 @@ func hint(r *applink.Request) string {
 	}
 	// Why: a status of a newer app, which this server can't explain.
 	return "This server doesn't know the status " + string(r.State) + ". Look at history to see what was removed."
+}
+
+// already tells whether some of the request's items are over while it is not, or
+// though the user approved nothing.
+func already(r *applink.Request) bool {
+	return slices.ContainsFunc(r.Items, func(it applink.Item) bool { return it.Outcome != "" })
 }
 
 // unavailable explains an app out of reach. asked tells whether it had the request.

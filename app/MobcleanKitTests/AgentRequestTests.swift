@@ -362,10 +362,11 @@ private final class Clock {
         let runner = FakeRunner(stdout: #"{"removed":[]}"#)
         let scanner = CLIScanner(locator: .fake, runner: runner)
         let approved = try #require(ApprovedItem(AgentRequestTests.branch))
-        _ = try await scanner.clean(approved: [approved], agent: "claude-code", options: ScanOptions(), stop: nil) { _ in }
+        _ = try await scanner.clean(approved: [approved], answering: .init(agent: "claude-code", requestID: "req-01234567", asked: 5),
+                                    options: ScanOptions(), stop: nil, mayStart: { true }) { _ in }
         try await scanner.record(RequestRecord(event: .expired, id: "req-01234567", agent: "codex", items: [RequestedItem(id: "aaaaaaaaaaaa")]))
         let calls = runner.calls.map(\.arguments)
-        #expect(calls[0].starts(with: ["clean", "--agent", "claude-code", "--id", "dddddddddddd@b0edce0aa=REMOVE:pr_merged", "--yes", "--json"]))
+        #expect(calls[0].starts(with: ["clean", "--agent", "claude-code", "--request", "req-01234567", "--asked", "5", "--id", "dddddddddddd@b0edce0aa=REMOVE:pr_merged", "--yes", "--json"]))
         #expect(!calls[0].contains("--no-fetch"))
         #expect(calls[1].first == "record-request" && calls[1].count == 2)
         let sent = try JSONDecoder().decode(RequestRecord.self, from: Data(calls[1][1].utf8))

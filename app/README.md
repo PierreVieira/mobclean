@@ -88,6 +88,11 @@ to approve:
 - A request that arrives never replaces what an open panel shows: it waits in a row at its end.
 - Only what was on screen, as it was, can be approved, and only after a second there. No key approves.
 
+With `Preferences.agentsRemoveWithoutAsking` on, `AgentRequests` removes a request's safe items on its own
+right after the check (`AgentRequest.goesWithoutAsking`), and only then asks about the others. This never goes
+through `AgentReview`. `mayStart` reads the setting again once nothing else runs; turning it off stops
+what is going.
+
 A notification says when a request is ready, and only opens it. When `mobclean mcp` finds the app closed
 it opens it with `--opened-for-agent`: no window shows, and the notification says why it opened. Names
 from the disk are shown with `Text(verbatim:)`, never as a localized key.

@@ -55,11 +55,17 @@ public final class AppModel {
     public private(set) var history: [HistoryRecord] = [] { didSet { regroupHistory() } }
     /// History grouped by clean, worked out when the history changes.
     public private(set) var historyGroups: [HistoryGroup] = []
+    /// What History lists: the cleans, and what else agents asked for.
+    public private(set) var historyEntries: [HistoryEntry] = []
+    /// Whose doings History shows, and only what can still be restored.
+    public var historyFilter: HistoryFilter = .everything
+    public var historyOnlyBackups = false
     /// Restores the CLI made but couldn't record, by removed record id.
     var restoredLocally: Set<String> = [] { didSet { regroupHistory() } }
 
     private func regroupHistory() {
         historyGroups = HistoryGroup.groups(history, restoredLocally: restoredLocally)
+        historyEntries = HistoryEntry.entries(history, groups: historyGroups)
     }
     /// Items ticked for cleaning. A scan ticks every REMOVE item; REVIEW items only
     /// when the user ticks them.

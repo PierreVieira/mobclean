@@ -205,6 +205,40 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         }
     }
 
+    /// The agent's request a removal was a part of.
+    public struct Request: Codable, Hashable, Sendable {
+        public var id: String
+        /// How many items the user was asked about, and how many they approved.
+        public var asked: Int?
+        public var approved: Int?
+        /// It went without asking, as the user had chosen.
+        public var withoutAsking: Bool
+
+        public init(id: String, asked: Int? = nil, approved: Int? = nil, withoutAsking: Bool = false) {
+            self.id = id
+            self.asked = asked
+            self.approved = approved
+            self.withoutAsking = withoutAsking
+        }
+
+        init(_ answer: RequestAnswer, approved: Int) {
+            self.init(id: answer.requestID, asked: answer.asked, approved: answer.asked == nil ? nil : approved, withoutAsking: answer.asked == nil)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case id, asked, approved
+            case withoutAsking = "without_asking"
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            asked = try c.decodeIfPresent(Int.self, forKey: .asked)
+            approved = try c.decodeIfPresent(Int.self, forKey: .approved)
+            withoutAsking = try c.decodeIfPresent(Bool.self, forKey: .withoutAsking) ?? false
+        }
+    }
+
     public enum Event: String, Codable, Sendable {
         case removed, recreated, restored
         /// An agent's request the user didn't allow, or didn't answer in time. `itemID` is
@@ -244,6 +278,8 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     public var agent: String?
     /// What was approved, when the clean stated it.
     public var approved: Approval?
+    /// The request it was a part of; nil in records from before mobclean kept it.
+    public var request: Request?
     /// What a denied or expired request asked to remove; empty for the other events.
     public var items: [RequestedItem]
 
@@ -260,7 +296,8 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
     public init(time: Date, event: Event = .removed, itemID: String, category: String, name: String, path: String = "",
                 bytes: Int64 = 0, backupRef: String? = nil, device: DeviceConfig? = nil, branch: String? = nil,
                 repo: String? = nil, head: String? = nil, reasonCode: String? = nil, details: [String: JSONValue]? = nil,
-                restorable: Bool? = nil, agent: String? = nil, approved: Approval? = nil, items: [RequestedItem] = []) {
+                restorable: Bool? = nil, agent: String? = nil, approved: Approval? = nil, request: Request? = nil,
+                items: [RequestedItem] = []) {
         self.time = time
         self.event = event
         self.itemID = itemID
@@ -278,11 +315,12 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         self.restorable = restorable
         self.agent = agent
         self.approved = approved
+        self.request = request
         self.items = items
     }
 
     enum CodingKeys: String, CodingKey {
-        case time, event, category, name, path, bytes, device, branch, repo, head, details, restorable, agent, approved, items
+        case time, event, category, name, path, bytes, device, branch, repo, head, details, restorable, agent, approved, request, items
         case reasonCode = "reason_code"
         case itemID = "id"
         case backupRef = "backup_ref"
@@ -308,6 +346,7 @@ public struct HistoryRecord: Codable, Hashable, Sendable, Identifiable {
         restorable = try c.decodeIfPresent(Bool.self, forKey: .restorable)
         agent = try? c.decodeIfPresent(String.self, forKey: .agent)
         approved = try? c.decodeIfPresent(Approval.self, forKey: .approved)
+        request = try? c.decodeIfPresent(Request.self, forKey: .request)
         items = (try? c.decodeIfPresent([RequestedItem].self, forKey: .items)) ?? []
     }
 

@@ -17,6 +17,49 @@ const (
 	EventExpired = "expired"
 )
 
+// AgentRequest is the part of an agent's request that one clean answers: how many
+// items the user was asked about and how many they approved, or that these went
+// without asking, as the user had chosen in the app.
+type AgentRequest struct {
+	ID            string `json:"id"`
+	Asked         int    `json:"asked,omitempty"`
+	Approved      int    `json:"approved,omitempty"`
+	WithoutAsking bool   `json:"without_asking,omitempty"`
+}
+
+// NewAgentRequest checks what clean's --request, --asked and --without-asking say
+// about the targets. It returns nil when id is empty and the others are not given.
+// An error is a usage error.
+func NewAgentRequest(id string, asked int, withoutAsking bool, agent *string, targets []Target) (*AgentRequest, error) {
+	if id == "" && asked == 0 && !withoutAsking {
+		return nil, nil
+	}
+	named := map[string]bool{}
+	for _, t := range targets {
+		named[t.ID] = true
+	}
+	switch {
+	case agent == nil:
+		return nil, errors.New("--request, --asked and --without-asking need --agent")
+	case !IsRequestID(id):
+		return nil, fmt.Errorf("--request %q is not the id of a request", id)
+	case withoutAsking && asked != 0:
+		return nil, errors.New("--asked and --without-asking can't be combined: nobody was asked")
+	case withoutAsking:
+		for _, t := range targets {
+			// Why: only what is safe to remove ever goes without the user; the app
+			// holds to it, and so does the command that deletes.
+			if t.Approved == nil || t.Approved.Verdict != Remove.String() {
+				return nil, fmt.Errorf("--without-asking only goes with items to REMOVE: %s needs the user", t.ID)
+			}
+		}
+		return &AgentRequest{ID: id, WithoutAsking: true}, nil
+	case asked < len(named) || asked > maxRequested:
+		return nil, fmt.Errorf("--asked is how many items the user was asked about, from the %d approved to %d", len(named), maxRequested)
+	}
+	return &AgentRequest{ID: id, Asked: asked, Approved: len(named)}, nil
+}
+
 // RequestedItem is an item an agent asked to remove, as the app's scan had it.
 // Only ID is set when the request ended before that scan did.
 type RequestedItem struct {

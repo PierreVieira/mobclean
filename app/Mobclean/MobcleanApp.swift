@@ -256,6 +256,7 @@ final class AppEnvironment {
         openedForAgent = ProcessInfo.processInfo.arguments.contains("--opened-for-agent")
         agents?.requests.onCleaned = { [weak model] ids in Task { await model?.removedForAgent(ids) } }
         agents?.requests.onRecorded = { [weak model] in Task { await model?.refreshDiskAndHistory() } }
+        agents?.requests.onRemovedWithoutAsking = { [weak self] r in Task { await self?.notifyRemoved(r) } }
         agents?.requests.onWaiting = { [weak self] r in Task { await self?.notifyWaiting(r) } }
         agents?.requests.onNotWaiting = { [weak self] id in self?.withdrawNotification(id) }
         notificationClicks.onRequest = { [weak self] id in self?.showRequest(id) }
@@ -377,12 +378,37 @@ final class AppEnvironment {
         if agents?.requests.request(r.id)?.state != .waiting { withdrawNotification(r.id) }
     }
 
+    /// Safe items went without asking: the user is told each time, whatever they chose about
+    /// requests that wait. The menu bar and the sidebar say it too, until it is seen.
+    private func notifyRemoved(_ r: AgentRequest) async {
+        // One that was only tried, and stays, took nothing away.
+        guard let s = r.withoutAsking, s.removedCount > 0 || s.halfway != nil else { return }
+        guard await notifications.status() == .authorized else {
+            // It opened with no window for this request, and no notification says so. One
+            // that still waits shows the window by itself.
+            if openedForAgent, agents?.requests.requests.first?.id == r.id, r.state != .waiting { await openWindowBehind() }
+            return
+        }
+        await notify(id: NotificationClicks.removedPrefix + r.id,
+                     title: s.result.freedBytes > 0 ? appString("Freed \(ByteFormat.string(s.result.freedBytes))") : r.agent.displayName,
+                     body: AgentText.aloneText(s, agent: r.agent.displayName))
+    }
+
     /// The main window, whose sidebar has the request, without taking the user's keyboard.
     private func showWindowBehind(_ id: String) async {
-        // The view that can open it may not be there yet, this early.
-        for _ in 0..<50 where openMainWindow == nil { try? await Task.sleep(for: .milliseconds(100)) }
+        await waitForWindowOpener()
         guard agents?.requests.request(id)?.state == .waiting else { return }
         openMainWindow?()
+    }
+
+    private func openWindowBehind() async {
+        await waitForWindowOpener()
+        openMainWindow?()
+    }
+
+    /// The view that can open it may not be there yet, this early.
+    private func waitForWindowOpener() async {
+        for _ in 0..<50 where openMainWindow == nil { try? await Task.sleep(for: .milliseconds(100)) }
     }
 
     private func withdrawAllRequestNotifications() {
@@ -398,6 +424,16 @@ final class AppEnvironment {
     /// Opens the main window on a request: from the menu bar, or from its notification.
     func showRequest(_ id: String) {
         review?.review(id)
+        showMainWindow()
+    }
+
+    /// Opens the main window on History, with these.
+    func showHistory(_ filter: HistoryFilter) {
+        model.showHistory(filter)
+        showMainWindow()
+    }
+
+    private func showMainWindow() {
         model.acknowledgeScan()
         NSApp.activate()
         if let openMainWindow {
@@ -494,6 +530,8 @@ struct MenuBarIconView: View {
 /// only opens the request.
 final class NotificationClicks: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
     static let prefix = "agent-request."
+    /// Of what went without asking. It leads to the same request.
+    static let removedPrefix = "agent-removed."
     static let category = "agent-request"
     private static let notNow = "not-now"
 
@@ -511,7 +549,7 @@ final class NotificationClicks: NSObject, UNUserNotificationCenterDelegate, @unc
 
     /// The request a response opens; nil when the user put it off, or it isn't about one.
     static func request(notification: String, action: String) -> String? {
-        guard notification.hasPrefix(prefix), action != notNow, action != UNNotificationDismissActionIdentifier else { return nil }
+        guard let prefix = [prefix, removedPrefix].first(where: notification.hasPrefix), action != notNow, action != UNNotificationDismissActionIdentifier else { return nil }
         return String(notification.dropFirst(prefix.count))
     }
 
@@ -522,7 +560,7 @@ final class NotificationClicks: NSObject, UNUserNotificationCenterDelegate, @unc
 
     /// With mobclean in front, only a request shows: the others have said nothing then so far.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        notification.request.identifier.hasPrefix(Self.prefix) ? [.banner, .list, .sound] : []
+        Self.request(notification: notification.request.identifier, action: "") != nil ? [.banner, .list, .sound] : []
     }
 }
 

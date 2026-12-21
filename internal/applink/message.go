@@ -81,7 +81,7 @@ type State string
 
 const (
 	// Checking: the app scans the items again. Waiting: the user has to decide.
-	// Removing: the user approved.
+	// Removing: the user approved, or let safe items go without asking.
 	Checking State = "checking"
 	Waiting  State = "waiting"
 	Removing State = "removing"
@@ -132,7 +132,8 @@ type Item struct {
 	Verdict    string `json:"verdict"`
 	ReasonCode string `json:"reason_code,omitempty"`
 	Reason     string `json:"reason,omitempty"`
-	// Outcome is set when the request is over.
+	// Outcome is set when the request is over, or before for an item the app didn't
+	// have to ask about.
 	Outcome     string `json:"outcome,omitempty" jsonschema:"removed, failed, skipped, not_approved (the user left it out), not_reached (the user stopped the clean), or kept (mobclean never removes it)"`
 	OutcomeCode string `json:"outcome_code,omitempty" jsonschema:"why it was skipped: changed means it is no longer as the user approved it"`
 	OutcomeText string `json:"outcome_text,omitempty"`

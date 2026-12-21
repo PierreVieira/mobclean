@@ -104,10 +104,16 @@ actor StubScanner: ScannerClient {
         return result
     }
 
-    private(set) var approvals: [(arguments: [String], agent: String)] = []
-    func clean(approved: [ApprovedItem], agent: String, options: ScanOptions, stop: ProcessInterrupt?,
+    private(set) var approvals: [(arguments: [String], agent: String, answers: RequestAnswer)] = []
+    /// Runs right before a clean may start, as the wait for other work would.
+    var beforeStart: (@Sendable () async -> Void)?
+    func whenItsTurnComes(_ beforeStart: @escaping @Sendable () async -> Void) { self.beforeStart = beforeStart }
+    func clean(approved: [ApprovedItem], answering answers: RequestAnswer, options: ScanOptions, stop: ProcessInterrupt?,
+               mayStart: @escaping @Sendable () async -> Bool,
                progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
-        approvals.append((approved.map(\.argument), agent))
+        await beforeStart?()
+        guard await mayStart() else { throw ScannerError.notStarted }
+        approvals.append((approved.map(\.argument), answers.agent, answers))
         return try await clean(ids: approved.map(\.id), options: options, stop: stop, progress: progress)
     }
 

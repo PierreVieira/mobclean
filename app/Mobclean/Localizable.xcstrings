@@ -151,6 +151,102 @@
         }
       }
     },
+    "%@ asked for %@ · the request expired": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pidió %@ · la solicitud venció"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pediu %@ · o pedido expirou"
+          }
+        }
+      }
+    },
+    "%@ asked for %@ · you didn’t allow it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pidió %@ · no lo permitiste"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pediu %@ · você não permitiu"
+          }
+        }
+      }
+    },
+    "%@ asked to recreate it · you approved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pidió recrearlo · lo aprobaste"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pediu para recriar · você aprovou"
+          }
+        }
+      }
+    },
+    "%@ asked to restore it · you approved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pidió restaurarlo · lo aprobaste"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pediu para restaurar · você aprovou"
+          }
+        }
+      }
+    },
+    "%@ asked · you approved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lo pidió · lo aprobaste"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pediu · você aprovou"
+          }
+        }
+      }
+    },
+    "%@ asked · you approved %lld of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lo pidió · aprobaste %lld de %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pediu · você aprovou %lld de %lld"
+          }
+        }
+      }
+    },
     "%@ can’t be brought back": {
       "localizations": {
         "es": {
@@ -179,6 +275,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não foi possível abrir %@, então o mobclean o deixou como estava."
+          }
+        }
+      }
+    },
+    "%@ changed after it was checked.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ cambió después de que se comprobara."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ mudou depois que foi conferido."
           }
         }
       }
@@ -655,6 +767,134 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ aponta para uma cópia do mobclean que mudou de lugar. Ative para corrigir."
+          }
+        }
+      }
+    },
+    "%@ removed %lld items without asking, as you chose in Settings": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ removed %lld item without asking, as you chose in Settings"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ removed %lld items without asking, as you chose in Settings"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ quitó %lld elemento sin preguntar, como elegiste en Ajustes"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ quitó %lld elementos sin preguntar, como elegiste en Ajustes"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ removeu %lld item sem perguntar, como você escolheu em Ajustes"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ removeu %lld itens sem perguntar, como você escolheu em Ajustes"
+                }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ removeu %lld itens sem perguntar, como você escolheu em Ajustes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ removed %lld items without asking, as you chose in Settings.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ removed %lld item without asking, as you chose in Settings."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ removed %lld items without asking, as you chose in Settings."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ quitó %lld elemento sin preguntar, como elegiste en Ajustes."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ quitó %lld elementos sin preguntar, como elegiste en Ajustes."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "O %@ removeu %lld item sem perguntar, como você escolheu em Ajustes."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "O %@ removeu %lld itens sem perguntar, como você escolheu em Ajustes."
+                }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "O %@ removeu %lld itens sem perguntar, como você escolheu em Ajustes."
+                }
+              }
+            }
           }
         }
       }
@@ -1407,6 +1647,70 @@
         }
       }
     },
+    "%lld items were kept as they were.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item was kept as it was."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items were kept as they were."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld elemento quedó como estaba."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld elementos quedaron como estaban."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item ficou como estava."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens ficaram como estavam."
+                }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens ficaram como estavam."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld items · %@ safe, %@ for review": {
       "localizations": {
         "en": {
@@ -1886,6 +2190,70 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld repositories"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld safe items went without asking, as you chose in Settings.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld safe item went without asking, as you chose in Settings."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld safe items went without asking, as you chose in Settings."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Se quitó %lld elemento seguro sin preguntar, como elegiste en Ajustes."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Se quitaron %lld elementos seguros sin preguntar, como elegiste en Ajustes."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item seguro foi removido sem perguntar, como você escolheu em Ajustes."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens seguros foram removidos sem perguntar, como você escolheu em Ajustes."
+                }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld itens seguros foram removidos sem perguntar, como você escolheu em Ajustes."
                 }
               }
             }
@@ -2627,6 +2995,22 @@
         }
       }
     },
+    "Agents freed %@: %@ you approved, %@ without asking": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los agentes liberaron %@: %@ con tu aprobación, %@ sin preguntar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os agentes liberaram %@: %@ com sua aprovação, %@ sem perguntar"
+          }
+        }
+      }
+    },
     "All in one line": {
       "localizations": {
         "es": {
@@ -2671,6 +3055,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "PERMITIDO"
+          }
+        }
+      }
+    },
+    "Always ask": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntar siempre"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre perguntar"
           }
         }
       }
@@ -2931,22 +3331,6 @@
         }
       }
     },
-    "All cleans": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todas las limpiezas"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todas as limpezas"
-          }
-        }
-      }
-    },
     "Allow…": {
       "localizations": {
         "es": {
@@ -3187,6 +3571,22 @@
         }
       }
     },
+    "Ask me every time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntarme cada vez"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perguntar toda vez"
+          }
+        }
+      }
+    },
     "Asking GitHub for a code…": {
       "localizations": {
         "es": {
@@ -3199,6 +3599,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pedindo um código ao GitHub…"
+          }
+        }
+      }
+    },
+    "Brings something back and uses disk space.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trae algo de vuelta y usa espacio en disco."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traz algo de volta e usa espaço em disco."
           }
         }
       }
@@ -3327,6 +3743,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gravações de navegador de um agente"
+          }
+        }
+      }
+    },
+    "By agents": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por agentes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por agentes"
+          }
+        }
+      }
+    },
+    "By me": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por mí"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por mim"
           }
         }
       }
@@ -4197,6 +4645,22 @@
         }
       }
     },
+    "Everything": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo"
+          }
+        }
+      }
+    },
     "Everything else %@": {
       "localizations": {
         "es": {
@@ -5049,6 +5513,22 @@
         }
       }
     },
+    "History shows each one": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Historial muestra cada uno"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Histórico mostra cada um"
+          }
+        }
+      }
+    },
     "Holds data, with no record of its last use": {
       "localizations": {
         "es": {
@@ -5237,6 +5717,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ele pode analisar e explicar"
+          }
+        }
+      }
+    },
+    "It changed after it was checked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió después de que se comprobara"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudou depois que foi conferido"
           }
         }
       }
@@ -5461,6 +5957,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sairia, mas tem alterações não commitadas."
+          }
+        }
+      }
+    },
+    "Items for review": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elementos para revisar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Itens para revisar"
+          }
+        }
+      }
+    },
+    "Items for review still wait for you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los elementos para revisar te siguen esperando"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Itens para revisar continuam esperando você"
+          }
+        }
+      }
+    },
+    "Items that are safe to remove": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elementos seguros para quitar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Itens seguros para remover"
           }
         }
       }
@@ -6057,6 +6601,22 @@
         }
       }
     },
+    "Let agents remove safe items without asking?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Dejar que los agentes quiten elementos seguros sin preguntar?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixar os agentes removerem itens seguros sem perguntar?"
+          }
+        }
+      }
+    },
     "Let your AI agents ask mobclean what can go and clean up after their own tasks. It runs on this Mac and opens no network port.": {
       "localizations": {
         "es": {
@@ -6233,6 +6793,22 @@
         }
       }
     },
+    "Merged, pushed or rebuilt when needed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fusionados, subidos o que se rehacen cuando haga falta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mesclados, com push ou refeitos quando preciso."
+          }
+        }
+      }
+    },
     "mobclean adds these lines to %@.": {
       "localizations": {
         "es": {
@@ -6277,6 +6853,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "O mobclean não consegue ler os ajustes dele."
+          }
+        }
+      }
+    },
+    "mobclean checks each item again before it goes, and skips what changed. If it couldn’t update a repository, it asks you. This setting doesn’t limit an agent that can run commands in Terminal.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean comprueba cada elemento otra vez antes de quitarlo y omite lo que cambió. Si no pudo actualizar un repositorio, te pregunta. Este ajuste no limita a un agente que puede ejecutar comandos en Terminal."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean confere cada item de novo antes de removê-lo e pula o que mudou. Se não conseguiu atualizar um repositório, ele pergunta. Este ajuste não limita um agente que pode rodar comandos no Terminal."
           }
         }
       }
@@ -6405,6 +6997,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "O mobclean deixou %@ como estava. Tire de lá o que é do mobclean e tente de novo."
+          }
+        }
+      }
+    },
+    "mobclean left it alone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean no lo tocó."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean não mexeu nele."
           }
         }
       }
@@ -6645,6 +7253,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "PRECISA ATUALIZAR"
+          }
+        }
+      }
+    },
+    "No agent has asked to remove anything yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún agente ha pedido quitar nada todavía."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum agente pediu para remover nada ainda."
           }
         }
       }
@@ -7269,6 +7893,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nada deixado por tarefas concluídas ou toolchains antigas. Analisado "
+          }
+        }
+      }
+    },
+    "Nothing removed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se quitó nada"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada removido"
           }
         }
       }
@@ -8329,6 +8969,38 @@
         }
       }
     },
+    "Remove Without Asking": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar sin Preguntar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover sem Perguntar"
+          }
+        }
+      }
+    },
+    "Remove without asking": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar sin preguntar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover sem perguntar"
+          }
+        }
+      }
+    },
     "REMOVE · frees %@": {
       "localizations": {
         "es": {
@@ -8421,6 +9093,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "RESTAURADO"
+          }
+        }
+      }
+    },
+    "Restoring and recreating": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar y recrear"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar e recriar"
           }
         }
       }
@@ -9070,6 +9758,22 @@
         }
       }
     },
+    "Safe items go right away": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los elementos seguros se quitan al momento"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Itens seguros são removidos na hora"
+          }
+        }
+      }
+    },
     "Scan, explain and read the history": {
       "localizations": {
         "es": {
@@ -9082,6 +9786,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Analisar, explicar e ler o histórico"
+          }
+        }
+      }
+    },
+    "Scans by agents are not listed here, because they change nothing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los análisis de los agentes no aparecen aquí, porque no cambian nada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As análises feitas por agentes não aparecem aqui, porque não mudam nada."
           }
         }
       }
@@ -9146,6 +9866,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Configurar…"
+          }
+        }
+      }
+    },
+    "Show What Agents Did": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar lo que Hicieron los Agentes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar o que os Agentes Fizeram"
           }
         }
       }
@@ -9982,6 +10718,22 @@
         }
       }
     },
+    "So do restoring and recreating.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar y recrear, también."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar e recriar também."
+          }
+        }
+      }
+    },
     "Some of your project folders are in Documents, Desktop or iCloud Drive, which macOS protects.": {
       "localizations": {
         "es": {
@@ -10644,6 +11396,22 @@
         }
       }
     },
+    "They may hold work you want, so this can’t be changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pueden tener trabajo que quieres, así que esto no se puede cambiar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podem ter trabalho que você quer, então isto não pode ser mudado."
+          }
+        }
+      }
+    },
     "Think one of these should go? Remove it yourself in Finder, or change how mobclean decides in Settings › Projects.": {
       "localizations": {
         "es": {
@@ -10656,6 +11424,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Acha que algum deveria sair? Remova você mesmo no Finder ou mude como o mobclean decide em Ajustes › Projetos."
+          }
+        }
+      }
+    },
+    "This applies to every connected agent, until you change it back.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale para todos los agentes conectados, hasta que lo cambies de nuevo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale para todos os agentes conectados, até você voltar atrás."
           }
         }
       }
@@ -11354,6 +12138,22 @@
         }
       }
     },
+    "What you were asked about stays.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que tenías que responder quedó como estaba."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que você tinha para responder ficou como estava."
+          }
+        }
+      }
+    },
     "What’s kept and why": {
       "localizations": {
         "es": {
@@ -11382,6 +12182,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Novidades do mobclean %@"
+          }
+        }
+      }
+    },
+    "When an agent asks to remove": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando un agente pide quitar algo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando um agente pede para remover"
           }
         }
       }
@@ -11446,6 +12262,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Com backups"
+          }
+        }
+      }
+    },
+    "Without asking, as you chose in Settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin preguntar, como elegiste en Ajustes."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem perguntar, como você escolheu em Ajustes."
           }
         }
       }
@@ -11578,6 +12410,22 @@
         }
       }
     },
+    "Worktrees can be restored. Emulators and simulators come back empty.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los worktrees se pueden restaurar. Los emuladores y simuladores vuelven vacíos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worktrees podem ser restaurados. Emuladores e simuladores voltam vazios."
+          }
+        }
+      }
+    },
     "Worktrees with unsaved work are backed up under refs/mobclean before they go, and kept until you delete them. Emulators and simulators are not: they can be made again, empty, with the same settings.": {
       "localizations": {
         "es": {
@@ -11692,34 +12540,18 @@
         }
       }
     },
-    "You approve in mobclean.": {
+    "You approve in mobclean. For safe items, you can turn this off later.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tú lo apruebas en mobclean."
+            "value": "Lo apruebas en mobclean. Para los elementos seguros, puedes desactivarlo después."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Você aprova no mobclean."
-          }
-        }
-      }
-    },
-    "You approve it in mobclean, even if the agent asks you too.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tú lo apruebas en mobclean, aunque el agente también te pregunte."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você aprova no mobclean, mesmo que o agente também pergunte a você."
+            "value": "Você aprova no mobclean. Para itens seguros, dá para desligar isso depois."
           }
         }
       }
@@ -11772,6 +12604,38 @@
         }
       }
     },
+    "You decide in mobclean, even if the agent asks you too.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tú decides en mobclean, aunque el agente también te pregunte."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você decide no mobclean, mesmo que o agente também pergunte."
+          }
+        }
+      }
+    },
+    "You freed %@ since you installed mobclean": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liberaste %@ desde que instalaste mobclean"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você liberou %@ desde que instalou o mobclean"
+          }
+        }
+      }
+    },
     "You have %@": {
       "localizations": {
         "es": {
@@ -11806,6 +12670,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Você tem a %@ · lançada em %@"
+          }
+        }
+      }
+    },
+    "You haven’t removed anything yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no has quitado nada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você ainda não removeu nada."
           }
         }
       }

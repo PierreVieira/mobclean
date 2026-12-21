@@ -1,0 +1,7 @@
+[
+  {
+    "agent": {"id": "claude-code", "name": "Claude Code"},
+    "ids": ["wt-shared-strings", "wt-remove-compose-multiplatform", "wt-mac-app-sandbox"],
+    "once_without_asking": true
+  }
+]

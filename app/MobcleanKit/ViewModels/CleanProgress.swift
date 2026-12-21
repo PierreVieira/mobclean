@@ -207,6 +207,34 @@ public struct CleanSummary: Hashable, Sendable {
         }
     }
 
+    /// Only the items that were tried; nil when none was.
+    var tried: CleanSummary? {
+        guard !outcomes.isEmpty else { return nil }
+        var s = self
+        s.items.removeAll { outcomes[$0.id] == nil }
+        s.result.notReached = []
+        s.result.stopped = false
+        s.stopped = false
+        return s
+    }
+
+    /// This clean and the one that came after it, of other items, as one.
+    func followed(by next: CleanSummary) -> CleanSummary {
+        var s = next
+        s.items = items + next.items
+        s.outcomes.merge(outcomes) { new, _ in new }
+        s.result.removed = result.removed + next.result.removed
+        s.result.failed = result.failed + next.result.failed
+        s.result.skipped = result.skipped + next.result.skipped
+        s.result.freedBytes += result.freedBytes
+        if result.freeBefore > 0 { s.result.freeBefore = result.freeBefore }
+        s.error = next.error ?? error
+        s.result.error = next.result.error ?? result.error
+        s.halfway = next.halfway ?? halfway
+        s.logs.merge(logs) { new, _ in new }
+        return s
+    }
+
     public var removedCount: Int { result.removed.count }
     public var failedItems: [(item: Item, error: String)] {
         items.compactMap { item in

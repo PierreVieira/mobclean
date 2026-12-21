@@ -64,6 +64,7 @@ private struct Waiting: View {
         Header(request: request)
             .containerID("agent.panel.waiting")
             .settles(request, on: .panel, review)
+        WentAlone(request: request)
         if !safe.isEmpty {
             Card(spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
@@ -94,7 +95,7 @@ private struct Waiting: View {
         }
         FetchNotice(request: request)
         Button { openReview(request.id) } label: {
-            Text(verbatim: appString("Review \(request.ids.count) Items…")).frame(maxWidth: .infinity)
+            Text(verbatim: appString("Review \(request.askedCount) Items…")).frame(maxWidth: .infinity)
         }
         .buttonStyle(.glassProminent).controlSize(.large)
         .accessibilityIdentifier("agent.panel.review")
@@ -125,6 +126,9 @@ private struct Removing: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: progress.stopRequested ? appString("Stopping…")
                     : appString("Removing \(progress.items.count) items for \(request.agent.displayName)…")).font(.title3.bold())
+                if request.isWithoutAsking {
+                    Text("Without asking, as you chose in Settings.").font(.caption).foregroundStyle(.secondary)
+                }
                 if let current = progress.current {
                     Text(verbatim: current.name.onOneLine).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
@@ -143,6 +147,7 @@ private struct Removing: View {
 
 /// How a request ended.
 private struct Over: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.openMain) private var openMain
     @Environment(\.reviewRequest) private var openReview
     let review: AgentReview
@@ -168,6 +173,14 @@ private struct Over: View {
                     .accessibilityIdentifier("agent.panel.details")
             case .canceled:
                 Button("Open Overview") { openMain(.overview); review.dismiss(request.id) }.buttonStyle(.glass)
+            case .denied, .expired:
+                Button("Show in History") {
+                    model.showHistory(.agents)
+                    openMain(.history)
+                    review.dismiss(request.id)
+                }
+                .buttonStyle(.glass)
+                .accessibilityIdentifier("agent.panel.history")
             default: EmptyView()
             }
             Button("OK") { review.dismiss(request.id) }.buttonStyle(.glassProminent)
@@ -246,6 +259,18 @@ private struct ListContent: View {
 }
 
 // MARK: - Pieces
+
+/// Safe items of this request that went before the user was asked about the others.
+struct WentAlone: View {
+    let request: AgentRequest
+
+    var body: some View {
+        if let text = AgentText.wentAlone(request) {
+            Notice(tint: .green, symbol: "checkmark") { Text(verbatim: text) }
+                .containerID("agent.wentAlone")
+        }
+    }
+}
 
 private struct DenyButton: View {
     let review: AgentReview
