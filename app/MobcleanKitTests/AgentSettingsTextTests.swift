@@ -75,6 +75,18 @@ struct JSONSettingsTests {
         #expect(try json(removed).entry == nil)
     }
 
+    /// What is shown is what is written, whatever way the file is in.
+    @Test func showsTheLinesItWrites() throws {
+        let written = try json("").setting(new)
+        #expect(written.lines.map(\.text).joined(separator: "\n") + "\n" == written.edits[0].text)
+        #expect(written.lines.allSatisfy { $0.kind == .added })
+        let mixed = "{\n  \"mcpServers\": {\"a\": {}}\n}"
+        let change = try json(mixed).setting(new)
+        let added = change.lines.filter { $0.kind == .added }
+        #expect(added.count == 1 && change.edits[0].text == added[0].text.trimmingCharacters(in: .whitespaces) + ", ")
+        #expect(try json(apply(change, mixed)).entry?.command == new.command)
+    }
+
     @Test func removesFromTheMiddleAndTheEnd() throws {
         #expect(apply(try json(#"{"mcpServers": {"a": 1, "mobclean": {}, "b": 2}}"#).removing(), #"{"mcpServers": {"a": 1, "mobclean": {}, "b": 2}}"#)
             == #"{"mcpServers": {"a": 1, "b": 2}}"#)

@@ -72,19 +72,20 @@ struct JSONSettings: SettingsDocument {
                                   lines: shown(from: lines(of: own), to: now, unit: unit))
         }
         let block = Self.block(new, unit: unit, compact: compact)
-        let lines = shown(from: [], to: block, unit: unit)
         if let servers = serversMember {
             let inside = servers.value.range.lowerBound + 1..<servers.value.range.upperBound - 1
             // First in the list, so no other line gets a comma.
             if let next = servers.value.members?.first {
                 let indent = reader.indent(before: next.key.lowerBound)
-                let text = Self.block(new, unit: unit, compact: indent == nil).joined(separator: nl + (indent ?? ""))
+                let block = Self.block(new, unit: unit, compact: indent == nil)
+                let text = block.joined(separator: nl + (indent ?? ""))
                 return SettingsChange(edits: [.init(range: next.key.lowerBound..<next.key.lowerBound,
-                                                    text: text + "," + (indent.map { nl + $0 } ?? " "))], lines: lines)
+                                                    text: text + "," + (indent.map { nl + $0 } ?? " "))],
+                                      lines: shown(from: [], to: block, unit: unit))
             }
             let base = reader.indent(before: servers.key.lowerBound) ?? unit
             let text = compact ? block.joined() : nl + base + unit + block.joined(separator: nl + base + unit) + nl + base
-            return SettingsChange(edits: [.init(range: inside, text: text)], lines: lines)
+            return SettingsChange(edits: [.init(range: inside, text: text)], lines: shown(from: [], to: block, unit: unit))
         }
         let whole = compact ? ["\"\(Self.servers)\": {" + block.joined() + "}"]
             : ["\"\(Self.servers)\": {"] + block.map { unit + $0 } + ["}"]
@@ -96,7 +97,8 @@ struct JSONSettings: SettingsDocument {
         let inside = nl + outer + whole.joined(separator: nl + outer) + nl
         if let root { return SettingsChange(edits: [.init(range: root.range.lowerBound + 1..<root.range.upperBound - 1, text: inside)], lines: added) }
         let end = reader.bytes.count
-        return SettingsChange(edits: [.init(range: end..<end, text: "{" + inside + "}" + nl)], lines: added)
+        return SettingsChange(edits: [.init(range: end..<end, text: "{" + inside + "}" + nl)],
+                              lines: (["{"] + whole.map { outer + $0 } + ["}"]).map { .init(.added, $0) })
     }
 
     func moving(to command: String) -> SettingsChange? {
