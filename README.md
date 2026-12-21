@@ -281,9 +281,9 @@ a long one), `explain_item` and `history`.
 With the Mac app, whose command Homebrew's cask puts on the `PATH`, two things change. The agent has to
 be one you connected in the app's Settings > Agents, which adds the server to its settings for you, or
 every tool refuses it; leave `--agent` out to only read. And it also gets
-`clean` and `clean_status`, which ask for items to be removed: the app scans them again, and removes
-only what you approve there. In Settings > Agents you can let safe items go without asking; items to
-review always wait for you, and the history shows which went how.
+`clean`, `restore`, `recreate` and `request_status`, which ask for items to be removed or brought back: the
+app checks them again, and does only what you approve there. In Settings > Agents you can let safe items go without asking; items to
+review, restoring and recreating always wait for you, and the history shows which went how.
 
 What they return, names and paths of your projects included,
 goes to the agent, and so can go to the company that runs its model. See [`docs/mcp.md`](docs/mcp.md).

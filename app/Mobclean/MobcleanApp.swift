@@ -372,12 +372,14 @@ final class AppEnvironment {
             if wasClosed { await showWindowBehind(r.id) }
             return
         }
-        let items = appString("\(r.askedCount) items.")
-        let alone = AgentText.wentAlone(r)
-        await notify(id: NotificationClicks.prefix + r.id, title: appString("\(r.agent.displayName) wants to clean"),
-                     body: alone.map { items + " " + $0 + " " + appString("What is left stays until you answer.") } ?? (wasClosed
-                         ? items + " " + appString("mobclean was closed, so it opened to ask you. Nothing is removed until you answer.")
-                         : items + " " + appString("Nothing is removed until you answer.")),
+        let isClean = r.purpose == .clean
+        let what = isClean ? appString("\(r.askedCount) items.") : (r.record?.name.onOneLine ?? "") + "."
+        let untilThen = isClean ? appString("Nothing is removed until you answer.") : appString("Nothing changes until you answer.")
+        // "Nothing is removed" isn't so once safe items went without asking.
+        let alone = AgentText.wentAlone(r).map { $0 + " " + appString("What is left stays until you answer.") }
+        let opened = wasClosed ? appString("mobclean was closed, so it opened to ask you.") + " " : ""
+        await notify(id: NotificationClicks.prefix + r.id, title: isClean ? appString("\(r.agent.displayName) wants to clean") : AgentText.title(r),
+                     body: [what, alone ?? opened + untilThen].joined(separator: " "),
                      category: NotificationClicks.category)
         // Answered while macOS was asked about the permission.
         if agents?.requests.request(r.id)?.state != .waiting { withdrawNotification(r.id) }

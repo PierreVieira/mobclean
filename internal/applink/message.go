@@ -27,8 +27,10 @@ const (
 
 // What a server can ask. None of them approves a request.
 const (
-	OpClean  = "clean"
-	OpStatus = "status"
+	OpClean    = "clean"
+	OpRestore  = "restore"
+	OpRecreate = "recreate"
+	OpStatus   = "status"
 )
 
 // hello is the app's first line on every connection.
@@ -48,8 +50,10 @@ type call struct {
 	// Connection is --agent.
 	Connection string   `json:"connection"`
 	IDs        []string `json:"ids,omitempty"`
-	RequestID  string   `json:"request_id,omitempty"`
-	WaitMS     int64    `json:"wait_ms,omitempty"`
+	// ID is the history's id of what to restore or recreate.
+	ID        string `json:"id,omitempty"`
+	RequestID string `json:"request_id,omitempty"`
+	WaitMS    int64  `json:"wait_ms,omitempty"`
 }
 
 // reply is the app's answer to one call: Request, or Error.
@@ -85,6 +89,8 @@ const (
 	Checking State = "checking"
 	Waiting  State = "waiting"
 	Removing State = "removing"
+	// Restoring: the user approved, and the app is bringing the item back.
+	Restoring State = "restoring"
 	// Done: the clean ended; each item has its outcome.
 	Done State = "done"
 	// Nothing was removed in any of these.
@@ -98,7 +104,7 @@ const (
 )
 
 // Open tells whether the request can still change.
-func (s State) Open() bool { return s == Checking || s == Waiting || s == Removing }
+func (s State) Open() bool { return s == Checking || s == Waiting || s == Removing || s == Restoring }
 
 // Reasons of a Refused or Failed request.
 const (
@@ -106,11 +112,17 @@ const (
 	ReasonNothingToRemove = "nothing_to_remove"
 	ReasonScanFailed      = "scan_failed"
 	ReasonCleanFailed     = "clean_failed"
+	// The history has the item, and it can't be brought back in the way asked.
+	ReasonNotRestorable = "not_restorable"
+	ReasonRestoreFailed = "restore_failed"
 )
 
-// Request is a removal the app was asked for. Its facts come from the app's scan.
+// Request is what the app was asked for: a removal, whose facts come from the app's
+// scan, or a restore or a recreate, whose facts come from the history.
 type Request struct {
-	ID        string    `json:"id"`
+	ID string `json:"id"`
+	// Op is OpClean, OpRestore or OpRecreate.
+	Op        string    `json:"op"`
 	State     State     `json:"state"`
 	ExpiresAt time.Time `json:"expires_at"`
 	Reason    string    `json:"reason,omitempty"`
@@ -125,20 +137,33 @@ type Request struct {
 
 // Item is one item of a request, as the app's scan has it.
 type Item struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Category   string `json:"category"`
-	Bytes      int64  `json:"bytes"`
-	Verdict    string `json:"verdict"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Bytes    int64  `json:"bytes"`
+	// Verdict is missing on an item to bring back.
+	Verdict    string `json:"verdict,omitempty"`
 	ReasonCode string `json:"reason_code,omitempty"`
 	Reason     string `json:"reason,omitempty"`
 	// Outcome is set when the request is over, or before for an item the app didn't
 	// have to ask about.
-	Outcome     string `json:"outcome,omitempty" jsonschema:"removed, failed, skipped, not_approved (the user left it out), not_reached (the user stopped the clean), or kept (mobclean never removes it)"`
+	Outcome     string `json:"outcome,omitempty" jsonschema:"removed, failed, skipped, not_approved (the user left it out), not_reached (the user stopped the clean), or kept (mobclean never removes it); restored or recreated"`
 	OutcomeCode string `json:"outcome_code,omitempty" jsonschema:"why it was skipped: changed means it is no longer as the user approved it"`
 	OutcomeText string `json:"outcome_text,omitempty"`
 	// Now is the decision of a skipped item when the clean looked at it.
 	Now *Decision `json:"now,omitempty" jsonschema:"the decision when the clean looked at the item again"`
+	// Back is what a restore or a recreate made.
+	Back *Back `json:"back,omitempty" jsonschema:"what was restored or recreated, as it is now"`
+}
+
+// Back is an item that is back: a worktree, a branch, or an empty device.
+type Back struct {
+	ID   string `json:"id" jsonschema:"its id in later scans"`
+	Path string `json:"path"`
+	// Branch is what a worktree is on, or the branch itself; empty for a device.
+	Branch string `json:"branch,omitempty"`
+	// Uncommitted is how many files came back changed or untracked.
+	Uncommitted int `json:"uncommitted,omitempty"`
 }
 
 // Decision is a verdict with its reason.
@@ -181,10 +206,18 @@ func CheckIDs(ids []string) ([]string, error) {
 	return out, nil
 }
 
+// CheckHistoryID validates what the agent asked to bring back.
+func CheckHistoryID(id string) error {
+	if !scan.IsItemID(id) {
+		return fmt.Errorf("%q is not the id of a removed item: pass the 12-character id of its history record", id)
+	}
+	return nil
+}
+
 // CheckRequestID validates the id of a request.
 func CheckRequestID(id string) error {
 	if !scan.IsRequestID(id) {
-		return fmt.Errorf("%q is not a request_id: pass the one clean returned", id)
+		return fmt.Errorf("%q is not a request_id: pass the one clean, restore or recreate returned", id)
 	}
 	return nil
 }

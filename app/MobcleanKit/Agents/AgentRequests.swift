@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import os
 
-/// The removals agents ask for, from the moment one arrives to its result. It scans
+/// The removals and the restores agents ask for, from the moment one arrives to its result. It scans
 /// again before the user sees anything, and runs the clean itself once the user approves.
 ///
 /// For the approval screens:
@@ -34,7 +34,7 @@ public final class AgentRequests {
     @ObservationIgnored public var onRemovedWithoutAsking: (@MainActor (AgentRequest) -> Void)?
     /// Told when a clean ended, with the ids that went.
     @ObservationIgnored public var onCleaned: (@MainActor (Set<String>) -> Void)?
-    /// Told when one was denied or expired, and the history has it.
+    /// Told when the history has something new: one denied or expired, or something back.
     @ObservationIgnored public var onRecorded: (@MainActor () -> Void)?
 
     /// Reads the connections again, which cancels the requests of an agent that lost its.
@@ -90,7 +90,7 @@ public final class AgentRequests {
     public func approve(_ id: String, only: Set<String>? = nil) -> Bool {
         expireOverdue()
         beforeApproving?()
-        guard let r = request(id), r.state == .waiting, let options = options[id] else { return false }
+        guard let r = request(id), r.state == .waiting, r.purpose == .clean, let options = options[id] else { return false }
         let items = r.tickedItems.filter { only?.contains($0.id) ?? true }
         let approved = items.compactMap(ApprovedItem.init)
         guard !items.isEmpty, approved.count == items.count else { return false }
@@ -103,6 +103,19 @@ public final class AgentRequests {
         }
         let answer = RequestAnswer(agent: r.agent.id, requestID: id, asked: r.offered.count)
         run { await $0.clean(id, items, approved, answer, options, stop) }
+        return true
+    }
+
+    /// The user approved bringing back what `request(id)` shows. It always takes this: no
+    /// setting lets it go without asking. False, and nothing is done, when it isn't waiting.
+    @discardableResult
+    public func approveBringingBack(_ id: String) -> Bool {
+        expireOverdue()
+        beforeApproving?()
+        guard let r = request(id), r.state == .waiting, r.purpose != .clean, let record = r.record else { return false }
+        expiries.removeValue(forKey: id)?.cancel()
+        change(id) { $0.state = .restoring }
+        run { await $0.bringBack(r, record) }
         return true
     }
 
@@ -143,21 +156,21 @@ public final class AgentRequests {
 
     /// Takes a request and starts checking it. Asking again for the same items while the
     /// first request is open gives that one: an agent whose call timed out may do it.
-    func submit(ids: [String], from agent: AgentConnection) throws(AgentError) -> AgentRequest {
+    func submit(_ purpose: AgentRequest.Purpose = .clean, ids: [String], from agent: AgentConnection) throws(AgentError) -> AgentRequest {
         expireOverdue()
-        if let same = open.first(where: { $0.agent.id == agent.id && Set($0.ids) == Set(ids) }) { return same }
+        if let same = open.first(where: { $0.agent.id == agent.id && $0.purpose == purpose && Set($0.ids) == Set(ids) }) { return same }
         guard open.count < Self.maxOpen, open.count(where: { $0.agent.id == agent.id }) < Self.maxOpenPerAgent else { throw .tooManyRequests }
         let id = "req-" + (0..<16).map { _ in String("0123456789abcdefghijklmnopqrstuvwxyz".randomElement()!) }.joined()
         let at = now()
         let expires = Self.expiry(from: at)
-        let r = AgentRequest(id: id, agent: agent, ids: ids, receivedAt: at, expiresAt: expires)
+        let r = AgentRequest(id: id, agent: agent, purpose: purpose, ids: ids, receivedAt: at, expiresAt: expires)
         requests.append(r)
         forgetOld()
         // A scan of its own, with a git fetch: what the agent saw can be older.
         var opts = preferences.scanOptions
         opts.noFetch = false
         options[id] = opts
-        checks[id] = run { await $0.check(id, opts) }
+        checks[id] = run { purpose == .clean ? await $0.check(id, opts) : await $0.lookUp(id) }
         expiries[id] = Task { [weak self] in
             while let self, self.request(id)?.isOpen == true {
                 // In steps: a Mac that slept wakes up past the end.
@@ -212,6 +225,71 @@ public final class AgentRequests {
         if startWithoutAsking(id) { return }
         // Looking at the connections again can have canceled it.
         if let r = request(id), r.state == .waiting { onWaiting?(r) }
+    }
+
+    /// Finds what to bring back in the history, which is all the user is shown about it.
+    private func lookUp(_ id: String) async {
+        guard let asked = request(id) else { return }
+        do {
+            let records = try await scanner.history()
+            guard !Task.isCancelled else { return }
+            expireOverdue()
+            change(id) { r in
+                guard r.state == .checking else { return }
+                switch Self.removal(asked.ids[0], for: asked.purpose, in: records) {
+                case .success(let record):
+                    r.record = record
+                    r.state = .waiting
+                case .failure(let why):
+                    if why == .unknownIDs { r.unknownIDs = r.ids }
+                    r.state = .refused(why)
+                }
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            let message = AppModel.message(error)
+            change(id) { if $0.state == .checking { $0.state = .checkFailed(message) } }
+        }
+        checks[id] = nil
+        guard let r = request(id) else { return }
+        if r.state == .waiting { onWaiting?(r) } else { ended(id) }
+    }
+
+    /// The removal `restore` or `recreate` would undo for this id, as the CLI picks it
+    /// (internal/scan/restorebranch.go, FindRestorable). `records` have the newest first.
+    static func removal(_ id: String, for purpose: AgentRequest.Purpose, in records: [HistoryRecord]) -> Result<HistoryRecord, AgentRequest.Refusal> {
+        let removed = records.filter { $0.event == .removed && $0.itemID == id }
+        guard !removed.isEmpty else { return .failure(.unknownIDs) }
+        let found = removed.first { r in
+            switch purpose {
+            case .clean: false
+            case .restore: r.category == SidebarSection.worktreeCategory || (r.isBranch && r.restorable != false)
+            case .recreate: r.device != nil
+            }
+        }
+        return found.map(Result.success) ?? .failure(.notRestorable)
+    }
+
+    /// Restores or recreates what the user approved: that very removal, where it was. A
+    /// folder, a branch or a device in the way makes the CLI refuse, and nothing changes.
+    private func bringBack(_ r: AgentRequest, _ record: HistoryRecord) async {
+        let answer = RequestAnswer(agent: r.agent.id, requestID: r.id, asked: 1)
+        let state: AgentRequest.State
+        do {
+            // Read again: another removal with the same id would be the one brought back.
+            let now = Self.removal(r.ids[0], for: r.purpose, in: try await scanner.history())
+            guard case .success(let same) = now, same.id == record.id, same.backupRef == record.backupRef else {
+                throw ScannerError.failed(status: 1, message: kitString("The history changed after you approved it."))
+            }
+            state = .broughtBack(r.purpose == .restore
+                ? BroughtBack(try await scanner.restore(id: record.restoreID, path: nil, branch: nil, answering: answer))
+                : BroughtBack(try await scanner.recreate(id: record.itemID, answering: answer)))
+        } catch {
+            state = .notBroughtBack(AppModel.message(error))
+        }
+        change(r.id) { $0.state = state }
+        ended(r.id)
+        onRecorded?()
     }
 
     /// What the user approved.
@@ -328,10 +406,13 @@ public final class AgentRequests {
         checks.removeValue(forKey: id)?.cancel()
         ended(id)
         guard let event else { return }
-        let items = r.ids.filter { !r.wentWithoutAsking($0) }.map { id in RequestedItem(id: id, item: r.items.first { $0.id == id }) }
+        let items = r.ids.filter { !r.wentWithoutAsking($0) }.map { id in
+            r.purpose == .clean ? RequestedItem(id: id, item: r.items.first { $0.id == id }) : RequestedItem(id: id, record: r.record)
+        }
+        let action = r.purpose == .clean ? nil : r.purpose.rawValue
         run { model in
             do {
-                try await model.scanner.record(RequestRecord(event: event, id: id, agent: r.agent.id, items: items))
+                try await model.scanner.record(RequestRecord(event: event, id: id, agent: r.agent.id, action: action, items: items))
                 model.onRecorded?()
             } catch {
                 AgentSocket.log.error("a request that ended is not in the history: \(AppModel.message(error), privacy: .public)")

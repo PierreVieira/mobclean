@@ -21,16 +21,22 @@ type CleanInput struct {
 	IDs []string `json:"ids" jsonschema:"the ids of the items, as a scan returned them, 200 at most"`
 }
 
-// CleanStatusInput is what clean_status takes.
-type CleanStatusInput struct {
-	RequestID string `json:"request_id" jsonschema:"the request_id clean returned"`
+// RequestStatusInput is what request_status takes.
+type RequestStatusInput struct {
+	RequestID string `json:"request_id" jsonschema:"the request_id that clean, restore or recreate returned"`
 }
 
-// CleanOutput is what clean and clean_status return.
-type CleanOutput struct {
+// BringBackInput is what restore and recreate take: which removal to undo, and nothing
+// about where or under what name. What the user reads comes from the history.
+type BringBackInput struct {
+	ID string `json:"id" jsonschema:"the id of the removed item, from its history record"`
+}
+
+// RequestOutput is what clean, restore, recreate and request_status return.
+type RequestOutput struct {
 	// RequestID is missing when the app was never reached.
 	RequestID string     `json:"request_id,omitempty"`
-	Status    string     `json:"status" jsonschema:"checking, waiting (for the user) or removing: call clean_status. done: each item has its outcome. denied, expired, canceled, refused, app_unavailable: nothing was removed, unless hint says otherwise. failed: see reason"`
+	Status    string     `json:"status" jsonschema:"checking, waiting (for the user), removing or restoring: call request_status. done: each item has its outcome. denied, expired, canceled, refused, app_unavailable: nothing was removed, unless hint says otherwise, and nothing was brought back. failed: see reason"`
 	Reason    string     `json:"reason,omitempty" jsonschema:"why it was refused, failed or unavailable"`
 	Hint      string     `json:"hint" jsonschema:"what it means and what to do next"`
 	ExpiresAt *time.Time `json:"expires_at,omitempty" jsonschema:"when the request closes by itself"`
@@ -41,20 +47,27 @@ type CleanOutput struct {
 	FreedBytes int64             `json:"freed_bytes,omitempty"`
 }
 
-// addCleanTools lists the tools that ask the app. Each one waits for the user at
+// addRequestTools lists the tools that ask the app. Each one waits for the user at
 // most cfg.Wait, and the approval is never something a tool can give.
-func (s *server) addCleanTools(srv *mcp.Server) {
+func (s *server) addRequestTools(srv *mcp.Server) {
 	yes, no := true, false
 	mcp.AddTool(srv, &mcp.Tool{Name: "clean", Title: "Ask to remove items",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: &yes, OpenWorldHint: &yes},
 		Description: "Ask the user to remove items, by the ids a scan returned. The mobclean app scans them again and shows them, and the user decides there. Only the user can let the app remove items that are safe to REMOVE without asking, in its settings; items to REVIEW always wait for them, unticked. " +
-			"While the user decides, it returns status \"waiting\" and a request_id to pass to clean_status; the request closes after 10 minutes. An id the app doesn't find refuses the whole request." + untrustedInItems}, s.clean)
-	mcp.AddTool(srv, &mcp.Tool{Name: "clean_status", Title: "Check a request to remove items",
+			"While the user decides, it returns status \"waiting\" and a request_id to pass to request_status; the request closes after 10 minutes. An id the app doesn't find refuses the whole request." + untrustedInItems}, s.clean)
+	const asks = " It always asks the user, in the mobclean app, whatever the app's settings are. Pass the id of the item's history record; one request brings back one item. While the user decides, it returns status \"waiting\" and a request_id to pass to request_status; the request closes after 10 minutes."
+	mcp.AddTool(srv, &mcp.Tool{Name: "restore", Title: "Ask to restore a worktree or a branch",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &no},
+		Description: "Ask the user to bring back a worktree or a branch that mobclean removed: a worktree where it was, with the uncommitted work saved then, or a branch at its commit, not checked out. It never replaces what is there now: with the folder or the branch in the way, it fails and changes nothing." + asks + untrustedInItems}, s.bringBack(applink.OpRestore))
+	mcp.AddTool(srv, &mcp.Tool{Name: "recreate", Title: "Ask to recreate an emulator or a simulator",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &no},
+		Description: "Ask the user to make an emulator or a simulator that mobclean removed again, with the same settings and empty: the apps and data it had are gone. It fails, and changes nothing, when one with its name exists or its system image or runtime is missing." + asks + untrustedInItems}, s.bringBack(applink.OpRecreate))
+	mcp.AddTool(srv, &mcp.Tool{Name: "request_status", Title: "Check a request",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: &no, OpenWorldHint: &no},
-		Description: "Wait for the user to answer a request made with clean, and for the removal to end, by its request_id." + untrustedInItems}, s.cleanStatus)
+		Description: "Wait for the user to answer a request made with clean, restore or recreate, and for it to end, by its request_id." + untrustedInItems}, s.requestStatus)
 }
 
-func (s *server) clean(ctx context.Context, _ *mcp.CallToolRequest, in CleanInput) (*mcp.CallToolResult, *CleanOutput, error) {
+func (s *server) clean(ctx context.Context, _ *mcp.CallToolRequest, in CleanInput) (*mcp.CallToolResult, *RequestOutput, error) {
 	ids, err := applink.CheckIDs(in.IDs)
 	if err != nil {
 		return nil, nil, err
@@ -63,7 +76,17 @@ func (s *server) clean(ctx context.Context, _ *mcp.CallToolRequest, in CleanInpu
 	return s.requested(r, err)
 }
 
-func (s *server) cleanStatus(ctx context.Context, _ *mcp.CallToolRequest, in CleanStatusInput) (*mcp.CallToolResult, *CleanOutput, error) {
+func (s *server) bringBack(op string) mcp.ToolHandlerFor[BringBackInput, *RequestOutput] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in BringBackInput) (*mcp.CallToolResult, *RequestOutput, error) {
+		if err := applink.CheckHistoryID(in.ID); err != nil {
+			return nil, nil, err
+		}
+		r, err := s.cfg.App.Client.BringBack(ctx, op, s.cfg.Connection.Agent, in.ID, s.cfg.Wait)
+		return s.requested(r, err)
+	}
+}
+
+func (s *server) requestStatus(ctx context.Context, _ *mcp.CallToolRequest, in RequestStatusInput) (*mcp.CallToolResult, *RequestOutput, error) {
 	if err := applink.CheckRequestID(in.RequestID); err != nil {
 		return nil, nil, err
 	}
@@ -77,11 +100,11 @@ func (s *server) cleanStatus(ctx context.Context, _ *mcp.CallToolRequest, in Cle
 
 // requested is a tool's answer about a request. r can be set with an error: the
 // request exists, and the app went away.
-func (s *server) requested(r *applink.Request, err error) (*mcp.CallToolResult, *CleanOutput, error) {
+func (s *server) requested(r *applink.Request, err error) (*mcp.CallToolResult, *RequestOutput, error) {
 	var gone *applink.Unavailable
 	if errors.As(err, &gone) {
 		s.cfg.Log.Warn("the app can't be asked", "why", gone.Why, "error", gone.Err)
-		out := &CleanOutput{Status: statusUnavailable, Reason: string(gone.Why), Hint: unavailable(gone, r != nil)}
+		out := &RequestOutput{Status: statusUnavailable, Reason: string(gone.Why), Hint: unavailable(gone, r != nil)}
 		if r != nil {
 			out.RequestID = r.ID
 		}
@@ -90,7 +113,7 @@ func (s *server) requested(r *applink.Request, err error) (*mcp.CallToolResult, 
 	if err != nil && (r == nil || r.State == "") {
 		return nil, nil, err
 	}
-	out := &CleanOutput{RequestID: r.ID, Status: string(r.State), Reason: r.Reason, Items: r.Items,
+	out := &RequestOutput{RequestID: r.ID, Status: string(r.State), Reason: r.Reason, Items: r.Items,
 		UnknownIDs: r.UnknownIDs, Problems: r.Problems, FreedBytes: r.FreedBytes}
 	if r.State == applink.Checking || r.State == applink.Waiting {
 		out.ExpiresAt = &r.ExpiresAt
@@ -99,12 +122,17 @@ func (s *server) requested(r *applink.Request, err error) (*mcp.CallToolResult, 
 	if err != nil {
 		// Why: the request is in the app, so the agent needs its id, whatever went
 		// wrong while it was waited for.
-		out.Hint = "The request was made, but waiting for it failed: " + err.Error() + ". Call clean_status with this request_id."
+		out.Hint = "The request was made, but waiting for it failed: " + err.Error() + ". Call request_status with this request_id."
 	}
 	return nil, out, nil
 }
 
 func hint(r *applink.Request) string {
+	if r.Op == applink.OpRestore || r.Op == applink.OpRecreate {
+		if h := hintBack(r); h != "" {
+			return h
+		}
+	}
 	nothing := "Nothing was removed. "
 	if already(r) {
 		// Why: the user can let safe items go without asking, and be asked about the
@@ -113,14 +141,14 @@ func hint(r *applink.Request) string {
 	}
 	switch r.State {
 	case applink.Checking:
-		return "mobclean is checking the items again before it shows them to the user. Call clean_status with this request_id to wait."
+		return "mobclean is checking the items again before it shows them to the user. Call request_status with this request_id to wait."
 	case applink.Waiting:
 		if already(r) {
-			return "The items with an outcome are over: mobclean didn't have to ask about them. The user has to answer in the mobclean app about the others: tell them. Call clean_status with this request_id to wait."
+			return "The items with an outcome are over: mobclean didn't have to ask about them. The user has to answer in the mobclean app about the others: tell them. Call request_status with this request_id to wait."
 		}
-		return "The user has to answer in the mobclean app: tell them. Call clean_status with this request_id to wait."
+		return "The user has to answer in the mobclean app: tell them. Call request_status with this request_id to wait."
 	case applink.Removing:
-		return "mobclean is removing the items. Call clean_status with this request_id to wait."
+		return "mobclean is removing the items. Call request_status with this request_id to wait."
 	case applink.Done:
 		h := "Over: the outcome of each item says what happened to it."
 		for _, it := range r.Items {
@@ -150,6 +178,39 @@ func hint(r *applink.Request) string {
 	return "This server doesn't know the status " + string(r.State) + ". Look at history to see what was removed."
 }
 
+// hintBack is hint for a restore or a recreate; empty when it says nothing of its own.
+func hintBack(r *applink.Request) string {
+	const nothing = "Nothing was brought back, and nothing changed. "
+	switch r.State {
+	case applink.Checking:
+		return "mobclean is looking the item up in its history. Call request_status with this request_id to wait."
+	case applink.Restoring:
+		return "The user approved, and mobclean is bringing the item back. Call request_status with this request_id to wait."
+	case applink.Done:
+		if r.Op == applink.OpRecreate {
+			return "It is back, empty: back says where. Later scans keep it."
+		}
+		return "It is back: back says where. Later scans keep it."
+	case applink.Denied:
+		return nothing + "The user did not allow it. Don't ask again for this item unless the user wants you to."
+	case applink.Expired:
+		return nothing + "The user did not answer in 10 minutes. Ask them before you send it again."
+	case applink.Canceled:
+		return nothing + "The request was canceled in mobclean, where the user disconnected this agent."
+	case applink.Refused:
+		if r.Reason == applink.ReasonUnknownIDs {
+			return nothing + "mobclean's history has no removal with this id. Read history for the ids."
+		}
+		return nothing + "mobclean can't bring this back in this way: restore takes worktrees, and deleted branches whose saved copy is still there (restorable); recreate takes emulators and simulators."
+	case applink.Failed:
+		if r.Reason == applink.ReasonRestoreFailed {
+			return nothing + "It could not be done: " + r.Message + " The user can choose another folder or name in the app's History."
+		}
+		return nothing + "mobclean could not read its history: " + r.Message
+	}
+	return ""
+}
+
 // already tells whether some of the request's items are over while it is not, or
 // though the user approved nothing.
 func already(r *applink.Request) bool {
@@ -175,5 +236,5 @@ func unavailable(u *applink.Unavailable, asked bool) string {
 	if asked || u.Sent && u.Why != applink.NotReady {
 		return why + " The app may have the request already: look there and at history before you send it again."
 	}
-	return strings.Join([]string{"Nothing was removed.", why, "Then send the request again."}, " ")
+	return strings.Join([]string{"Nothing was done.", why, "Then send the request again."}, " ")
 }

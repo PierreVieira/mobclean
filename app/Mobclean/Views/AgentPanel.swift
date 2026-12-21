@@ -30,7 +30,13 @@ private struct RequestContent: View {
                 .containerID("agent.panel.checking")
             AgentChecking(request: request)
             DenyButton(review: review, ids: [request.id], title: "Don’t Allow")
-        case .waiting: Waiting(review: review, request: request)
+        case .waiting:
+            if let record = request.record {
+                WaitingToBringBack(review: review, request: request, record: record)
+            } else {
+                Waiting(review: review, request: request)
+            }
+        case .restoring: AgentRestoring(request: request).containerID("agent.panel.restoring")
         case .removing(let p): Removing(review: review, request: request, progress: p)
         default: Over(review: review, request: request)
         }
@@ -44,7 +50,7 @@ private struct Header: View {
         HStack(spacing: 12) {
             AgentMark(agent: request.agent)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: appString("\(request.agent.displayName) wants to clean")).font(.title3.bold())
+                Text(verbatim: request.purpose == .clean ? appString("\(request.agent.displayName) wants to clean") : AgentText.title(request)).font(.title3.bold())
                 TimelineView(.periodic(from: .now, by: 10)) { t in
                     Text(verbatim: AgentText.connection(request) + " · " + AgentText.expires(request, at: t.date))
                         .font(.caption).foregroundStyle(.secondary)
@@ -113,6 +119,29 @@ private struct Waiting: View {
     }
 }
 
+/// Something to bring back: the whole of it is in the sheet, where it is approved.
+private struct WaitingToBringBack: View {
+    @Environment(\.reviewRequest) private var openReview
+    let review: AgentReview
+    let request: AgentRequest
+    let record: HistoryRecord
+
+    var body: some View {
+        Header(request: request)
+            .containerID("agent.panel.waiting")
+        Card(spacing: 4) {
+            Text(verbatim: record.name.onOneLine).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
+            Text(verbatim: AgentText.removed(record)).font(.caption).foregroundStyle(.secondary)
+        }
+        Button { openReview(request.id) } label: { Text("Review…").frame(maxWidth: .infinity) }
+            .buttonStyle(.glassProminent).controlSize(.large)
+            .accessibilityIdentifier("agent.panel.review")
+        DenyButton(review: review, ids: [request.id], title: "Don’t Allow")
+        Text("mobclean can’t verify which app is using this connection: another program on this Mac could ask in its name.")
+            .font(.caption).foregroundStyle(.secondary)
+    }
+}
+
 private struct Removing: View {
     @Environment(\.reviewRequest) private var openReview
     let review: AgentReview
@@ -168,12 +197,12 @@ private struct Over: View {
         HStack {
             Spacer()
             switch request.state {
-            case .done, .refused:
+            case .done, .refused, .notBroughtBack:
                 Button("Show Details") { openReview(request.id) }.buttonStyle(.glass)
                     .accessibilityIdentifier("agent.panel.details")
-            case .canceled:
+            case .canceled where request.purpose == .clean:
                 Button("Open Overview") { openMain(.overview); review.dismiss(request.id) }.buttonStyle(.glass)
-            case .denied, .expired:
+            case .denied, .expired, .broughtBack:
                 Button("Show in History") {
                     model.showHistory(.agents)
                     openMain(.history)
@@ -247,11 +276,13 @@ private struct ListContent: View {
 
     private func lines(_ r: AgentRequest) -> [String] {
         switch r.state {
-        case .checking: return [appString("Checking \(r.ids.count) items…")]
+        case .checking: return [r.purpose == .clean ? appString("Checking \(r.ids.count) items…") : appString("Reading the history…")]
         case .waiting:
+            if let record = r.record { return [record.name.onOneLine, AgentText.removed(record)] }
             let bytes = r.offered.reduce(0) { $0 + $1.bytes }
             let size = bytes > 0 ? " · " + ByteFormat.string(bytes) : ""
             return [appString("Remove \(r.offered.count) items") + size]
+        case .restoring: return [appString("Bringing it back…")]
         case .removing(let p): return [appString("\(p.doneCount) of \(p.items.count) done")]
         default: return [AgentText.ending(r)?.title ?? ""]
         }

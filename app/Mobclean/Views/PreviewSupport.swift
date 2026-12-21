@@ -19,7 +19,7 @@ enum PreviewData {
         preferences.agentsRemoveWithoutAsking = withoutAsking
         guard let service = try? AgentService(scanner: scanner, preferences: preferences, requests: url) else { return nil }
         service.start()
-        let all = file == "queue" ? 2 : 1
+        let all = file == "queue" || file == "bring-back" ? 2 : 1
         while service.requests.requests.count < all || service.requests.requests.contains(where: { $0.state == .checking || $0.isWithoutAsking }) {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -87,6 +87,16 @@ struct AgentPreview: View {
 #Preview("Agent · the rest was denied", traits: .fixedLayout(width: 404, height: 300)) {
     AgentPreview(file: "mixed", language: "pt-BR", withoutAsking: true) { r in r.deny(r.requests.waiting.map(\.id)) }
 }
+#Preview("Agent · restore", traits: .fixedLayout(width: 520, height: 460)) { AgentPreview(file: "bring-back", sheet: true) }
+#Preview("Agent · restored", traits: .fixedLayout(width: 520, height: 320)) {
+    AgentPreview(file: "bring-back", sheet: true, language: "pt-BR") { review in
+        guard let r = review.requests.requests.first else { return }
+        await review.settle(r.id, on: .sheet)
+        review.approveBringingBack(r)
+        while review.requests.request(r.id)?.isOpen == true { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+}
+#Preview("Agent · to bring back, menu bar", traits: .fixedLayout(width: 404, height: 460)) { AgentPreview(file: "bring-back", language: "es") }
 #Preview("Agents · remove without asking?", traits: .fixedLayout(width: 500, height: 420)) { ConfirmWithoutAsking { _ in } }
 #Preview("History · by agents", traits: .fixedLayout(width: 1000, height: 700)) {
     let model = PreviewData.model("agents-history")

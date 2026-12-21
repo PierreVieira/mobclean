@@ -66,7 +66,7 @@ func newApp(t *testing.T, answers ...string) *fakeApp {
 }
 
 func inState(state, more string) string {
-	return `"request":{"id":"req-01234567","state":"` + state + `","expires_at":"2026-12-19T15:10:00Z","items":[]` + more + `}`
+	return `"request":{"id":"req-01234567","op":"clean","state":"` + state + `","expires_at":"2026-12-19T15:10:00Z","items":[]` + more + `}`
 }
 
 func connected(a *fakeApp) Config {
@@ -88,7 +88,7 @@ func toolNames(t *testing.T, cs *mcp.ClientSession) string {
 
 func TestCleanIsListedOnlyForAConnectionOfTheApp(t *testing.T) {
 	a := newApp(t)
-	if got := toolNames(t, client(t, connected(a))); got != "clean clean_status explain_item history scan scan_status" {
+	if got := toolNames(t, client(t, connected(a))); got != "clean explain_item history recreate request_status restore scan scan_status" {
 		t.Error(got)
 	}
 	const reads = "explain_item history scan scan_status"
@@ -119,7 +119,7 @@ func TestCleanAnnotations(t *testing.T) {
 func TestCleanAnswers(t *testing.T) {
 	for state, hint := range map[string]string{"denied": "did not allow", "expired": "10 minutes", "canceled": "disconnected", "refused": "keeps all"} {
 		a := newApp(t, inState("checking", ""), inState(state, ""))
-		out := call[CleanOutput](t, client(t, connected(a)), "clean", map[string]any{"ids": []string{"aaaaaaaaaaaa"}})
+		out := call[RequestOutput](t, client(t, connected(a)), "clean", map[string]any{"ids": []string{"aaaaaaaaaaaa"}})
 		if out.Status != state || out.RequestID != "req-01234567" || !strings.HasPrefix(out.Hint, "Nothing was removed.") || !strings.Contains(out.Hint, hint) {
 			t.Errorf("%s: %+v", state, out)
 		}
@@ -130,9 +130,56 @@ func TestCleanAnswers(t *testing.T) {
 	}
 }
 
+// TestRestoreAndRecreate: they ask the app with an id alone, and each answer says
+// what became of it.
+func TestRestoreAndRecreate(t *testing.T) {
+	const id = "aaaaaaaaaaaa"
+	answer := func(op, state, more string) string {
+		return `"request":{"id":"req-01234567","op":"` + op + `","state":"` + state + `","expires_at":"2026-12-19T15:10:00Z","items":[{"id":"` + id + `","name":"x","category":"Git worktrees","bytes":1` + more + `}]`
+	}
+	for _, op := range []string{"restore", "recreate"} {
+		for state, hint := range map[string]string{"denied": "did not allow", "expired": "10 minutes", "canceled": "disconnected"} {
+			a := newApp(t, answer(op, "checking", "")+"}", answer(op, state, "")+"}")
+			out := call[RequestOutput](t, client(t, connected(a)), op, map[string]any{"id": id})
+			if out.Status != state || !strings.HasPrefix(out.Hint, "Nothing was brought back") || !strings.Contains(out.Hint, hint) {
+				t.Errorf("%s %s: %+v", op, state, out)
+			}
+			if got := <-a.calls; got["op"] != op || got["id"] != id || len(got) != 5 {
+				t.Errorf("%v", got)
+			}
+		}
+	}
+	a := newApp(t, answer("restore", "done", `,"outcome":"restored","back":{"id":"bbbbbbbbbbbb","path":"/w","branch":"b"}`)+"}")
+	if out := call[RequestOutput](t, client(t, connected(a)), "restore", map[string]any{"id": id}); out.Items[0].Back == nil || out.Items[0].Back.Path != "/w" || !strings.HasPrefix(out.Hint, "It is back") {
+		t.Errorf("%+v", out)
+	}
+	a = newApp(t, answer("restore", "failed", "")+`,"reason":"restore_failed","message":"the folder already exists"}`)
+	if out := call[RequestOutput](t, client(t, connected(a)), "restore", map[string]any{"id": id}); !strings.Contains(out.Hint, "already exists") {
+		t.Errorf("%+v", out)
+	}
+	a = newApp(t)
+	cs := client(t, connected(a))
+	for _, bad := range []map[string]any{{"id": "x"}, {"id": "refs/mobclean/x"}, {"id": id, "path": "/elsewhere"}, {"id": id, "branch": "b"}, {}} {
+		refused(t, cs, "restore", bad)
+	}
+	if len(a.calls) != 0 {
+		t.Error("the app was asked")
+	}
+	// A command without the app has nobody to ask.
+	res, err := cs.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range res.Tools {
+		if (tool.Name == "restore" || tool.Name == "recreate") && tool.Annotations.ReadOnlyHint {
+			t.Errorf("%s is marked read-only", tool.Name)
+		}
+	}
+}
+
 func TestChangedItemsAreReported(t *testing.T) {
 	a := newApp(t, `"request":{"id":"req-01234567","state":"done","expires_at":"2026-12-19T15:10:00Z","items":[{"id":"aaaaaaaaaaaa","name":"x","category":"Git worktrees","bytes":1,"verdict":"REMOVE","outcome":"skipped","outcome_code":"changed","now":{"verdict":"REVIEW","reason_code":"unpushed_commits"}}]}`)
-	out := call[CleanOutput](t, client(t, connected(a)), "clean_status", map[string]any{"request_id": "req-01234567"})
+	out := call[RequestOutput](t, client(t, connected(a)), "request_status", map[string]any{"request_id": "req-01234567"})
 	if len(out.Items) != 1 || out.Items[0].Now == nil || out.Items[0].Now.Verdict != "REVIEW" || !strings.Contains(out.Hint, "ask again") || strings.Contains(out.Hint, "Nothing") {
 		t.Errorf("%+v", out)
 	}
@@ -145,7 +192,7 @@ func TestSafeItemsThatWentWithoutAsking(t *testing.T) {
 		a := newApp(t, `"request":{"id":"req-01234567","state":"`+state+`","expires_at":"2026-12-19T15:10:00Z","freed_bytes":1,"items":[{"id":"aaaaaaaaaaaa","name":"x","category":"Git worktrees","bytes":1,"verdict":"REMOVE","outcome":"removed"},{"id":"bbbbbbbbbbbb","name":"y","category":"Git worktrees","bytes":1,"verdict":"REVIEW"}]}`)
 		cfg := connected(a)
 		cfg.Wait = 0
-		out := call[CleanOutput](t, client(t, cfg), "clean_status", map[string]any{"request_id": "req-01234567"})
+		out := call[RequestOutput](t, client(t, cfg), "request_status", map[string]any{"request_id": "req-01234567"})
 		if out.Status != state || out.FreedBytes != 1 || strings.Contains(out.Hint, "Nothing was removed") || !strings.HasPrefix(out.Hint, "The items with an outcome") {
 			t.Errorf("%+v", out)
 		}
@@ -156,15 +203,15 @@ func TestTheWaitEndsBeforeTheUserAnswers(t *testing.T) {
 	a := newApp(t, inState("checking", ""), inState("waiting", ""))
 	cfg := connected(a)
 	cfg.Wait = 2 * time.Second
-	out := call[CleanOutput](t, client(t, cfg), "clean", map[string]any{"ids": []string{"aaaaaaaaaaaa"}})
-	if out.Status != "waiting" || out.ExpiresAt == nil || !strings.Contains(out.Hint, "clean_status") {
+	out := call[RequestOutput](t, client(t, cfg), "clean", map[string]any{"ids": []string{"aaaaaaaaaaaa"}})
+	if out.Status != "waiting" || out.ExpiresAt == nil || !strings.Contains(out.Hint, "request_status") {
 		t.Errorf("%+v", out)
 	}
 }
 
 func TestAppOutOfReach(t *testing.T) {
-	ask := func(a *fakeApp) CleanOutput {
-		return call[CleanOutput](t, client(t, connected(a)), "clean", map[string]any{"ids": []string{"aaaaaaaaaaaa"}})
+	ask := func(a *fakeApp) RequestOutput {
+		return call[RequestOutput](t, client(t, connected(a)), "clean", map[string]any{"ids": []string{"aaaaaaaaaaaa"}})
 	}
 	closed := newApp(t)
 	closed.link.Client.Socket += "-none"
@@ -172,12 +219,12 @@ func TestAppOutOfReach(t *testing.T) {
 	other.link.Client.Check = func(*net.UnixConn) (string, error) { return "", errors.New("no") }
 	for why, a := range map[string]*fakeApp{"not_running": closed, "not_trusted": other,
 		"not_ready": newApp(t, `"error":{"code":"not_ready","message":"setup"}`)} {
-		if out := ask(a); out.Status != statusUnavailable || out.Reason != why || out.RequestID != "" || !strings.HasPrefix(out.Hint, "Nothing was removed.") {
+		if out := ask(a); out.Status != statusUnavailable || out.Reason != why || out.RequestID != "" || !strings.HasPrefix(out.Hint, "Nothing was done.") {
 			t.Errorf("%s: %+v", why, out)
 		}
 	}
 	// It quits after it took the request: the server can't tell what came of it.
-	if out := ask(newApp(t, inState("checking", ""))); out.Status != statusUnavailable || out.RequestID != "req-01234567" || strings.Contains(out.Hint, "Nothing was removed") || !strings.Contains(out.Hint, "history") {
+	if out := ask(newApp(t, inState("checking", ""))); out.Status != statusUnavailable || out.RequestID != "req-01234567" || strings.Contains(out.Hint, "Nothing was") || !strings.Contains(out.Hint, "history") {
 		t.Errorf("%+v", out)
 	}
 }
@@ -188,11 +235,11 @@ func TestCleanRefusesAnythingButIDs(t *testing.T) {
 	for _, ids := range [][]string{{}, {"aaaaaaaaaaaa=REMOVE:pr_merged"}, {"one"}} {
 		refused(t, cs, "clean", map[string]any{"ids": ids})
 	}
-	refused(t, cs, "clean_status", map[string]any{"request_id": "aaaaaaaaaaaa"})
+	refused(t, cs, "request_status", map[string]any{"request_id": "aaaaaaaaaaaa"})
 	if len(a.calls) != 0 {
 		t.Error("the app was asked")
 	}
-	if msg := refused(t, client(t, connected(newApp(t, `"error":{"code":"unknown_request","message":"no such request"}`))), "clean_status",
+	if msg := refused(t, client(t, connected(newApp(t, `"error":{"code":"unknown_request","message":"no such request"}`))), "request_status",
 		map[string]any{"request_id": "req-99999999"}); !strings.Contains(msg, "no such request") {
 		t.Error(msg)
 	}
@@ -202,7 +249,7 @@ func TestCleanRefusesAnythingButIDs(t *testing.T) {
 // be able to ask about it.
 func TestARequestKeepsItsIDWhenTheWaitFails(t *testing.T) {
 	a := newApp(t, inState("checking", ""), `"error":{"code":"not_connected","message":"not connected"}`)
-	out := call[CleanOutput](t, client(t, connected(a)), "clean", map[string]any{"ids": []string{"aaaaaaaaaaaa"}})
+	out := call[RequestOutput](t, client(t, connected(a)), "clean", map[string]any{"ids": []string{"aaaaaaaaaaaa"}})
 	if out.RequestID != "req-01234567" || out.Status != "checking" || !strings.Contains(out.Hint, "not connected") {
 		t.Errorf("%+v", out)
 	}
@@ -220,7 +267,7 @@ func TestDisconnecting(t *testing.T) {
 	call[HistoryOutput](t, cs, "history", map[string]any{})
 	fails := func(when string) {
 		t.Helper()
-		for tool, args := range map[string]map[string]any{"history": {}, "scan": {}, "clean": {"ids": []string{"aaaaaaaaaaaa"}}} {
+		for tool, args := range map[string]map[string]any{"history": {}, "scan": {}, "clean": {"ids": []string{"aaaaaaaaaaaa"}}, "restore": {"id": "aaaaaaaaaaaa"}, "recreate": {"id": "aaaaaaaaaaaa"}} {
 			if res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: tool, Arguments: args}); err == nil && !res.IsError {
 				t.Errorf("%s: %s still works", when, tool)
 			}

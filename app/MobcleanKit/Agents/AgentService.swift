@@ -62,6 +62,8 @@ public final class AgentService {
 
     struct FixtureRequest: Decodable {
         var agent: AgentConnection
+        /// `restore` or `recreate`; missing: `clean`.
+        var op: String?
         var ids: [String]
         /// How long after the launch it arrives.
         var after_ms: Int?
@@ -92,7 +94,7 @@ public final class AgentService {
             Task {
                 try? await Task.sleep(for: .milliseconds(f.after_ms ?? 0))
                 while f.once_without_asking == true, !preferences.agentsRemoveWithoutAsking { try? await Task.sleep(for: .milliseconds(100)) }
-                _ = try? requests.submit(ids: f.ids, from: f.agent)
+                _ = try? requests.submit(f.op.flatMap(AgentRequest.Purpose.init) ?? .clean, ids: f.ids, from: f.agent)
             }
         }
         fixtures = []
@@ -152,6 +154,12 @@ public final class AgentService {
         case .clean(let ids):
             do {
                 return AgentReply(request: .init(try requests.submit(ids: ids, from: agent)))
+            } catch {
+                return AgentReply(error: error)
+            }
+        case .bringBack(let purpose, let id):
+            do {
+                return AgentReply(request: .init(try requests.submit(purpose, ids: [id], from: agent)))
             } catch {
                 return AgentReply(error: error)
             }

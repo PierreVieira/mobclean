@@ -129,7 +129,7 @@ public actor FixtureScanner: ScannerClient {
 
     public func record(_ request: RequestRecord) async throws {
         requestRecords.insert(HistoryRecord(time: .now, event: request.event, itemID: request.id, category: "", name: "",
-                                            agent: request.agent, items: request.items), at: 0)
+                                            agent: request.agent, action: request.action, items: request.items), at: 0)
     }
 
     public func history() async throws -> [HistoryRecord] {
@@ -157,7 +157,7 @@ public actor FixtureScanner: ScannerClient {
     }
 
     /// Brings a deleted branch back, unless the scan lists one with the name.
-    private func restoreBranch(_ record: HistoryRecord, as newName: String?) throws -> RestoreResult {
+    private func restoreBranch(_ record: HistoryRecord, as newName: String?, _ answers: RequestAnswer?) throws -> RestoreResult {
         guard record.restorable == true else {
             throw ScannerError.restoreRefused(code: "saved_copy_gone", message: "its saved commit was deleted", existing: nil)
         }
@@ -171,11 +171,12 @@ public actor FixtureScanner: ScannerClient {
         let r = RestoreResult(name: name, id: newName == nil ? record.itemID : record.itemID + "-" + name, path: repo, repo: repo, branch: name,
                               backupRef: record.backupRef)
         restoredRecords.insert(HistoryRecord(time: .now, event: .restored, itemID: r.id, category: record.category, name: name,
-                                             path: repo, backupRef: r.backupRef, branch: name, repo: repo, head: record.head), at: 0)
+                                             path: repo, backupRef: r.backupRef, branch: name, repo: repo, head: record.head,
+                                             agent: answers?.agent, request: answers.map { .init($0, approved: 1) }), at: 0)
         return r
     }
 
-    public func recreate(id: String) async throws -> RecreateResult {
+    public func recreate(id: String, answering answers: RequestAnswer?) async throws -> RecreateResult {
         try await pause()
         if let message = try text("recreate-error.txt") {
             throw ScannerError.failed(status: 1, message: message)
@@ -186,7 +187,8 @@ public actor FixtureScanner: ScannerClient {
         let r = try JSONDecoder().decode(RecreateResult.self, from: data)
         restoredRecords.insert(HistoryRecord(time: .now, event: .recreated, itemID: r.id,
                                              category: r.isAndroid ? "Android emulators" : "iOS simulators",
-                                             name: r.name, path: r.path), at: 0)
+                                             name: r.name, path: r.path, agent: answers?.agent,
+                                             request: answers.map { .init($0, approved: 1) }), at: 0)
         return r
     }
 
@@ -250,10 +252,10 @@ public actor FixtureScanner: ScannerClient {
         return await terminalCommand()
     }
 
-    public func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult {
+    public func restore(id: String, path: String?, branch: String?, answering answers: RequestAnswer?) async throws -> RestoreResult {
         try await pause()
         if let record = try await history().first(where: { $0.isBranch && $0.event == .removed && $0.restoreID == id }) {
-            return try restoreBranch(record, as: branch)
+            return try restoreBranch(record, as: branch, answers)
         }
         if branch == nil, let message = try text("restore-error.txt") {
             throw ScannerError.failed(status: 1, message: message)
@@ -265,7 +267,8 @@ public actor FixtureScanner: ScannerClient {
         if let branch { r.branch = branch }
         if let path { r.path = path }
         restoredRecords.insert(HistoryRecord(time: .now, event: .restored, itemID: r.id, category: "Git worktrees", name: r.name,
-                                             path: r.path, backupRef: r.backupRef, branch: r.branch), at: 0)
+                                             path: r.path, backupRef: r.backupRef, branch: r.branch, agent: answers?.agent,
+                                             request: answers.map { .init($0, approved: 1) }), at: 0)
         return r
     }
 

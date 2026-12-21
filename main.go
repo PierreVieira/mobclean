@@ -6,6 +6,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -407,19 +408,23 @@ func history(asJSON bool) int {
 			if r.Event == scan.EventExpired {
 				how = "it expired"
 			}
+			if r.Action != "" {
+				fmt.Printf("%s  %-8s %s asked to %s %s: %s, and nothing was changed\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Agent, r.Action, cmp.Or(r.Items[0].Name, r.Items[0].ID), how)
+				continue
+			}
 			fmt.Printf("%s  %-8s %s asked to remove items (%d): %s, and nothing was removed\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Agent, len(r.Items), how)
 			continue
 		}
 		if r.Event == scan.EventRecreated {
-			fmt.Printf("%s  %-8s %s  (%s, recreated)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category)
+			fmt.Printf("%s  %-8s %s  (%s, recreated%s)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category, askedBy(r))
 			continue
 		}
 		if r.Event == scan.EventRestored && r.Category == scan.CatBranch {
-			fmt.Printf("%s  %-8s %s  (%s, restored at %s in %s)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category, scan.ShortHash(r.Head), r.Repo)
+			fmt.Printf("%s  %-8s %s  (%s, restored at %s in %s%s)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category, scan.ShortHash(r.Head), r.Repo, askedBy(r))
 			continue
 		}
 		if r.Event == scan.EventRestored {
-			fmt.Printf("%s  %-8s %s  (%s, restored at %s on %s)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category, r.Path, r.Branch)
+			fmt.Printf("%s  %-8s %s  (%s, restored at %s on %s%s)\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Name, r.Category, r.Path, r.Branch, askedBy(r))
 			continue
 		}
 		fmt.Printf("%s  %-8s %s  (%s, id %s)\n", r.Time.Local().Format("2006-01-02 15:04"), report.HumanBytes(r.Bytes), r.Name, r.Category, r.ID)
@@ -451,6 +456,14 @@ func history(asJSON bool) int {
 		fmt.Printf("\nHistory file: %s\n", path)
 	}
 	return 0
+}
+
+// askedBy names the agent something was brought back for, if one asked.
+func askedBy(r scan.HistoryRecord) string {
+	if r.Agent == "" {
+		return ""
+	}
+	return ", asked by " + r.Agent
 }
 
 // howApproved says how an agent's request was answered, after "asked by NAME".
@@ -584,16 +597,7 @@ func clean(targets []*scan.Item, skipped []scan.Skip, yes bool, rep *progress.Re
 
 // recreate makes a removed emulator or simulator again from its history record.
 func recreate(args []string) int {
-	// Why: accept flags after NAME too (mobclean recreate X --json).
-	var flags, names []string
-	for _, a := range args {
-		if strings.HasPrefix(a, "-") {
-			flags = append(flags, a)
-		} else {
-			names = append(names, a)
-		}
-	}
-	wantsJSON := flagOn(flags, "json")
+	wantsJSON := flagOn(args, "json")
 	fail := func(msg string, code int) int {
 		if wantsJSON {
 			_ = report.WriteJSON(os.Stdout, report.RecreateResult{Error: msg})
@@ -604,10 +608,13 @@ func recreate(args []string) int {
 	}
 	fs := flag.NewFlagSet("mobclean recreate", flag.ContinueOnError)
 	asJSON := fs.Bool("json", false, "print the result as JSON")
+	agent, request := askerFlags(fs)
 	if wantsJSON {
 		fs.SetOutput(io.Discard)
 	}
-	if err := fs.Parse(flags); err != nil {
+	// Why: flags can come after NAME too (mobclean recreate X --json).
+	names, err := parseMixed(fs, args)
+	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			fmt.Fprintln(os.Stderr, "Usage: mobclean recreate [--json] ID|NAME\n\nMakes a removed emulator or simulator again, empty, from mobclean history.")
 			return 0
@@ -617,6 +624,10 @@ func recreate(args []string) int {
 	if len(names) != 1 {
 		return fail("recreate takes one device: its id, or its name (see mobclean history)", 2)
 	}
+	by, err := scan.NewAsker(*agent, *request)
+	if err != nil {
+		return fail(err.Error(), 2)
+	}
 	recs, err := scan.ReadHistory()
 	if err != nil {
 		return fail(err.Error(), 1)
@@ -625,7 +636,7 @@ func recreate(args []string) int {
 	if err != nil {
 		return fail(err.Error(), 1)
 	}
-	out, err := scan.Recreate(rec, time.Now())
+	out, err := scan.Recreate(rec, by, time.Now())
 	if err != nil && out == nil {
 		return fail(err.Error(), 1)
 	}

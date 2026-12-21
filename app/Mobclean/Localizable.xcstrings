@@ -183,6 +183,22 @@
         }
       }
     },
+    "%@ asked to recreate %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pidió recrear %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pediu para recriar %@"
+          }
+        }
+      }
+    },
     "%@ asked to recreate it · you approved": {
       "localizations": {
         "es": {
@@ -195,6 +211,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ pediu para recriar · você aprovou"
+          }
+        }
+      }
+    },
+    "%@ asked to restore %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pidió restaurar %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pediu para restaurar %@"
           }
         }
       }
@@ -911,6 +943,118 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ inicia outra cópia do mobclean."
+          }
+        }
+      }
+    },
+    "%@ wants to recreate 1 emulator": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ quiere recrear 1 emulador"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O %@ quer recriar 1 emulador"
+          }
+        }
+      }
+    },
+    "%@ wants to recreate 1 simulator": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ quiere recrear 1 simulador"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O %@ quer recriar 1 simulador"
+          }
+        }
+      }
+    },
+    "%@ wants to recreate a device": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ quiere recrear un dispositivo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O %@ quer recriar um dispositivo"
+          }
+        }
+      }
+    },
+    "%@ wants to restore 1 branch": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ quiere restaurar 1 rama"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O %@ quer restaurar 1 branch"
+          }
+        }
+      }
+    },
+    "%@ wants to restore 1 worktree": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ quiere restaurar 1 worktree"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O %@ quer restaurar 1 worktree"
+          }
+        }
+      }
+    },
+    "%@ wants to restore something": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ quiere restaurar algo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O %@ quer restaurar algo"
+          }
+        }
+      }
+    },
+    "%@ was disconnected from mobclean before you answered, so nothing was brought back. To do it yourself, use History.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ se desconectó de mobclean antes de que respondieras, así que no se recuperó nada. Para hacerlo tú, usa el Historial."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O %@ foi desconectado do mobclean antes de você responder, então nada voltou. Para fazer isso você mesmo, use o Histórico."
           }
         }
       }
@@ -3603,6 +3747,70 @@
         }
       }
     },
+    "Branch, deleted %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rama, borrada el %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Branch, apagado em %@"
+          }
+        }
+      }
+    },
+    "Bringing an item back for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuperando un elemento para %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trazendo um item de volta para o %@"
+          }
+        }
+      }
+    },
+    "Bringing back %@…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuperando %@…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trazendo %@ de volta…"
+          }
+        }
+      }
+    },
+    "Bringing it back…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuperándolo…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trazendo de volta…"
+          }
+        }
+      }
+    },
     "Brings something back and uses disk space.": {
       "localizations": {
         "es": {
@@ -3775,6 +3983,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Por mim"
+          }
+        }
+      }
+    },
+    "Changes that weren’t committed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambios sin commit"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudanças que não estavam commitadas"
           }
         }
       }
@@ -4581,6 +4805,22 @@
         }
       }
     },
+    "Emulator, removed %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emulador, quitado el %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emulador, removido em %@"
+          }
+        }
+      }
+    },
     "Emulators aren’t backed up: their disks are large and rebuilt from a system image. The apps and data that were inside it are gone.": {
       "localizations": {
         "es": {
@@ -4705,6 +4945,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Exportar Log da Análise…"
+          }
+        }
+      }
+    },
+    "Folder": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carpeta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasta"
           }
         }
       }
@@ -5753,6 +6009,70 @@
         }
       }
     },
+    "It comes back at the commit it was on. Nothing is pushed, and your current branch stays as it is.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuelve en el commit en el que estaba. No se sube nada, y tu rama actual queda como está."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele volta no commit em que estava. Nada é enviado, e seu branch atual fica como está."
+          }
+        }
+      }
+    },
+    "It comes back empty, with the same settings: the apps and data it had are gone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuelve vacío, con la misma configuración: las apps y los datos que tenía se perdieron."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele volta vazio, com as mesmas configurações: os apps e dados que tinha se perderam."
+          }
+        }
+      }
+    },
+    "It comes back where it was, on its branch.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuelve a donde estaba, en su rama."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele volta para onde estava, no branch dele."
+          }
+        }
+      }
+    },
+    "It comes back where it was, with the work saved when it was removed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuelve a donde estaba, con el trabajo que se guardó al quitarlo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele volta para onde estava, com o trabalho salvo quando foi removido."
+          }
+        }
+      }
+    },
     "It finds what coding agents and mobile toolchains leave on your Mac: finished worktrees, task emulators and simulators, old Xcode and Gradle versions. It tells you why each one can go.": {
       "localizations": {
         "es": {
@@ -5833,6 +6153,22 @@
         }
       }
     },
+    "It is empty, with the same settings. mobclean keeps it until you remove it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está vacío, con la misma configuración. mobclean lo conserva hasta que lo quites."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está vazio, com as mesmas configurações. O mobclean o mantém até você removê-lo."
+          }
+        }
+      }
+    },
     "It is running": {
       "localizations": {
         "es": {
@@ -5877,6 +6213,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Está rodando agora."
+          }
+        }
+      }
+    },
+    "It is where it was, on %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está donde estaba, en %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está onde estava, em %@."
           }
         }
       }
@@ -6825,6 +7177,22 @@
         }
       }
     },
+    "mobclean can’t bring this item back that way: it has no saved copy, or is of another kind. Nothing was changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean no puede recuperar este elemento de esa forma: no tiene copia guardada, o es de otro tipo. No se cambió nada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean não consegue trazer este item de volta desse jeito: ele não tem cópia salva, ou é de outro tipo. Nada foi alterado."
+          }
+        }
+      }
+    },
     "mobclean can’t read its list of agents, so none has access.": {
       "localizations": {
         "es": {
@@ -6885,6 +7253,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "O mobclean corrige as próprias linhas em %@."
+          }
+        }
+      }
+    },
+    "mobclean couldn’t read the history": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean no pudo leer el historial"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean não conseguiu ler o histórico"
           }
         }
       }
@@ -7061,6 +7445,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "O mobclean avisa quando o espaço livre está acabando, quando há espaço para liberar e quando um agente de IA pede para remover algo. Você pode mudar isso depois em Ajustes > Notificações."
+          }
+        }
+      }
+    },
+    "mobclean was closed, so it opened to ask you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean estaba cerrado, así que se abrió para preguntarte."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean estava fechado, então abriu para perguntar a você."
           }
         }
       }
@@ -7817,6 +8217,38 @@
         }
       }
     },
+    "Nothing brought back": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se recuperó nada"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada voltou"
+          }
+        }
+      }
+    },
+    "Nothing changes until you answer.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cambia nada hasta que respondas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada muda até você responder."
+          }
+        }
+      }
+    },
     "Nothing goes on its own": {
       "localizations": {
         "es": {
@@ -7961,6 +8393,22 @@
         }
       }
     },
+    "Nothing was brought back, and %@ is told so.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se recuperó nada, y se le avisa a %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada voltou, e o %@ é avisado."
+          }
+        }
+      }
+    },
     "Nothing was changed on your Mac.": {
       "localizations": {
         "es": {
@@ -8021,6 +8469,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nada foi alterado, e o backup está seguro."
+          }
+        }
+      }
+    },
+    "Nothing was changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se cambió nada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada foi alterado."
           }
         }
       }
@@ -8921,6 +9385,22 @@
         }
       }
     },
+    "Reading the history…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo el historial…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lendo o histórico…"
+          }
+        }
+      }
+    },
     "RECREATED": {
       "localizations": {
         "es": {
@@ -8937,6 +9417,22 @@
         }
       }
     },
+    "Recreating always asks, whatever you chose for safe items.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recrear siempre pregunta, elijas lo que elijas para los elementos seguros."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recriar sempre pergunta, seja qual for sua escolha para itens seguros."
+          }
+        }
+      }
+    },
     "REMOVE": {
       "localizations": {
         "es": {
@@ -8949,6 +9445,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "REMOVER"
+          }
+        }
+      }
+    },
+    "Remove or restore": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar o restaurar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover ou restaurar"
           }
         }
       }
@@ -9093,6 +9605,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "RESTAURADO"
+          }
+        }
+      }
+    },
+    "Restoring always asks, whatever you chose for safe items.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar siempre pregunta, elijas lo que elijas para los elementos seguros."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar sempre pergunta, seja qual for sua escolha para itens seguros."
           }
         }
       }
@@ -10574,6 +11102,22 @@
         }
       }
     },
+    "Simulator, removed %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulador, quitado el %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulador, removido em %@"
+          }
+        }
+      }
+    },
     "Simulators aren’t backed up: the apps and data that were inside it are gone.": {
       "localizations": {
         "es": {
@@ -11044,6 +11588,22 @@
         }
       }
     },
+    "The branch is on this Mac again, not checked out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La rama está otra vez en este Mac, sin checkout."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O branch está neste Mac de novo, sem checkout."
+          }
+        }
+      }
+    },
     "The Code tab of Claude Desktop reads the settings of both, so it can show mobclean twice.": {
       "localizations": {
         "es": {
@@ -11140,6 +11700,22 @@
         }
       }
     },
+    "The history has no such item, so nothing was brought back.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El historial no tiene ese elemento, así que no se recuperó nada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O histórico não tem esse item, então nada voltou."
+          }
+        }
+      }
+    },
     "The last scan couldn’t finish: %@": {
       "localizations": {
         "es": {
@@ -11200,6 +11776,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Outro jeito de isso falhar: já existe um dispositivo com esse nome. O mobclean nunca sobrescreve um; renomeie ou remova, depois tente de novo."
+          }
+        }
+      }
+    },
+    "the request expired": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la solicitud venció"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "o pedido expirou"
           }
         }
       }
@@ -12410,6 +13002,22 @@
         }
       }
     },
+    "Worktree, removed %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worktree, quitado el %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worktree, removido em %@"
+          }
+        }
+      }
+    },
     "Worktrees are judged by git alone. Squash-merged ones show as Review, so you decide.": {
       "localizations": {
         "es": {
@@ -12632,6 +13240,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Você decide no mobclean, mesmo que o agente também pergunte."
+          }
+        }
+      }
+    },
+    "you didn’t allow it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no lo permitiste"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "você não permitiu"
+          }
+        }
+      }
+    },
+    "You didn’t answer in 10 minutes, so nothing was brought back. Ask %@ to send it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No respondiste en 10 minutos, así que no se recuperó nada. Pídele a %@ que la envíe otra vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você não respondeu em 10 minutos, então nada voltou. Peça para o %@ enviar de novo."
           }
         }
       }
@@ -18065,22 +18705,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "O mobclean parou enquanto removia %@: parte pode ter sido apagada."
-          }
-        }
-      }
-    },
-    "mobclean was closed, so it opened to ask you. Nothing is removed until you answer.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "mobclean estaba cerrado y se abrió para preguntarte. No se quita nada hasta que respondas."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O mobclean estava fechado e abriu para perguntar a você. Nada é removido até você responder."
           }
         }
       }

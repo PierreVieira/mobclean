@@ -125,6 +125,9 @@ type HistoryRecord struct {
 	Approved *Approval `json:"approved,omitempty"`
 	// Request is the agent's request this was a part of, when the caller said so.
 	Request *AgentRequest `json:"request,omitempty"`
+	// Action is what a denied or expired request asked for, ActionRestore or
+	// ActionRecreate; empty when it asked to remove.
+	Action string `json:"action,omitempty"`
 	// Items are what a denied or expired request asked to remove. ID is then the
 	// request's, and Category, Name and Path are empty.
 	Items []RequestedItem `json:"items,omitempty"`

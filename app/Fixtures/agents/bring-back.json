@@ -1,0 +1,23 @@
+[
+  {
+    "agent": {
+      "id": "codex",
+      "name": "Codex"
+    },
+    "op": "restore",
+    "ids": [
+      "wt-bp-hero"
+    ]
+  },
+  {
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code"
+    },
+    "op": "recreate",
+    "ids": [
+      "avd-BiblePlanner_bp_hero"
+    ],
+    "after_ms": 1
+  }
+]

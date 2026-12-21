@@ -79,18 +79,28 @@ func NewClient(a *App, dir string) *Client {
 // The request goes on in the app when the wait, or ctx, ends first. A closed app
 // is opened: the time that takes counts in wait.
 func (c *Client) Clean(ctx context.Context, connection string, ids []string, wait time.Duration) (*Request, error) {
+	return c.request(ctx, call{Op: OpClean, Connection: connection, IDs: ids}, wait)
+}
+
+// BringBack asks the app to restore (OpRestore) or recreate (OpRecreate) a removed
+// item, by its id in the history, and waits like Clean.
+func (c *Client) BringBack(ctx context.Context, op, connection, id string, wait time.Duration) (*Request, error) {
+	return c.request(ctx, call{Op: op, Connection: connection, ID: id}, wait)
+}
+
+func (c *Client) request(ctx context.Context, what call, wait time.Duration) (*Request, error) {
 	end := time.Now().Add(wait)
 	l, err := c.dialOrOpen(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer l.close()
-	r, err := l.ask(call{Op: OpClean, Connection: connection, IDs: ids}, 0)
+	r, err := l.ask(what, 0)
 	if err != nil || !r.State.Open() {
 		return r, err
 	}
 	if left := time.Until(end); left > 0 {
-		later, err := l.ask(call{Op: OpStatus, Connection: connection, RequestID: r.ID}, left)
+		later, err := l.ask(call{Op: OpStatus, Connection: what.Connection, RequestID: r.ID}, left)
 		if err != nil {
 			// Why: the request exists, so its id must get to the agent.
 			return r, err

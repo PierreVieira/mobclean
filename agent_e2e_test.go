@@ -70,6 +70,48 @@ func TestE2EMCPInsideTheApp(t *testing.T) {
 	}
 }
 
+// TestE2ERestoreForAnAgent restores a branch for an agent, as the app does once the
+// user approves, and then with work in the way: the branch there stays as it is.
+func TestE2ERestoreForAnAgent(t *testing.T) {
+	t.Parallel()
+	e := newE2E(t)
+	commit := e.branch("done")
+	var res struct{ Items []scanned }
+	e.run(0, &res, "scan", "--json", "--no-fetch")
+	id := ""
+	for _, it := range res.Items {
+		if it.Name == "done" {
+			id = it.ID
+		}
+	}
+	e.run(0, nil, "clean", "--yes", "--json", "--no-fetch", "--id", id)
+	// Another branch took the name.
+	other := e.git("commit-tree", "main^{tree}", "-p", "main", "-m", "other")
+	e.git("branch", "done", other)
+	asked := []string{"restore", "--json", "--agent", "codex", "--request", "req-01234567", id}
+	e.run(1, nil, asked...)
+	if got := e.git("rev-parse", "done"); got != other {
+		t.Fatalf("the branch there moved to %s", got)
+	}
+	e.git("branch", "-D", "done")
+	e.run(0, nil, asked...)
+	if got := e.git("rev-parse", "done"); got != commit {
+		t.Fatalf("restored at %s", got)
+	}
+	var recs []scan.HistoryRecord
+	e.run(0, &recs, "history", "--json")
+	if r := recs[0]; r.Event != scan.EventRestored || r.Agent != "codex" || r.Request == nil || *r.Request != (scan.AgentRequest{ID: "req-01234567", Asked: 1, Approved: 1}) {
+		t.Errorf("%+v", r)
+	}
+	if out := e.run(0, nil, "history"); !strings.Contains(out, ", asked by codex)") {
+		t.Errorf("%s", out)
+	}
+	for _, cmd := range []string{"restore", "recreate"} {
+		e.run(2, nil, cmd, "--json", "--agent", "codex", id)
+		e.run(2, nil, cmd, id, "--json", "--request", "req-01234567")
+	}
+}
+
 // TestE2ERecordRequest records what the app records when an agent's request is
 // denied, and reads the history back in both formats.
 func TestE2ERecordRequest(t *testing.T) {
@@ -85,6 +127,10 @@ func TestE2ERecordRequest(t *testing.T) {
 	cmd.Env = e.env
 	if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "codex asked to remove items (2): you did not allow it, and nothing was removed") {
 		t.Errorf("%v %s", err, out)
+	}
+	e.run(0, nil, "record-request", `{"event":"expired","action":"restore","id":"req-01234568","agent":"codex","items":[{"id":"aaaaaaaaaaaa","name":"hymn"}]}`)
+	if out := e.run(0, nil, "history"); !strings.Contains(out, "codex asked to restore hymn: it expired, and nothing was changed") {
+		t.Errorf("%s", out)
 	}
 	for _, args := range [][]string{{"record-request"}, {"record-request", "{}"}, {"record-request", "{}", "{}"}} {
 		e.run(2, nil, args...)

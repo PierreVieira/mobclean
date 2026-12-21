@@ -73,6 +73,41 @@ final class AgentTests: XCTestCase {
         }
     }
 
+    /// One brought back and one not: each takes its own answer, in the sheet.
+    @MainActor
+    func testARestoreApprovedAndARecreateDenied() {
+        let app = launch("bring-back")
+        defer { app.terminate() }
+        XCTAssertTrue(app.staticTexts["2 requests of agents"].waitForExistence(timeout: 10))
+        openPanel(app)
+        el(app, "agent.panel.review.codex").waitToAppear().click()
+        el(app, "agent.sheet.waiting").waitToAppear()
+        XCTAssertTrue(app.shows("Codex wants to restore 1 worktree"))
+        XCTAssertTrue(app.shows("Restoring always asks, whatever you chose for safe items."))
+        let restore = el(app, "agent.sheet.restore")
+        waitUntilEnabled(restore)
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(el(app, "agent.sheet.waiting").exists)
+        restore.click()
+        el(app, "agent.sheet.done").waitToAppear(timeout: 20)
+        XCTAssertTrue(app.shows("bp-hero is back"))
+        el(app, "agent.sheet.close").click()
+
+        el(app, "agent.sidebar.review").waitToAppear().click()
+        el(app, "agent.sheet.waiting").waitToAppear()
+        XCTAssertTrue(app.shows("Claude Code wants to recreate 1 emulator"))
+        el(app, "agent.sheet.deny").click()
+        el(app, "agent.sheet.over").waitToAppear()
+        el(app, "agent.sheet.history").click()
+        el(app, "main.history").waitToAppear()
+        XCTAssertTrue(app.staticTexts["Codex asked to restore it · you approved"].waitForExistence(timeout: 10)
+            || app.shows("Codex asked to restore it · you approved"))
+        XCTAssertTrue(app.shows("Claude Code asked to recreate BiblePlanner_bp_hero · you didn’t allow it"))
+        // Denied: History still offers it.
+        app.radioButtons["Everything"].click()
+        el(app, "history.recreate.BiblePlanner_bp_hero").waitToAppear()
+    }
+
     /// Opened by a request it can't notify about, it shows its window.
     @MainActor
     func testOpenedForAnAgentWithoutNotifications() {
