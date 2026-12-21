@@ -323,7 +323,8 @@ private let anyone = PeerCheck { _ in nil }
         let nonce = try JSONDecoder().decode(AgentMessage.Hello.self, from: data(all["hello"])).nonce
         try same(AgentMessage.Hello(nonce: nonce), all["hello"])
         let calls = try #require(all["calls"] as? [Any]).map { try AgentCall.parse(data($0), nonce: nonce) }
-        #expect(calls.map(\.operation) == [.clean(ids: ["7f263ec25c13", "76e3f6c8e293"]), .status(requestID: "req-0123456789abcdef", wait: .seconds(45))])
+        #expect(calls.map(\.operation) == [.clean(ids: ["7f263ec25c13", "76e3f6c8e293"]), .status(requestID: "req-0123456789abcdef", wait: .seconds(45)),
+                                          .bringBack(.restore, id: "1cee96f1c153"), .bringBack(.recreate, id: "56dfee93291d")])
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         for raw in try #require(all["replies"] as? [Any]) { try same(decoder.decode(AgentReply.self, from: data(raw)), raw) }

@@ -49,7 +49,7 @@ struct AgentsForm: View {
             Section("What an agent can do") {
                 AgentAbility(symbol: "checkmark", tint: .green, title: "Scan, explain and read the history",
                              text: "It only reads, so mobclean doesn’t ask.")
-                AgentAbility(symbol: "lock", tint: .secondary, title: "Remove",
+                AgentAbility(symbol: "lock", tint: .secondary, title: "Remove or restore",
                              text: "You decide in mobclean, even if the agent asks you too.")
             }
             WhenAgentsAsk()

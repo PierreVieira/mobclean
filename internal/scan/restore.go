@@ -36,6 +36,8 @@ type RestoreOptions struct {
 	Path string
 	// Branch is the branch to put it on; empty: the one it was on.
 	Branch string
+	// By is the agent whose request this answers, if any.
+	By Asker
 }
 
 // repoOf is the repository a removed worktree belonged to: its record says,
@@ -187,7 +189,7 @@ func Restore(rec HistoryRecord, opts RestoreOptions, now time.Time) (*Restored, 
 	head, _ := gitx.Git(path, "rev-parse", "HEAD")
 	out.Head = head
 	mark := &Item{ID: out.ID, Category: CatWorktree, Name: out.Name, Path: path, BackupRef: rec.BackupRef,
-		Details: Details{Branch: branch}, repo: repo, head: head}
+		Details: Details{Branch: branch}, repo: repo, head: head, agent: opts.By.Agent, request: opts.By.Request}
 	if err := appendRecord(mark, EventRestored, now); err != nil {
 		return out, fmt.Errorf("restored, but not recorded in the history: %w", err)
 	}

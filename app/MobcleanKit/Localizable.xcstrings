@@ -81,6 +81,22 @@
         }
       }
     },
+    "The history changed after you approved it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El historial cambió después de que lo aprobaras."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O histórico mudou depois que você aprovou."
+          }
+        }
+      }
+    },
     "The mobclean command-line tool was not found.": {
       "localizations": {
         "es": {

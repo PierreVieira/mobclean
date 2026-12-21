@@ -170,8 +170,8 @@ public struct CLIScanner: ScannerClient {
         guard out.status == 0 else { throw Self.failure(out) }
     }
 
-    public func recreate(id: String) async throws -> RecreateResult {
-        let out = try await run(["recreate", "--json", id])
+    public func recreate(id: String, answering answers: RequestAnswer?) async throws -> RecreateResult {
+        let out = try await run(["recreate", "--json"] + (answers?.whose ?? []) + [id])
         // Exit 1 with a device in the output: it was recreated, but not recorded in the
         // history. That is a warning, not a failure: the device exists.
         if let r = try? JSONDecoder().decode(RecreateResult.self, from: out.stdout), !r.id.isEmpty {
@@ -201,8 +201,8 @@ public struct CLIScanner: ScannerClient {
         DiskSpace.of(URL(fileURLWithPath: locator.environment["HOME"] ?? NSHomeDirectory()))
     }
 
-    public func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult {
-        var args = ["restore", "--json"]
+    public func restore(id: String, path: String?, branch: String?, answering answers: RequestAnswer?) async throws -> RestoreResult {
+        var args = ["restore", "--json"] + (answers?.whose ?? [])
         if let path { args += ["--path", Self.expandTilde(path, home: locator.environment["HOME"] ?? NSHomeDirectory())] }
         if let branch { args += ["--branch", branch] }
         let command = args + [id]

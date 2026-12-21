@@ -1,13 +1,14 @@
 # The socket between `mobclean mcp` and the app
 
-How the [MCP server](mcp.md) asks the Mac app to remove something. The command's side is
+How the [MCP server](mcp.md) asks the Mac app to remove something, or to bring it back. The command's side is
 `internal/applink`. The examples in `app/Fixtures/agents/messages.json` are read by the tests of both
 sides.
 
-**No message approves anything.** A server can ask for items to be removed, by id, and ask how a
+**No message approves anything.** A server can ask for items to be removed or brought back, by id, and ask how a
 request is going. The app scans again, the user decides in the app, and the app runs `clean`. The user
 can also decide beforehand, in the app's settings, that [safe items go without
-asking](mcp.md#without-asking): no message says whether they did, or changes it.
+asking](mcp.md#without-asking): no message says whether they did, or changes it. Bringing
+something back always asks.
 
 ## The socket
 
@@ -39,6 +40,7 @@ reply 1 MiB. Times are RFC 3339 in UTC, with whole seconds. Fields a side doesn'
 | `op` | Takes | Answers |
 | --- | --- | --- |
 | `clean` | `ids`, 1 to 200 ids of 12 hex characters | At once, with the new request; or with the one still open for the same connection and ids |
+| `restore`, `recreate` | `id`, the 12 hex characters of a removal in the history | The same |
 | `status` | `request_id`, `wait_ms` (60000 at most) | When the request is over, or `wait_ms` went by |
 
 `connection` is the server's `--agent`. The app checks it on every call, and a server only sees the
@@ -53,7 +55,8 @@ requests of its own connection.
 | `unknown_request` | No such request for this connection; the app forgets them when it quits |
 | `too_many_requests` | Too many are open |
 
-`request` has the fields of [`clean`'s result](mcp.md#asking-to-remove), with `state` for `status`,
+`request` has the fields of [the tools' result](mcp.md#asking-to-remove), with `op` for what was asked
+(`clean`, `restore` or `recreate`), `state` for `status`,
 `id` for `request_id`, and `message` with the text of a failure. `app_unavailable` is never a `state`:
 the server says it when there is no answer.
 

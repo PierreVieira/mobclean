@@ -81,23 +81,39 @@ func TestAgentRequestOfAClean(t *testing.T) {
 	}
 }
 
+func TestAsker(t *testing.T) {
+	if by, err := NewAsker("", ""); err != nil || by != (Asker{}) {
+		t.Errorf("%+v %v", by, err)
+	}
+	if by, err := NewAsker("codex", "req-01234567"); err != nil || by.Agent != "codex" || *by.Request != (AgentRequest{ID: "req-01234567", Asked: 1, Approved: 1}) {
+		t.Errorf("%+v %v", by, err)
+	}
+	for _, bad := range [][2]string{{"codex", ""}, {"", "req-01234567"}, {"codex", "aaaaaaaaaaaa"}, {"a\nb", "req-01234567"}} {
+		if by, err := NewAsker(bad[0], bad[1]); err == nil {
+			t.Errorf("%q: %+v", bad, by)
+		}
+	}
+}
+
 func TestBadRequestRecords(t *testing.T) {
 	const good = `{"event":"expired","id":"req-01234567","agent":"codex","items":[{"id":"aaaaaaaaaaaa"}]}`
 	if _, err := ParseRequest(good); err != nil {
 		t.Fatal(err)
 	}
 	for name, bad := range map[string]string{
-		"empty":            "",
-		"two":              good + good,
-		"a removal":        strings.Replace(good, "expired", "removed", 1),
-		"an item's id":     strings.Replace(good, "req-01234567", "aaaaaaaaaaaa", 1),
-		"no agent":         strings.Replace(good, "codex", "", 1),
-		"an escape":        strings.Replace(good, "codex", `\u001b[2J`, 1),
-		"a stray bracket":  good + "]",
-		"a request's id":   strings.Replace(good, "aaaaaaaaaaaa", "req-01234567", 1),
-		"no items":         `{"event":"expired","id":"req-01234567","agent":"codex","items":[]}`,
-		"an unnamed item":  strings.Replace(good, "aaaaaaaaaaaa", "", 1),
-		"an unknown field": strings.Replace(good, `"agent"`, `"bytes":1,"agent"`, 1),
+		"empty":             "",
+		"two":               good + good,
+		"a removal":         strings.Replace(good, "expired", "removed", 1),
+		"an item's id":      strings.Replace(good, "req-01234567", "aaaaaaaaaaaa", 1),
+		"no agent":          strings.Replace(good, "codex", "", 1),
+		"an escape":         strings.Replace(good, "codex", `\u001b[2J`, 1),
+		"a stray bracket":   good + "]",
+		"a request's id":    strings.Replace(good, "aaaaaaaaaaaa", "req-01234567", 1),
+		"no items":          `{"event":"expired","id":"req-01234567","agent":"codex","items":[]}`,
+		"an unnamed item":   strings.Replace(good, "aaaaaaaaaaaa", "", 1),
+		"an unknown action": strings.Replace(good, `"agent"`, `"action":"clean","agent"`, 1),
+		"two to restore":    `{"event":"denied","action":"restore","id":"req-01234567","agent":"codex","items":[{"id":"aaaaaaaaaaaa"},{"id":"bbbbbbbbbbbb"}]}`,
+		"an unknown field":  strings.Replace(good, `"agent"`, `"bytes":1,"agent"`, 1),
 	} {
 		if r, err := ParseRequest(bad); err == nil {
 			t.Errorf("%s: %+v", name, r)

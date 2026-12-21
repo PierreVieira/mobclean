@@ -30,6 +30,8 @@ enum AgentMessage {
 struct AgentCall: Hashable, Sendable {
     enum Operation: Hashable, Sendable {
         case clean(ids: [String])
+        /// `restore` or `recreate`, by the id of a removal in the history.
+        case bringBack(AgentRequest.Purpose, id: String)
         case status(requestID: String, wait: Duration)
     }
 
@@ -44,6 +46,7 @@ struct AgentCall: Hashable, Sendable {
             var op: String
             var connection: String
             var ids: [String]?
+            var id: String?
             var request_id: String?
             var wait_ms: Int?
         }
@@ -58,6 +61,11 @@ struct AgentCall: Hashable, Sendable {
                 throw .badMessage("ids must be 1 to \(AgentMessage.maxIDs) different item ids")
             }
             return AgentCall(connection: raw.connection, operation: .clean(ids: ids))
+        case "restore", "recreate":
+            guard let id = raw.id, isItemID(id), let purpose = AgentRequest.Purpose(rawValue: raw.op) else {
+                throw .badMessage("id must be the id of a removed item")
+            }
+            return AgentCall(connection: raw.connection, operation: .bringBack(purpose, id: id))
         case "status":
             guard let id = raw.request_id, id.utf8.count <= 68, id.hasPrefix("req-") else { throw .badMessage("bad request_id") }
             let wait = min(max(Duration.milliseconds(raw.wait_ms ?? 0), .zero), AgentMessage.maxWait)
@@ -101,13 +109,22 @@ struct AgentReply: Codable, Hashable, Sendable {
         var name: String
         var category: String
         var bytes: Int64
-        var verdict: String
+        var verdict: String?
         var reason_code: String?
         var reason: String?
         var outcome: String?
         var outcome_code: String?
         var outcome_text: String?
         var now: Decision?
+        var back: Back?
+    }
+
+    /// What was restored or recreated.
+    struct Back: Codable, Hashable, Sendable {
+        var id: String
+        var path: String
+        var branch: String?
+        var uncommitted: Int?
     }
 
     struct Problem: Codable, Hashable, Sendable {
@@ -118,6 +135,7 @@ struct AgentReply: Codable, Hashable, Sendable {
 
     struct Request: Codable, Hashable, Sendable {
         var id: String
+        var op: String
         var state: String
         var expires_at: Date
         var reason: String?
@@ -140,6 +158,7 @@ struct AgentReply: Codable, Hashable, Sendable {
 extension AgentReply.Request {
     init(_ r: AgentRequest) {
         id = r.id
+        op = r.purpose.rawValue
         expires_at = r.expiresAt
         unknown_ids = r.unknownIDs.isEmpty ? nil : r.unknownIDs
         problems = r.problems.isEmpty ? nil : r.problems.prefix(50).map { .init(code: $0.code, message: short($0.message), path: $0.path) }
@@ -151,6 +170,12 @@ extension AgentReply.Request {
         case .checking: state = "checking"
         case .waiting: state = "waiting"
         case .removing: state = "removing"
+        case .restoring: state = "restoring"
+        case .broughtBack: state = "done"
+        case .notBroughtBack(let why):
+            state = "failed"
+            reason = why.reason.rawValue
+            message = short(why.message)
         case .denied: state = "denied"
         case .expired: state = "expired"
         case .canceled: state = "canceled"
@@ -171,6 +196,10 @@ extension AgentReply.Request {
                 message = short(error)
             }
         }
+        if r.purpose != .clean {
+            items = r.record.map { [.init($0, r)] } ?? []
+            return
+        }
         items = r.items.map { item in
             var out = AgentReply.Item(id: item.id, name: short(item.name), category: item.category, bytes: item.bytes,
                                       verdict: item.verdict.rawValue, reason_code: item.reasonCode, reason: short(item.reason))
@@ -190,6 +219,21 @@ extension AgentReply.Request {
                 out.outcome = !AgentRequest.canBeOffered(item) ? "kept" : summary.items.contains { $0.id == item.id } ? "not_reached" : "not_approved"
             }
             return out
+        }
+    }
+}
+
+private extension AgentReply.Item {
+    /// The item to bring back, as the history has it, and as it is once back.
+    init(_ record: HistoryRecord, _ r: AgentRequest) {
+        self.init(id: record.itemID, name: short(record.name), category: record.category, bytes: record.bytes)
+        switch r.state {
+        case .broughtBack(let b):
+            outcome = r.purpose == .restore ? "restored" : "recreated"
+            outcome_text = b.warning.map(short)
+            back = .init(id: b.id, path: b.path, branch: b.branch, uncommitted: b.uncommitted > 0 ? b.uncommitted : nil)
+        case .notBroughtBack(let why): (outcome, outcome_text) = ("failed", short(why.message))
+        default: break
         }
     }
 }

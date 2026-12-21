@@ -127,8 +127,13 @@ actor StubScanner: ScannerClient {
     private(set) var restoreCalls: [(id: String, path: String?, branch: String?)] = []
     func set(recreate: Result<RecreateResult, ScannerError>) { recreateAnswer = recreate }
     func set(restore: Result<RestoreResult, ScannerError>) { restoreAnswer = restore }
-    func recreate(id: String) async throws -> RecreateResult { try recreateAnswer.get() }
-    func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult {
+    private(set) var broughtBack: [(id: String, answers: RequestAnswer?)] = []
+    func recreate(id: String, answering answers: RequestAnswer?) async throws -> RecreateResult {
+        broughtBack.append((id, answers))
+        return try recreateAnswer.get()
+    }
+    func restore(id: String, path: String?, branch: String?, answering answers: RequestAnswer?) async throws -> RestoreResult {
+        broughtBack.append((id, answers))
         restoreCalls.append((id, path, branch))
         return try restoreAnswer.get()
     }

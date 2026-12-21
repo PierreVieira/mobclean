@@ -210,12 +210,13 @@ public protocol ScannerClient: Sendable {
     func history() async throws -> [HistoryRecord]
     /// Adds an agent's request that removed nothing to the history.
     func record(_ request: RequestRecord) async throws
-    /// Makes a removed emulator or simulator again, empty.
-    func recreate(id: String) async throws -> RecreateResult
+    /// Makes a removed emulator or simulator again, empty. The history records whose
+    /// request it `answers`, if an agent asked.
+    func recreate(id: String, answering answers: RequestAnswer?) async throws -> RecreateResult
     /// Brings a removed worktree back, with its saved work: in `path` or where it was,
     /// on `branch` (a new one) or its own. Or a deleted branch, by its saved commit's ref,
     /// under `branch` or its own name.
-    func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult
+    func restore(id: String, path: String?, branch: String?, answering answers: RequestAnswer?) async throws -> RestoreResult
     /// Deletes the saved commits of deleted branches, by ref: they can't be restored after.
     func deleteCopies(refs: [String]) async throws -> DeleteCopiesResult
     /// Free and total space of the volume the home folder is on.
@@ -243,6 +244,14 @@ public protocol ScannerClient: Sendable {
     /// Links `mobclean` in Terminal to the CLI inside the app, or removes `ownedLink`,
     /// the link the app made.
     func setTerminalCommand(_ on: Bool, ownedLink: String?) async throws -> TerminalCommandStatus
+}
+
+extension ScannerClient {
+    /// The user's own.
+    func recreate(id: String) async throws -> RecreateResult { try await recreate(id: id, answering: nil) }
+    func restore(id: String, path: String?, branch: String?) async throws -> RestoreResult {
+        try await restore(id: id, path: path, branch: branch, answering: nil)
+    }
 }
 
 /// A project folder, as onboarding and Settings show it.

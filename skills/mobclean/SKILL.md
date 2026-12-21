@@ -34,6 +34,8 @@ To bring something back, find its removal in `history` and pass that record's `i
 or a branch, `recreate` for an emulator or a simulator, which comes back empty. One request brings back one
 item, and the user is always asked. Offer a branch only when its record has `restorable: true`. When several
 records have the same `id`, the newest one not brought back yet comes back: say which one that is.
+On `checking`, `waiting` or `restoring`, call `request_status` as above. On `done`, `back` says where the item
+is. On `refused` or `failed`, nothing changed: tell the user the `hint`, which can be that it is back already.
 
 - **`denied` is an answer.** Never ask again for those items unless the user tells you to. After `expired`,
   `canceled`, `refused` or `app_unavailable`, tell the user why, and ask again only if they want it.

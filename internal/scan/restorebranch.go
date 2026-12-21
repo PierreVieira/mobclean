@@ -103,15 +103,15 @@ func FindRestorable(recs []HistoryRecord, arg string) (HistoryRecord, error) {
 }
 
 // RestoreBranch makes a deleted branch again at its saved commit, under
-// newName when given, without checking it out, and records it in the history.
+// opts.Branch when given, without checking it out, and records it in the history.
 // It never moves a branch that exists.
-func RestoreBranch(rec HistoryRecord, newName string, now time.Time) (*Restored, error) {
+func RestoreBranch(rec HistoryRecord, opts RestoreOptions, now time.Time) (*Restored, error) {
 	repo, name := rec.Repo, rec.Branch
 	if st, err := os.Stat(repo); repo == "" || err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("its repository %s is not there", repo)
 	}
-	if newName != "" {
-		name = newName
+	if opts.Branch != "" {
+		name = opts.Branch
 	}
 	// Why: git's own check, and its expansion (@{-1} names a real branch).
 	full, err := gitx.Git(repo, "check-ref-format", "--branch", name)
@@ -147,7 +147,8 @@ func RestoreBranch(rec HistoryRecord, newName string, now time.Time) (*Restored,
 		// Why: under another name, its old upstream would be the wrong one.
 		putBranchConfig(repo, name, rec.GitConfig)
 	}
-	mark := &Item{ID: out.ID, Category: CatBranch, Name: name, Path: repo, BackupRef: rec.BackupRef, repo: repo, head: saved}
+	mark := &Item{ID: out.ID, Category: CatBranch, Name: name, Path: repo, BackupRef: rec.BackupRef, repo: repo, head: saved,
+		agent: opts.By.Agent, request: opts.By.Request}
 	if err := appendRecord(mark, EventRestored, now); err != nil {
 		return out, fmt.Errorf("restored, but not recorded in the history: %w", err)
 	}

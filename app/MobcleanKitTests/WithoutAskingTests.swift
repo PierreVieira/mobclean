@@ -139,7 +139,7 @@ import Testing
         await scanner.holdNextClean()
         let id = try model.submit(ids: [T.safe.id, second.id], from: claude).id
         while await !scanner.isHolding { await Task.yield() }
-        #expect(model.request(id)?.isWithoutAsking == true && model.isRemoving)
+        #expect(model.request(id)?.isWithoutAsking == true && model.isWorking)
         #expect(!model.approve(id))
         preferences.agentsRemoveWithoutAsking = false
         await scanner.release()

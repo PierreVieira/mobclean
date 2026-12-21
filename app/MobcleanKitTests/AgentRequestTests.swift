@@ -68,7 +68,7 @@ private final class Clock {
         model.onCleaned = { cleaned = $0 }
         let r = try await checked([Self.safe, Self.risky, Self.branch])
         #expect(model.approve(r.id))
-        #expect(model.isRemoving)
+        #expect(model.isWorking)
         // Twice is once.
         #expect(!model.approve(r.id))
         await model.idle()
@@ -78,7 +78,7 @@ private final class Clock {
         #expect(calls[0].arguments == ["aaaaaaaaaaaa=REMOVE:pr_merged", "dddddddddddd@b0edce0aa=REMOVE:pr_merged"])
         #expect(cleaned == [Self.safe.id, Self.branch.id])
         guard case .done(let summary) = model.request(r.id)?.state else { Issue.record("not done"); return }
-        #expect(summary.removedCount == 2 && !model.isRemoving)
+        #expect(summary.removedCount == 2 && !model.isWorking)
         let reply = AgentReply.Request(try #require(model.request(r.id)))
         #expect(reply.state == "done" && reply.items.map(\.outcome) == ["removed", "not_approved", "removed"])
         #expect(await scanner.recorded.isEmpty)
@@ -244,7 +244,7 @@ private final class Clock {
         model.approve(r.id)
         while await !scanner.isHolding { await Task.yield() }
         model.deny(r.id)
-        #expect(model.isRemoving)
+        #expect(model.isWorking)
         model.stopAfterCurrentItem(r.id)
         await scanner.release()
         await model.idle()

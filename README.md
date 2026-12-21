@@ -291,8 +291,8 @@ too, or every tool refuses it. Leave `--agent` out to only read. The command alo
 
 The app checks the items again before it shows them. "Remove without asking", in Settings > Agents, lets
 the ones that are safe to remove go without asking; it is off by default, and items to review always wait
-for you. The history shows which went how. It is no limit for an agent that can run commands: that one can
-run `mobclean clean --yes` itself.
+for you. The history shows which went how. The setting is no limit for an agent that can run commands:
+that one can run `mobclean clean --yes` itself.
 
 What the tools return, names and paths of your projects included, goes to the agent, and so can go to the
 company that runs its model. See [`docs/mcp.md`](docs/mcp.md).

@@ -39,7 +39,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
     /// rest (Gradle, Android Studio) to Gradle & Android Studio.
     public init(category: String, path: String = "") {
         switch category {
-        case "Git worktrees", "Leftover worktree folders": self = .worktrees
+        case Self.worktreeCategory, "Leftover worktree folders": self = .worktrees
         case Self.branchCategory: self = .branches
         case "Android emulators": self = .android
         case "iOS simulators": self = .ios
@@ -59,6 +59,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
 
     /// Branches with no worktree.
     public static let branchCategory = "Git branches"
+    static let worktreeCategory = "Git worktrees"
     static func isBranch(_ category: String) -> Bool { category == branchCategory }
 
     /// SF Symbol of the section.

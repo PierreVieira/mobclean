@@ -48,6 +48,7 @@ func restore(args []string) int {
 		fmt.Fprint(os.Stderr, restoreUsage)
 		fs.PrintDefaults()
 	}
+	agent, request := askerFlags(fs)
 	if wantsJSON {
 		fs.SetOutput(io.Discard)
 	}
@@ -60,6 +61,9 @@ func restore(args []string) int {
 	}
 	if len(names) != 1 {
 		return fail("restore takes one worktree or branch: its id, or its name (see mobclean history)", 2)
+	}
+	if opts.By, err = scan.NewAsker(*agent, *request); err != nil {
+		return fail(err.Error(), 2)
 	}
 	recs, err := scan.ReadHistory()
 	if err != nil {
@@ -81,7 +85,7 @@ func restore(args []string) int {
 	defer signal.Stop(held)
 	var out *scan.Restored
 	if isBranch {
-		out, err = scan.RestoreBranch(rec, opts.Branch, time.Now())
+		out, err = scan.RestoreBranch(rec, opts, time.Now())
 	} else {
 		out, err = scan.Restore(rec, opts, time.Now())
 	}
@@ -113,6 +117,13 @@ func restore(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+// askerFlags are the flags with which the app says which agent's request a restore
+// or a recreate answers, for the history.
+func askerFlags(fs *flag.FlagSet) (agent, request *string) {
+	return fs.String("agent", "", "the agent connection that asked, such as claude-code, for the history; needs --request"),
+		fs.String("request", "", "the request of --agent this answers, for the history (req-...)")
 }
 
 // parseMixed parses args whose flags may come after the names (mobclean

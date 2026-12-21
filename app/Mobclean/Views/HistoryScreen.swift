@@ -120,11 +120,11 @@ private struct AgentRecordRow: View {
             Image(systemName: "chevron.right").hidden().accessibilityHidden(true)
             RowTime(time: record.time)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: isBack ? appString("\(record.name.onOneLine) is back") : appString("Nothing removed")).fontWeight(.semibold)
+                Text(verbatim: isBack ? appString("\(record.name.onOneLine) is back") : record.action != nil ? appString("Nothing brought back") : appString("Nothing removed")).fontWeight(.semibold)
                 Text(verbatim: isBack ? broughtBack(agent) : AgentHistoryText.refused(record, agent: agent)).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if isBack { Text(verbatim: "—").foregroundStyle(.secondary).accessibilityHidden(true) } else { Bytes(0).fontWeight(.bold).foregroundStyle(Color.accentColor) }
+            if isBack || record.action != nil { Text(verbatim: "—").foregroundStyle(.secondary).accessibilityHidden(true) } else { Bytes(0).fontWeight(.bold).foregroundStyle(Color.accentColor) }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .accessibilityElement(children: .combine)

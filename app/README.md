@@ -93,6 +93,9 @@ right after the check (`AgentRequest.goesWithoutAsking`), and only then asks abo
 through `AgentReview`. `mayStart` reads the setting again once nothing else runs; turning it off stops
 what is going.
 
+A request to restore or recreate (`AgentRequest.purpose`) is looked up in the history, not scanned, and
+always waits: `AgentReview.approveBringingBack`, from the sheet only.
+
 A notification says when a request is ready, and only opens it. When `mobclean mcp` finds the app closed
 it opens it with `--opened-for-agent`: no window shows, and the notification says why it opened. Names
 from the disk are shown with `Text(verbatim:)`, never as a localized key.
