@@ -50,7 +50,7 @@ private struct Header: View {
         HStack(spacing: 12) {
             AgentMark(agent: request.agent)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: request.purpose == .clean ? appString("\(request.agent.displayName) wants to clean") : AgentText.title(request)).font(.title3.bold())
+                Text(verbatim: AgentText.shortTitle(request)).font(.title3.bold())
                 TimelineView(.periodic(from: .now, by: 10)) { t in
                     Text(verbatim: AgentText.connection(request) + " · " + AgentText.expires(request, at: t.date))
                         .font(.caption).foregroundStyle(.secondary)

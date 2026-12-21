@@ -7353,6 +7353,22 @@
         }
       }
     },
+    "mobclean is still working": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mobclean todavía está trabajando"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O mobclean ainda está trabalhando"
+          }
+        }
+      }
+    },
     "mobclean keeps trying.": {
       "localizations": {
         "es": {
@@ -9381,6 +9397,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Encerre o Claude Desktop e abra de novo, para ele ver o mobclean."
+          }
+        }
+      }
+    },
+    "Quitting now could leave an item half done. Wait for it to end, or choose Stop After This Item if it is removing, and then quit.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salir ahora podría dejar un elemento a medias. Espera a que termine, o elige Parar Después de Este Elemento si está quitando, y luego sal."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encerrar agora poderia deixar um item pela metade. Espere terminar, ou escolha Parar Depois Deste Item se estiver removendo, e então encerre."
           }
         }
       }
@@ -12080,6 +12112,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta pasta não existe"
+          }
+        }
+      }
+    },
+    "This item was brought back already, so nothing was changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este elemento ya se recuperó antes, así que no se cambió nada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este item já voltou antes, então nada foi alterado."
           }
         }
       }
@@ -18629,22 +18677,6 @@
         }
       }
     },
-    "mobclean is removing items": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "mobclean está quitando elementos"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O mobclean está removendo itens"
-          }
-        }
-      }
-    },
     "mobclean keeps every item it asked for: they are in use or still needed. Nothing was removed.": {
       "localizations": {
         "es": {
@@ -18817,22 +18849,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir Visão Geral"
-          }
-        }
-      }
-    },
-    "Quitting now could leave one half removed. Wait for it to end, or choose Stop After This Item, and then quit.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salir ahora podría dejar uno a medio quitar. Espera a que termine, o elige Parar Después de Este Elemento, y luego sal."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Encerrar agora poderia deixar um item pela metade. Espere terminar, ou escolha Parar Depois Deste Item, e então encerre."
           }
         }
       }

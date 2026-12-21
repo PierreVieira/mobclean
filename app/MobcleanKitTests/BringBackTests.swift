@@ -63,14 +63,14 @@ import Testing
     @Test func approvedItIsRestoredWhereItWas() async throws {
         await scanner.set(restore: .success(Self.restored))
         var refreshed = 0
-        model.onRecorded = { refreshed += 1 }
+        model.onBroughtBack = { record, back in if record == Self.worktree, back.uncommitted == 2 { refreshed += 1 } }
         let r = try await asked(.restore, "aaaaaaaaaaaa", [Self.worktree])
         #expect(model.approveBringingBack(r.id))
         #expect(!model.approveBringingBack(r.id))
         #expect(AgentReply.Request(try #require(model.request(r.id))).state == "restoring")
         await model.idle()
         let calls = await scanner.restoreCalls
-        #expect(calls.count == 1 && calls[0].id == "aaaaaaaaaaaa" && calls[0].path == nil && calls[0].branch == nil && refreshed == 1)
+        #expect(calls.count == 1 && calls[0].id == "refs/mobclean/x" && calls[0].path == nil && calls[0].branch == nil && refreshed == 1)
         #expect(await scanner.broughtBack[0].answers == RequestAnswer(agent: "codex", requestID: r.id, asked: 1))
         let reply = AgentReply.Request(try #require(model.request(r.id)))
         #expect(reply.op == "restore" && reply.state == "done" && reply.items[0].outcome == "restored" && reply.items[0].verdict == nil)
@@ -100,7 +100,7 @@ import Testing
         model.approveBringingBack(r.id)
         await model.idle()
         let reply = AgentReply.Request(try #require(model.request(r.id)))
-        #expect(reply.state == "failed" && reply.reason == "restore_failed" && reply.message?.contains("already exists") == true && reply.items[0].outcome == "failed")
+        #expect(reply.state == "failed" && reply.reason == "restore_failed" && reply.message?.contains("already exists") == true && reply.op == "restore" && reply.items[0].outcome == "failed")
         // Once, with no other folder or name tried.
         #expect(await scanner.restoreCalls.count == 1)
     }
@@ -108,12 +108,54 @@ import Testing
     @Test func onlyWhatTheUserSawComesBack() async throws {
         await scanner.set(restore: .success(Self.restored))
         let r = try await asked(.restore, "aaaaaaaaaaaa", [Self.worktree])
-        // Removed again meanwhile, with other work.
+        // Removed again meanwhile, with other work: the saved commit still names the one approved.
         await scanner.set(history: [Self.rec("aaaaaaaaaaaa", 0, ref: "refs/mobclean/y"), Self.worktree])
         model.approveBringingBack(r.id)
+        #expect(model.isWorking)
         await model.idle()
-        guard case .notBroughtBack = model.request(r.id)?.state else { Issue.record("it came back"); return }
+        #expect(await scanner.restoreCalls.map(\.id) == ["refs/mobclean/x"] && !model.isWorking)
+    }
+
+    @Test func whatChangedMeanwhileStays() async throws {
+        // Gone from the history, and one with no saved commit that isn't the newest any more.
+        let plain = Self.rec("eeeeeeeeeeee")
+        for (record, after) in [(Self.worktree, []), (plain, [Self.rec("eeeeeeeeeeee", 0), plain])] {
+            let r = try await asked(.restore, record.itemID, [record])
+            await scanner.set(history: after)
+            model.approveBringingBack(r.id)
+            await model.idle()
+            let reply = AgentReply.Request(try #require(model.request(r.id)))
+            #expect(reply.state == "failed" && reply.reason == "history_changed")
+        }
         await nothingDone()
+    }
+
+    @Test func whatIsBackAlreadyIsRefused() async throws {
+        let restored = Self.rec("dddddddddddd", 0, event: .restored, ref: "refs/mobclean/x")
+        #expect(try await asked(.restore, "aaaaaaaaaaaa", [restored, Self.worktree]).state == .refused(.alreadyBack))
+        var again = Self.rec("dddddddddddd", 0, event: .recreated, category: "Android emulators")
+        again.name = Self.device.name
+        #expect(try await asked(.recreate, "bbbbbbbbbbbb", [again, Self.device]).state == .refused(.alreadyBack))
+        // A branch can be gone again by hand, which the history doesn't say.
+        let branch = Self.rec("cccccccccccc", 0, event: .restored, category: SidebarSection.branchCategory, ref: "refs/mobclean/branches/new")
+        #expect(try await asked(.restore, "cccccccccccc", [branch, Self.branch]).state == .waiting)
+        await nothingDone()
+    }
+
+    @Test func theListsAndHistoryFollow() async throws {
+        await scanner.set(scan: .success(ScanReport(items: [])))
+        await scanner.set(history: [Self.branch, Self.worktree])
+        let app = AppModel(scanner: scanner)
+        await app.scan()
+        var branch = Self.restored
+        (branch.id, branch.branch, branch.path) = ("cccccccccccc", "b", "/repo")
+        await app.broughtBackForAgent(Self.branch, BroughtBack(branch))
+        #expect(app.report?.items.map(\.id) == ["cccccccccccc"] && app.branchesRestoredNow == [Self.branch.id])
+        // Back, but not recorded: only the app knows.
+        var worktree = Self.restored
+        worktree.warning = "not recorded"
+        await app.broughtBackForAgent(Self.worktree, BroughtBack(worktree))
+        #expect(app.historyGroups.contains { $0.wasBroughtBack(Self.worktree) })
     }
 
     @Test func whatTheHistoryCantBringBack() async throws {

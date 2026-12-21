@@ -76,8 +76,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Says why mobclean doesn't quit; replaced in tests.
     @MainActor static var explain: @MainActor () -> Void = {
         let alert = NSAlert()
-        alert.messageText = appString("mobclean is removing items")
-        alert.informativeText = appString("Quitting now could leave one half removed. Wait for it to end, or choose Stop After This Item, and then quit.")
+        alert.messageText = appString("mobclean is still working")
+        alert.informativeText = appString("Quitting now could leave an item half done. Wait for it to end, or choose Stop After This Item if it is removing, and then quit.")
         alert.runModal()
     }
 
@@ -255,6 +255,7 @@ final class AppEnvironment {
         }
         openedForAgent = ProcessInfo.processInfo.arguments.contains("--opened-for-agent")
         agents?.requests.onCleaned = { [weak model] ids in Task { await model?.removedForAgent(ids) } }
+        agents?.requests.onBroughtBack = { [weak model] record, back in Task { await model?.broughtBackForAgent(record, back) } }
         agents?.requests.onRecorded = { [weak model] in Task { await model?.refreshDiskAndHistory() } }
         agents?.requests.onRemovedWithoutAsking = { [weak self] r in Task { await self?.notifyRemoved(r) } }
         agents?.requests.onWaiting = { [weak self] r in Task { await self?.notifyWaiting(r) } }
@@ -303,8 +304,8 @@ final class AppEnvironment {
         return e
     }
 
-    /// Something is being removed: quitting waits for it.
-    var isRemoving: Bool { model.isCleaning || agents?.requests.isRemoving == true }
+    /// Something is being removed, or brought back for an agent: quitting waits for it.
+    var isRemoving: Bool { model.isCleaning || agents?.requests.isWorking == true }
 
     /// Something is being scanned or removed, for the user or for an agent.
     var isBusy: Bool { model.isScanning || isRemoving }
@@ -378,7 +379,7 @@ final class AppEnvironment {
         // "Nothing is removed" isn't so once safe items went without asking.
         let alone = AgentText.wentAlone(r).map { $0 + " " + appString("What is left stays until you answer.") }
         let opened = wasClosed ? appString("mobclean was closed, so it opened to ask you.") + " " : ""
-        await notify(id: NotificationClicks.prefix + r.id, title: isClean ? appString("\(r.agent.displayName) wants to clean") : AgentText.title(r),
+        await notify(id: NotificationClicks.prefix + r.id, title: AgentText.shortTitle(r),
                      body: [what, alone ?? opened + untilThen].joined(separator: " "),
                      category: NotificationClicks.category)
         // Answered while macOS was asked about the permission.

@@ -172,10 +172,10 @@ extension AgentReply.Request {
         case .removing: state = "removing"
         case .restoring: state = "restoring"
         case .broughtBack: state = "done"
-        case .notBroughtBack(let text):
+        case .notBroughtBack(let why):
             state = "failed"
-            reason = "restore_failed"
-            message = short(text)
+            reason = why.reason.rawValue
+            message = short(why.message)
         case .denied: state = "denied"
         case .expired: state = "expired"
         case .canceled: state = "canceled"
@@ -232,7 +232,7 @@ private extension AgentReply.Item {
             outcome = r.purpose == .restore ? "restored" : "recreated"
             outcome_text = b.warning.map(short)
             back = .init(id: b.id, path: b.path, branch: b.branch, uncommitted: b.uncommitted > 0 ? b.uncommitted : nil)
-        case .notBroughtBack(let why): (outcome, outcome_text) = ("failed", short(why))
+        case .notBroughtBack(let why): (outcome, outcome_text) = ("failed", short(why.message))
         default: break
         }
     }

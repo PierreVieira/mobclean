@@ -419,7 +419,9 @@ private struct NotRemoved: View {
             switch request.state {
             case .canceled where request.purpose == .clean:
                 Button("Open Overview") { model.section = .overview; review.closeReview() }.buttonStyle(.glass)
-            case .denied, .expired, .canceled, .notBroughtBack: ShowHistory(review: review)
+            case .denied, .expired: ShowHistory(review: review)
+            // The removal to undo is there, and it may be one the user made.
+            case .canceled, .notBroughtBack: ShowHistory(review: review, filter: .everything)
             default: EmptyView()
             }
             Spacer()
@@ -475,9 +477,10 @@ private struct Deny: View {
 private struct ShowHistory: View {
     @Environment(AppModel.self) private var model
     let review: AgentReview
+    var filter = HistoryFilter.agents
 
     var body: some View {
-        Button("Show in History") { model.showHistory(.agents); review.closeReview() }.buttonStyle(.link)
+        Button("Show in History") { model.showHistory(filter); review.closeReview() }.buttonStyle(.link)
             .accessibilityIdentifier("agent.sheet.history")
     }
 }

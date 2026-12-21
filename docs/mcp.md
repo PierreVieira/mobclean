@@ -175,9 +175,9 @@ simulator. They work like `clean`, with these differences:
 - While the app works, `status` is `restoring`. When `done`, the item's `outcome` is `restored` or
   `recreated`, and `back` has its `id` in later scans, `path`, `branch` and `uncommitted` files. A
   recreated device is empty.
-- `refused` has the `reason` `unknown_ids` (the history has no such removal) or `not_restorable` (another
-  kind of item, or a branch whose saved copy is gone); `failed` has `restore_failed`, or `scan_failed`
-  when the history can't be read.
+- `refused` has the `reason` `unknown_ids` (the history has no such removal), `not_restorable` (another
+  kind of item, or a branch whose saved copy is gone) or `already_back`; `failed` has `restore_failed`,
+  `recreate_failed`, `history_changed` (since the approval) or `scan_failed` (the history can't be read).
 
 ## Long scans
 

@@ -157,6 +157,12 @@ func TestRestoreAndRecreate(t *testing.T) {
 	if out := call[RequestOutput](t, client(t, connected(a)), "restore", map[string]any{"id": id}); !strings.Contains(out.Hint, "already exists") {
 		t.Errorf("%+v", out)
 	}
+	for reason, hint := range map[string]string{"recreate_failed": "It could not be done", "scan_failed": "could not read its history", "history_changed": "changed after"} {
+		a = newApp(t, answer("recreate", "failed", "")+`,"reason":"`+reason+`","message":"why"}`)
+		if out := call[RequestOutput](t, client(t, connected(a)), "recreate", map[string]any{"id": id}); !strings.Contains(out.Hint, hint) || strings.Contains(out.Hint, "folder") {
+			t.Errorf("%s: %+v", reason, out)
+		}
+	}
 	a = newApp(t)
 	cs := client(t, connected(a))
 	for _, bad := range []map[string]any{{"id": "x"}, {"id": "refs/mobclean/x"}, {"id": id, "path": "/elsewhere"}, {"id": id, "branch": "b"}, {}} {

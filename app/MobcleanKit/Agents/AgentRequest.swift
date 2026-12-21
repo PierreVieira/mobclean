@@ -31,8 +31,8 @@ public struct AgentRequest: Identifiable, Hashable, Sendable {
         /// The user approved, and the item is being restored or recreated.
         case restoring
         case broughtBack(BroughtBack)
-        /// It couldn't be, and nothing changed; why, in the CLI's words.
-        case notBroughtBack(String)
+        /// It couldn't be, and nothing changed.
+        case notBroughtBack(NotBroughtBack)
         /// The scan could not run; why, in the user's language.
         case checkFailed(String)
     }
@@ -44,6 +44,24 @@ public struct AgentRequest: Identifiable, Hashable, Sendable {
         case nothingToRemove = "nothing_to_remove"
         /// The history has it, but not to restore, or not to recreate; or its saved copy is gone.
         case notRestorable = "not_restorable"
+        /// It was brought back already.
+        case alreadyBack = "already_back"
+    }
+
+    public struct NotBroughtBack: Error, Hashable, Sendable {
+        public enum Reason: String, Hashable, Sendable {
+            /// The history couldn't be read, so nothing was tried.
+            case historyUnreadable = "scan_failed"
+            /// The history doesn't have the removal any more, as the user saw it.
+            case historyChanged = "history_changed"
+            /// The CLI refused: something is in the way, or missing.
+            case restoreFailed = "restore_failed"
+            case recreateFailed = "recreate_failed"
+        }
+
+        public var reason: Reason
+        /// In the CLI's words, or the app's.
+        public var message: String
     }
 
     public let id: String

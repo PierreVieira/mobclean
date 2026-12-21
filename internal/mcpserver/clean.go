@@ -201,10 +201,18 @@ func hintBack(r *applink.Request) string {
 		if r.Reason == applink.ReasonUnknownIDs {
 			return nothing + "mobclean's history has no removal with this id. Read history for the ids."
 		}
+		if r.Reason == applink.ReasonAlreadyBack {
+			return nothing + "This removal was undone already: see history."
+		}
 		return nothing + "mobclean can't bring this back in this way: restore takes worktrees, and deleted branches whose saved copy is still there (restorable); recreate takes emulators and simulators."
 	case applink.Failed:
-		if r.Reason == applink.ReasonRestoreFailed {
+		switch r.Reason {
+		case applink.ReasonRestoreFailed:
 			return nothing + "It could not be done: " + r.Message + " The user can choose another folder or name in the app's History."
+		case applink.ReasonRecreateFailed:
+			return nothing + "It could not be done: " + r.Message
+		case applink.ReasonHistoryChanged:
+			return nothing + "The history changed after the user approved it. Read history and, if the user still wants it, ask again."
 		}
 		return nothing + "mobclean could not read its history: " + r.Message
 	}

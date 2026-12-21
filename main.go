@@ -408,7 +408,7 @@ func history(asJSON bool) int {
 			if r.Event == scan.EventExpired {
 				how = "it expired"
 			}
-			if r.Action != "" {
+			if r.Action != "" && len(r.Items) > 0 {
 				fmt.Printf("%s  %-8s %s asked to %s %s: %s, and nothing was changed\n", r.Time.Local().Format("2006-01-02 15:04"), "", r.Agent, r.Action, cmp.Or(r.Items[0].Name, r.Items[0].ID), how)
 				continue
 			}
@@ -612,11 +612,15 @@ func recreate(args []string) int {
 	if wantsJSON {
 		fs.SetOutput(io.Discard)
 	}
+	// Printed below, once, whatever --json says.
+	fs.Usage = func() {}
 	// Why: flags can come after NAME too (mobclean recreate X --json).
 	names, err := parseMixed(fs, args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			fmt.Fprintln(os.Stderr, "Usage: mobclean recreate [--json] ID|NAME\n\nMakes a removed emulator or simulator again, empty, from mobclean history.")
+			fmt.Fprintln(os.Stderr, "Usage: mobclean recreate [--json] [--agent NAME --request ID] ID|NAME\n\nMakes a removed emulator or simulator again, empty, from mobclean history.")
+			fs.SetOutput(os.Stderr)
+			fs.PrintDefaults()
 			return 0
 		}
 		return fail(err.Error(), 2)

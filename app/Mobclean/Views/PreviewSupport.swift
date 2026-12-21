@@ -33,7 +33,7 @@ enum PreviewData {
         guard let r = review.requests.waiting.first else { return }
         await review.settle(r.id, on: .sheet)
         review.approve(r, items: r.tickedItems, on: .sheet)
-        while review.requests.isRemoving { try? await Task.sleep(for: .milliseconds(10)) }
+        while review.requests.isWorking { try? await Task.sleep(for: .milliseconds(10)) }
     }
 }
 

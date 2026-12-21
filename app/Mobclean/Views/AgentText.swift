@@ -18,6 +18,11 @@ enum AgentText {
         return record.isBranch ? appString("\(agent) wants to restore 1 branch") : appString("\(agent) wants to restore 1 worktree")
     }
 
+    /// The same without the count, where there is no room for the list.
+    static func shortTitle(_ r: AgentRequest) -> String {
+        r.purpose == .clean ? appString("\(r.agent.displayName) wants to clean") : title(r)
+    }
+
     /// How an item comes back, before the user approves it.
     static func howItComesBack(_ record: HistoryRecord) -> String {
         if record.device != nil { return appString("It comes back empty, with the same settings: the apps and data it had are gone.") }
@@ -49,7 +54,7 @@ enum AgentText {
             return (appString("\(b.name.onOneLine) is back"), text)
         case .notBroughtBack(let why):
             return (r.purpose == .recreate ? appString("Couldn’t recreate \(name)") : appString("Couldn’t restore \(name)"),
-                    appString("Nothing was changed.") + " " + why.onOneLine)
+                    appString("Nothing was changed.") + " " + why.message.onOneLine)
         case .denied: return (appString("You didn’t allow it"), appString("Nothing was brought back, and \(agent) is told so."))
         case .expired:
             return (appString("\(agent)’s request expired"),
@@ -59,6 +64,8 @@ enum AgentText {
                     appString("\(agent) was disconnected from mobclean before you answered, so nothing was brought back. To do it yourself, use History."))
         case .refused(.notRestorable):
             return (appString("mobclean refused \(agent)’s request"), appString("mobclean can’t bring this item back that way: it has no saved copy, or is of another kind. Nothing was changed."))
+        case .refused(.alreadyBack):
+            return (appString("mobclean refused \(agent)’s request"), appString("This item was brought back already, so nothing was changed."))
         case .refused:
             return (appString("mobclean refused \(agent)’s request"), appString("The history has no such item, so nothing was brought back."))
         case .checkFailed(let message): return (appString("mobclean couldn’t read the history"), message.onOneLine)
@@ -149,7 +156,7 @@ enum AgentText {
         case .refused(.unknownIDs):
             return (appString("mobclean refused \(agent)’s request"),
                     appString("mobclean doesn’t find \(r.unknownIDs.count) of the items it asked for, so nothing was removed. \(agent) has to scan again."))
-        case .refused(.nothingToRemove), .refused(.notRestorable):
+        case .refused(.nothingToRemove), .refused(.notRestorable), .refused(.alreadyBack):
             return (appString("mobclean refused \(agent)’s request"),
                     appString("mobclean keeps every item it asked for: they are in use or still needed. Nothing was removed."))
         case .checkFailed(let message):

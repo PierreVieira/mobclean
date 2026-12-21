@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -106,6 +107,16 @@ func TestE2ERestoreForAnAgent(t *testing.T) {
 	if out := e.run(0, nil, "history"); !strings.Contains(out, ", asked by codex)") {
 		t.Errorf("%s", out)
 	}
+	// A record of another version, with no items, is still printed.
+	f, err := os.OpenFile(filepath.Join(filepath.Dir(e.bin), "home", "mobclean", "history.jsonl"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString(`{"time":"2026-01-02T10:00:00Z","event":"denied","action":"restore","id":"req-01234569","agent":"codex"}` + "\n")
+	if err := errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	e.run(0, nil, "history")
 	for _, cmd := range []string{"restore", "recreate"} {
 		e.run(2, nil, cmd, "--json", "--agent", "codex", id)
 		e.run(2, nil, cmd, id, "--json", "--request", "req-01234567")

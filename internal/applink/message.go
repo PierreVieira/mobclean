@@ -114,7 +114,12 @@ const (
 	ReasonCleanFailed     = "clean_failed"
 	// The history has the item, and it can't be brought back in the way asked.
 	ReasonNotRestorable = "not_restorable"
-	ReasonRestoreFailed = "restore_failed"
+	// It was brought back already.
+	ReasonAlreadyBack    = "already_back"
+	ReasonRestoreFailed  = "restore_failed"
+	ReasonRecreateFailed = "recreate_failed"
+	// The history no longer has the removal as the user saw it.
+	ReasonHistoryChanged = "history_changed"
 )
 
 // Request is what the app was asked for: a removal, whose facts come from the app's
