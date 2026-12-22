@@ -24,6 +24,8 @@ actor StubScanner: ScannerClient {
         return found
     }
     private(set) var cleanedIDs: [[String]] = []
+    /// What clean was given, whole: ID[@COMMIT]=VERDICT:REASON.
+    private(set) var cleanedArguments: [[String]] = []
     private(set) var cleanOptions: [ScanOptions] = []
     private(set) var scans = 0
     private(set) var scanOptions: [ScanOptions] = []
@@ -64,12 +66,15 @@ actor StubScanner: ScannerClient {
 
     func clean(ids: [String], options: ScanOptions, stop: ProcessInterrupt?,
                progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
-        cleanedIDs.append(ids)
+        cleanedArguments.append(ids)
+        // The approval that goes with an id (=VERDICT:REASON) is kept apart.
+        cleanedIDs.append(ids.map { String($0.prefix { $0 != "=" }) })
         cleanOptions.append(options)
         if let t = cleanThrows, !t.afterStarting { throw t.error }
         var result = CleanResult(freeBefore: disk.free)
         // ID@COMMIT names a branch; results name it by id.
-        for (i, id) in ids.map({ String($0.prefix { $0 != "@" }) }).enumerated() {
+        let ids = ids.map { String($0.prefix { $0 != "@" && $0 != "=" }) }
+        for (i, id) in ids.enumerated() {
             if stop?.isRequested == true {
                 result.stopped = true
                 result.notReached = ids[i...].map { id in .init(id: id, name: id) }

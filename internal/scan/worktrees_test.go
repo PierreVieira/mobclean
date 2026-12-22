@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"fmt"
 	"github.com/PierreVieira/mobclean/internal/gitx"
 	"os"
 	"path/filepath"
@@ -60,7 +61,7 @@ func TestWorktreeWithNothingNewIsRemovedWithItsBranch(t *testing.T) {
 	wt := filepath.Join(repo, ".claude", "worktrees", "done")
 	mustGit(t, repo, "worktree", "add", "-q", "-b", "feature/done", wt)
 
-	items, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{})
+	items, _, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{})
 	it := itemAt(t, items, wt)
 	if it.Verdict != Remove {
 		t.Fatalf("verdict %s (%s), want REMOVE", it.Verdict, it.Reason)
@@ -87,7 +88,7 @@ func TestSquashMergedDirtyWorktreeIsBackedUpBeforeRemoval(t *testing.T) {
 	writeFile(t, filepath.Join(wt, "notes.txt"), "not committed")
 
 	prs := PRIndex{all: map[string][]PR{"feature/squashed": {{Number: 5, State: "MERGED", HeadRefOid: head}}}}
-	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
+	items, _, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
 	it := itemAt(t, items, wt)
 	if it.Verdict != Review || !strings.Contains(it.Reason, "uncommitted") {
 		t.Fatalf("verdict %s (%s), want REVIEW for uncommitted work", it.Verdict, it.Reason)
@@ -141,7 +142,7 @@ func idleWorktree(t *testing.T, repo, name string) (string, *Item) {
 	t.Helper()
 	wt := filepath.Join(repo, ".claude", "worktrees", name)
 	mustGit(t, repo, "worktree", "add", "-q", "-b", "feature/"+name, wt)
-	items, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{})
+	items, _, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{})
 	it := itemAt(t, items, wt)
 	if it.Verdict != Remove {
 		t.Fatalf("verdict %s (%s), want REMOVE", it.Verdict, it.Reason)
@@ -201,7 +202,7 @@ func TestReviewWorktreeIsBackedUpAsItIsWhenItGoes(t *testing.T) {
 	wt := filepath.Join(repo, ".claude", "worktrees", "review")
 	mustGit(t, repo, "worktree", "add", "-q", "-b", "feature/review", wt)
 	writeFile(t, filepath.Join(wt, "first.txt"), "seen by the scan")
-	items, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{})
+	items, _, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{})
 	it := itemAt(t, items, wt)
 	if it.Verdict != Review {
 		t.Fatalf("verdict %s, want REVIEW", it.Verdict)
@@ -290,7 +291,7 @@ func TestWorktreeOnALongLivedBranchIsNotItsMergedPR(t *testing.T) {
 	mustGit(t, wt, "push", "-q", "-u", "origin", "develop")
 	old := mustGit(t, repo, "rev-parse", "main")
 	prs := PRIndex{ok: true, all: map[string][]PR{"develop": {{Number: 9, State: "MERGED", HeadRefOid: old}}}}
-	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{AlwaysKeep: DefaultAlwaysKeep})
+	items, _, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{AlwaysKeep: DefaultAlwaysKeep})
 	it := itemAt(t, items, wt)
 	if it.Verdict == Remove || it.Details.PR != nil {
 		t.Fatalf("verdict %s (%s), PR %+v: want it left for review, with no PR", it.Verdict, it.Reason, it.Details.PR)
@@ -308,7 +309,7 @@ func TestRemovingAWorktreeKeepsItsLongLivedBranch(t *testing.T) {
 	repo := newRepo(t)
 	wt := filepath.Join(repo, ".claude", "worktrees", "rel")
 	mustGit(t, repo, "worktree", "add", "-q", "-b", "release/1.0", wt)
-	items, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{AlwaysKeep: DefaultAlwaysKeep})
+	items, _, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{AlwaysKeep: DefaultAlwaysKeep})
 	it := itemAt(t, items, wt)
 	if it.Verdict != Remove {
 		t.Fatalf("verdict %s, want REMOVE", it.Verdict)
@@ -332,7 +333,7 @@ func TestWorktreeWithWorkBeyondItsMergedPRIsNotRemoved(t *testing.T) {
 	mustGit(t, wt, "commit", "-q", "-m", "new work under an old name")
 	mustGit(t, wt, "push", "-q", "-u", "origin", "feature/again")
 	prs := PRIndex{ok: true, all: map[string][]PR{"feature/again": {{Number: 3, State: "MERGED", HeadRefOid: merged}}}}
-	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
+	items, _, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
 	if it := itemAt(t, items, wt); it.Verdict != Review || it.ReasonCode != CodePushedNoPR {
 		t.Fatalf("got %s %s (%s), want REVIEW pushed_no_pr", it.Verdict, it.ReasonCode, it.Reason)
 	}
@@ -352,7 +353,7 @@ func TestWorktreePrefersItsOpenPROverAForksMergedOne(t *testing.T) {
 		{Number: 45, State: "MERGED", HeadRefOid: "0123456789012345678901234567890123456789", IsCrossRepository: true},
 		{Number: 40, State: "OPEN", HeadRefOid: head},
 	}}}
-	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
+	items, _, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
 	if it := itemAt(t, items, wt); it.Verdict != Keep || it.ReasonCode != CodePROpen {
 		t.Fatalf("got %s %s (%s), want KEEP pr_open", it.Verdict, it.ReasonCode, it.Reason)
 	}
@@ -393,7 +394,7 @@ func TestWorktreeWhoseMergedPRIsNotHereIsNotRemoved(t *testing.T) {
 	mustGit(t, wt, "commit", "-q", "-m", "pushed, never merged")
 	mustGit(t, wt, "push", "-q", "-u", "origin", "feature/elsewhere")
 	prs := PRIndex{ok: true, all: map[string][]PR{"feature/elsewhere": {{Number: 7, State: "MERGED", HeadRefOid: "0123456789012345678901234567890123456789"}}}}
-	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
+	items, _, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
 	if it := itemAt(t, items, wt); it.Verdict != Review || it.ReasonCode != CodePushedNoPR {
 		t.Fatalf("got %s %s (%s), want REVIEW pushed_no_pr", it.Verdict, it.ReasonCode, it.Reason)
 	}
@@ -414,7 +415,7 @@ func TestNewWorktreeIsNotAnOldMergedPROfItsName(t *testing.T) {
 		{Number: 2, State: "MERGED", HeadRefOid: old},
 		{Number: 1, State: "MERGED", HeadRefOid: old, IsCrossRepository: true},
 	}}}
-	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{MinIdle: 24 * time.Hour})
+	items, _, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{MinIdle: 24 * time.Hour})
 	if it := itemAt(t, items, wt); it.Verdict != Keep || it.ReasonCode != CodeNoCommitsActive {
 		t.Fatalf("got %s %s (%s), want KEEP no_commits_active", it.Verdict, it.ReasonCode, it.Reason)
 	}
@@ -427,7 +428,7 @@ func TestARefusedRemovalLeavesNoBackup(t *testing.T) {
 	wt := filepath.Join(repo, ".claude", "worktrees", "held")
 	mustGit(t, repo, "worktree", "add", "-q", "-b", "feature/held", wt)
 	writeFile(t, filepath.Join(wt, "wip.txt"), "wip")
-	items, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{})
+	items, _, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{})
 	it := itemAt(t, items, wt)
 	mustGit(t, repo, "worktree", "lock", wt)
 	if err := it.remove(); err == nil {
@@ -438,5 +439,149 @@ func TestARefusedRemovalLeavesNoBackup(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(filepath.Join(wt, "wip.txt")); string(got) != "wip" {
 		t.Fatal("its work is gone")
+	}
+}
+
+// The user's git config must not change what is seen or saved.
+func TestWorktreeChangesIgnoreTheUsersStatusConfig(t *testing.T) {
+	repo := newRepo(t)
+	writeFile(t, filepath.Join(repo, ".gitignore"), ".env\nbuild/\n")
+	mustGit(t, repo, "add", ".")
+	mustGit(t, repo, "commit", "-q", "-m", "ignore")
+	mustGit(t, repo, "push", "-q", "origin", "main")
+	wt, it := idleWorktree(t, repo, "config")
+	writeFile(t, filepath.Join(wt, ".env"), "TOKEN=1")
+	if err := os.MkdirAll(filepath.Join(wt, "build"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(wt, "build", "out.o"), "rebuilt")
+
+	// "all" would list every file inside build/.
+	mustGit(t, repo, "config", "status.showUntrackedFiles", "all")
+	// A header line per stash, which every worktree of the repository shares.
+	mustGit(t, repo, "config", "status.showStash", "true")
+	writeFile(t, filepath.Join(repo, "a.txt"), "stashed")
+	mustGit(t, repo, "stash", "-q")
+	dirty, ignored, err := worktreeChanges(wt)
+	if err != nil || dirty || len(ignored) != 1 || ignored[0] != ".env" {
+		t.Fatalf("dirty %v, ignored %v, err %v: want clean, with only .env to save", dirty, ignored, err)
+	}
+
+	// "no" would hide an untracked file, which then went unsaved.
+	mustGit(t, repo, "config", "status.showUntrackedFiles", "no")
+	writeFile(t, filepath.Join(wt, "notes.txt"), "untracked")
+	if dirty, _, err := worktreeChanges(wt); err != nil || !dirty {
+		t.Fatalf("dirty %v, err %v: want the untracked file seen", dirty, err)
+	}
+	if err := it.remove(); err == nil {
+		t.Fatal("removed with an untracked file written after the scan")
+	}
+}
+
+// A name git would read as a pattern saves only itself, and the copy has a limit.
+func TestIgnoredFilesAreSavedByNameAndUpToALimit(t *testing.T) {
+	repo := newRepo(t)
+	writeFile(t, filepath.Join(repo, ".gitignore"), "*.cfg\n*.o\n:odd\n")
+	mustGit(t, repo, "add", ".")
+	mustGit(t, repo, "commit", "-q", "-m", "ignore")
+	mustGit(t, repo, "push", "-q", "origin", "main")
+	wt, it := idleWorktree(t, repo, "names")
+	writeFile(t, filepath.Join(wt, "*.cfg"), "a pattern for a name")
+	writeFile(t, filepath.Join(wt, ":odd"), "pathspec magic for a name")
+	writeFile(t, filepath.Join(wt, "big.cfg"), strings.Repeat("x", maxIgnoredBackup+1))
+	for i := 0; i < maxIgnoredBackupFiles+50; i++ {
+		writeFile(t, filepath.Join(wt, fmt.Sprintf("obj%04d.o", i)), "o")
+	}
+	if err := it.remove(); err != nil {
+		t.Fatal(err)
+	}
+	saved := strings.Split(mustGit(t, repo, "ls-tree", "-r", "--name-only", "-z", it.BackupRef), "\x00")
+	has := func(name string) bool {
+		for _, f := range saved {
+			if f == name {
+				return true
+			}
+		}
+		return false
+	}
+	if !has("*.cfg") || !has(":odd") {
+		t.Fatalf("the oddly named files are not saved: %q", saved)
+	}
+	if has("big.cfg") {
+		t.Fatal("*.cfg, read as a pattern, saved a file over the limit")
+	}
+	objects := 0
+	for _, f := range saved {
+		if strings.HasSuffix(f, ".o") {
+			objects++
+		}
+	}
+	// Two of the files saved are the oddly named ones.
+	if objects != maxIgnoredBackupFiles-2 {
+		t.Fatalf("%d object files saved, want the limit of %d ignored files in all", objects, maxIgnoredBackupFiles)
+	}
+}
+
+// With a status git can't read there is no telling what a backup would miss.
+func TestWorktreeGitCantReadIsNotRemoved(t *testing.T) {
+	repo := newRepo(t)
+	wt, it := idleWorktree(t, repo, "broken")
+	gitDir := mustGit(t, wt, "rev-parse", "--absolute-git-dir")
+	writeFile(t, filepath.Join(gitDir, "index"), "not an index")
+	writeFile(t, filepath.Join(wt, "wip.txt"), "wip")
+	err := it.remove()
+	if err == nil || !strings.Contains(err.Error(), "can't read") {
+		t.Fatalf("remove: %v, want a refusal", err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(wt, "wip.txt")); string(got) != "wip" {
+		t.Fatal("its work is gone")
+	}
+}
+
+// Commits made after the merge and never pushed are what the user is told about: the
+// PR stays, with their count.
+func TestUnpushedCommitsAfterAMergedPRKeepThePR(t *testing.T) {
+	repo := newRepo(t)
+	wt := filepath.Join(repo, ".claude", "worktrees", "after")
+	mustGit(t, repo, "worktree", "add", "-q", "-b", "feature/after", wt)
+	writeFile(t, filepath.Join(wt, "b.txt"), "b")
+	mustGit(t, wt, "add", ".")
+	mustGit(t, wt, "commit", "-q", "-m", "the PR")
+	merged := mustGit(t, wt, "rev-parse", "HEAD")
+	writeFile(t, filepath.Join(wt, "c.txt"), "c")
+	mustGit(t, wt, "add", ".")
+	mustGit(t, wt, "commit", "-q", "-m", "after the merge")
+	prs := PRIndex{ok: true, all: map[string][]PR{"feature/after": {{Number: 4, State: "MERGED", HeadRefOid: merged}}}}
+	items, _, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
+	it := itemAt(t, items, wt)
+	if it.Verdict != Review || it.ReasonCode != CodeCommitsAfterMerge || it.Details.PR == nil || *it.Details.CommitsAfterMerge != 1 {
+		t.Fatalf("got %s %s (%s), details %+v: want REVIEW commits_after_merge with PR #4 and 1 commit", it.Verdict, it.ReasonCode, it.Reason, it.Details)
+	}
+}
+
+func TestWorktreeSaysWhetherItsBranchGoesWithIt(t *testing.T) {
+	repo := newRepo(t)
+	mk := func(name, branch string) string {
+		wt := filepath.Join(repo, ".claude", "worktrees", name)
+		mustGit(t, repo, "worktree", "add", "-q", "-b", branch, wt)
+		return wt
+	}
+	task, long := mk("task", "feature/task"), mk("rel", "release/2.0")
+	items, _, listed := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{AlwaysKeep: DefaultAlwaysKeep})
+	if !listed {
+		t.Fatal("not listed")
+	}
+	if it := itemAt(t, items, task); it.Verdict != Remove || !it.Details.DeletesBranch {
+		t.Fatalf("task: %s, deletes_branch %v: want REMOVE, true", it.Verdict, it.Details.DeletesBranch)
+	}
+	if it := itemAt(t, items, long); it.Verdict != Remove || it.Details.DeletesBranch {
+		t.Fatalf("release: %s, deletes_branch %v: want REMOVE, false", it.Verdict, it.Details.DeletesBranch)
+	}
+	items, _, _ = scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{KeepBranches: true})
+	if itemAt(t, items, task).Details.DeletesBranch {
+		t.Fatal("--keep-branches: deletes_branch is true")
+	}
+	if _, _, listed := scanWorktrees(t.TempDir(), PRIndex{}, ProcessIndex{}, Options{}); listed {
+		t.Fatal("a folder that is no repository reads as listed")
 	}
 }

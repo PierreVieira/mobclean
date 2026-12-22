@@ -58,12 +58,13 @@ public struct TerminalCommandInstaller: Sendable {
         let fm = FileManager.default
         for dir in folders {
             let link = dir + "/mobclean"
-            if let dest = try? fm.destinationOfSymbolicLink(atPath: link) {
-                if dest == cli { return .linked(link) }
-                // A relative link is never ours: the app writes the whole path. Homebrew
+            if let written = try? fm.destinationOfSymbolicLink(atPath: link) {
+                if written == cli { return .linked(link) }
+                // A relative link is read from its own folder, as the system does: Homebrew
                 // links a formula's command as ../Cellar/…, which read from another folder
-                // would look dangling.
-                guard dest.hasPrefix("/") else { return .other(link) }
+                // would look dangling, and be replaced.
+                let dest = written.hasPrefix("/") ? written : URL(fileURLWithPath: dir).appendingPathComponent(written).standardizedFileURL.path
+                if dest == cli { return .linked(link) }
                 // Dangling, or into another copy of this app: ours, from before a move.
                 if !fm.fileExists(atPath: dest) || dest.hasSuffix("mobclean.app/Contents/Helpers/mobclean") { return .stale(link) }
                 return .other(link)

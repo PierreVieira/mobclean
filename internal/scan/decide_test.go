@@ -265,7 +265,14 @@ func TestAllHoldsBackPrefixedDevicesWhenARepoWasLeftOut(t *testing.T) {
 	if got := NotRepositories(opts); len(got) != 1 || got[0] != opts.Repos[1] {
 		t.Fatalf("NotRepositories = %v", got)
 	}
-	items, _ := All(ResolveRepos(opts), opts)
+	items, probs := All(ResolveRepos(opts), opts)
+	told := false
+	for _, p := range probs {
+		told = told || p.Code == ProblemRepoNotFound && p.Repo == opts.Repos[1]
+	}
+	if !told {
+		t.Fatalf("no repo_not_found problem for the folder left out: %+v", probs)
+	}
 	for _, it := range items {
 		if it.Category == CatAVD && it.Name == "MyApp_task" {
 			if it.Verdict != Review || it.ReasonCode != CodeTaskUnknown {
@@ -275,4 +282,19 @@ func TestAllHoldsBackPrefixedDevicesWhenARepoWasLeftOut(t *testing.T) {
 		}
 	}
 	t.Fatal("the emulator is not listed")
+}
+
+// A repository with no remote has no pull requests to miss: gh failing there hides no task.
+func TestARepositoryWithNoRemoteHasNoPullRequestsToMiss(t *testing.T) {
+	repo := newRepo(t)
+	if !hasRemote(repo) {
+		t.Fatal("a clone reads as having no remote")
+	}
+	mustGit(t, repo, "remote", "remove", "origin")
+	if hasRemote(repo) {
+		t.Fatal("no remote left, but hasRemote is true")
+	}
+	if !hasRemote(t.TempDir()) {
+		t.Fatal("where git can't tell, the cautious answer is true")
+	}
 }

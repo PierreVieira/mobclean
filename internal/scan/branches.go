@@ -351,12 +351,8 @@ func readBranch(repo, base string, prs PRIndex, f *BranchFacts) {
 		// Why: gh lists a PR by its head branch's name only, so one from
 		// another fork may just share it. It is this branch's when one holds
 		// the other's commits.
-		contains := func(a, b string) bool {
-			_, err := gitx.Git(repo, "merge-base", "--is-ancestor", b, a)
-			return err == nil
-		}
-		return pr.HeadRefOid == f.Head || contains(f.Head, pr.HeadRefOid) ||
-			(!f.AheadUnknown && f.Ahead > 0 && contains(pr.HeadRefOid, f.Head))
+		return pr.HeadRefOid == f.Head || isAncestor(repo, pr.HeadRefOid, f.Head) ||
+			(!f.AheadUnknown && f.Ahead > 0 && isAncestor(repo, f.Head, pr.HeadRefOid))
 	})
 	if f.PR != nil {
 		known := f.PR.HeadRefOid != "" && commitExists(repo, f.PR.HeadRefOid)

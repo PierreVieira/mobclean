@@ -28,6 +28,7 @@ public actor FixtureScanner: ScannerClient {
     /// How long each step waits, so the scanning and cleaning states can be seen.
     public nonisolated let stepDelay: Duration
     private var removedIDs: Set<String> = []
+    private var scans = 0
     private var cleanedRecords: [HistoryRecord] = []
     private var restoredRecords: [HistoryRecord] = []
     private var requestRecords: [HistoryRecord] = []
@@ -51,15 +52,19 @@ public actor FixtureScanner: ScannerClient {
         if let message = try text("scan-error.txt") {
             throw ScannerError.failed(status: 1, message: message)
         }
-        var report = try readIfPresent("scan.json").map { try ScanReport.decode($0) } ?? ScanReport(items: [])
+        // scan-2.json, when the folder has one, is what every scan after the first finds.
+        scans += 1
+        let later = scans > 1 ? try readIfPresent("scan-2.json") : nil
+        var report = try (later ?? readIfPresent("scan.json")).map { try ScanReport.decode($0) } ?? ScanReport(items: [])
         report.items.removeAll { removedIDs.contains($0.id) }
         return report
     }
 
     public func clean(ids asked: [String], options: ScanOptions, stop: ProcessInterrupt?,
                       progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> CleanResult {
-        // ID@COMMIT names a branch; the result names it by id.
-        let ids = asked.map { String($0.prefix { $0 != "@" }) }
+        // ID@COMMIT names a branch, and =VERDICT:REASON says what was approved; the
+        // result names the item by id.
+        let ids = asked.map { String($0.prefix { $0 != "@" && $0 != "=" }) }
         // clean.json scripts what fails or is skipped, by id; every other asked item
         // that the scan lists, and does not keep, is removed. Items go one at a time,
         // with the CLI's events, and a stop request ends it after the current one.

@@ -99,6 +99,12 @@ func repoRoot(dir string) (string, error) {
 	return filepath.Dir(top), nil
 }
 
+// hasRemote tells whether the repository has any remote; true when git can't tell.
+func hasRemote(repo string) bool {
+	out, err := gitx.Git(repo, "remote")
+	return err != nil || out != ""
+}
+
 // NotRepositories are the --repo folders that are in no git repository: ResolveRepos
 // leaves them out.
 func NotRepositories(opts Options) []string {
@@ -180,8 +186,22 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 		}
 	}
 	devices := withBranches(CatWorktree, CatAVD, CatSimulator)
-	// prsUnread: some repository's pull requests were not read.
-	prsUnread := false
+	// tasksUnread: why the tasks are not all known, "" when they are. The first cause
+	// found stays.
+	tasksUnread := ""
+	unread := func(why string) {
+		if tasksUnread == "" {
+			tasksUnread = why
+		}
+	}
+	if len(repos) == 0 {
+		unread("no repository was scanned")
+	}
+	for _, r := range NotRepositories(opts) {
+		unread("a --repo is not a git repository, and was not scanned")
+		probs.add(Problem{Code: ProblemRepoNotFound, Repo: r, Categories: devices,
+			Message: fmt.Sprintf("--repo %s is not a git repository: it is not scanned, and devices named after its tasks wait for review", r)})
+	}
 	if len(repos) > 0 && !gitx.HasCommand("gh") {
 		probs.add(Problem{Code: ProblemGHMissing, Categories: devices,
 			Message: "no pull requests read: gh is not installed (brew install gh, then gh auth login); squash-merged worktrees and branches show as REVIEW"})
@@ -193,7 +213,10 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 		end := rep.Phase(PhasePullRequests, repo, nil)
 		prs := loadPRs(opts.Context, repo, opts.PRLimit)
 		end(0)
-		prsUnread = prsUnread || !prs.ok
+		// Why: a repository with no remote has no pull requests to miss.
+		if !prs.ok && hasRemote(repo) {
+			unread("the pull requests could not be read")
+		}
 		switch {
 		case prs.missing:
 			// Said once above, for the whole Mac.
@@ -203,7 +226,9 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 		}
 		step(PhaseBranches, repo, func() []*Item {
 			tasks.addPRs(prs)
-			tasks.addBranches(repo)
+			if !tasks.addBranches(repo) {
+				unread("git could not list a repository's branches")
+			}
 			if opts.NoBranches {
 				return nil
 			}
@@ -215,7 +240,12 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 			return found
 		})
 		step(PhaseWorktrees, repo, func() []*Item {
-			wtItems, facts := scanWorktrees(repo, prs, procs, opts)
+			wtItems, facts, listed := scanWorktrees(repo, prs, procs, opts)
+			if !listed && !opts.stopped() {
+				unread("git could not list a repository's worktrees")
+				probs.add(Problem{Code: ProblemWorktreesFailed, Repo: repo, Categories: []Category{CatWorktree, CatAVD, CatSimulator},
+					Message: fmt.Sprintf("git could not list the worktrees of %s: none of them is listed, and devices named after its tasks wait for review", repo)})
+			}
 			for _, f := range facts {
 				tasks.addWorktree(f, verdictFor(wtItems, f.Path))
 			}
@@ -228,13 +258,7 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 		})
 		step(PhaseLeftovers, repo, func() []*Item { return scanLeftovers(repo, worktreeDirs) })
 	}
-	if len(repos) == 0 {
-		opts.tasksUnread = "no repository was scanned"
-	} else if len(NotRepositories(opts)) > 0 {
-		opts.tasksUnread = "a --repo is not a git repository, and was not scanned"
-	} else if prsUnread {
-		opts.tasksUnread = "the pull requests could not be read"
-	}
+	opts.tasksUnread = tasksUnread
 	step(PhaseEmulators, "", func() []*Item { return scanAVDs(tasks, procs, opts) })
 	now := time.Now()
 	var sims []simDevice

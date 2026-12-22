@@ -155,6 +155,44 @@ struct MainWindowModelTests {
         #expect(!asked.isEmpty && !asked.contains { $0.hasPrefix(changed.id) })
     }
 
+    /// What the user was shown goes to the command with each id, so the scan it starts
+    /// with skips an item that is another thing by then.
+    @Test func aCleanSaysWhatWasShown() async throws {
+        let stub = StubScanner()
+        await stub.set(scan: .success(try standard()))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        let safe = model.safeItems
+        await model.clean(safe)
+        let given = try #require(await stub.cleanedArguments.first)
+        #expect(Set(given) == Set(safe.map { "\($0.id)=REMOVE:\($0.reasonCode ?? "")" }))
+        #expect(await stub.cleanedIDs.first.map(Set.init) == Set(safe.map(\.id)))
+    }
+
+    @Test func aWorktreeSaysWhetherItsBranchGoesToo() throws {
+        var item = try item("wt-watch-page-drag-minimize")
+        #expect(item.deletesBranch) // a report that doesn't say: every REMOVE worktree took its branch
+        item.details?["deletes_branch"] = .bool(false)
+        #expect(!item.deletesBranch) // a branch that lives on, as the command says
+        item.details?["deletes_branch"] = .bool(true)
+        #expect(item.deletesBranch)
+        item.verdict = .review
+        #expect(!item.deletesBranch)
+        #expect(ScanProblem(code: "worktrees_failed", message: "").impact == .notChecked)
+        #expect(ScanProblem(code: "repo_not_found", message: "").impact == .moreToReview)
+    }
+
+    @Test func theFixtureScannersSecondScan() async throws {
+        let scanner = FixtureScanner(directory: Fixtures.url("confirm-changed"))
+        let first = try await scanner.scan(options: ScanOptions()) { _ in }
+        let second = try await scanner.scan(options: ScanOptions()) { _ in }
+        #expect(first.items.first { $0.id == "wt-shared-strings" }?.verdict == .remove)
+        #expect(second.items.first { $0.id == "wt-shared-strings" }?.verdict == .review)
+        // =VERDICT:REASON after an id is what was approved, not part of the id.
+        let cleaned = try await scanner.clean(ids: ["wt-reader-prefetch=REMOVE:pr_merged"], options: ScanOptions(), stop: nil) { _ in }
+        #expect(cleaned.removed.map(\.id) == ["wt-reader-prefetch"])
+    }
+
     @Test func aConfirmationOfOnlyChangedItemsCloses() async throws {
         let stub = StubScanner()
         let first = try standard()

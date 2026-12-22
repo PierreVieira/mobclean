@@ -433,8 +433,8 @@ struct TerminalCommandTests {
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: bin + "/mobclean") == cli)
     }
 
-    /// Homebrew links a formula's command with a relative path. It is not ours to replace,
-    /// whether it leads somewhere or not.
+    /// Homebrew links a formula's command with a relative path, read from the link's folder:
+    /// while it leads to a command it is another mobclean, not a stale link of ours.
     @Test func aRelativeLinkIsAnotherMobclean() throws {
         let (bin, cli) = try dirs()
         let fm = FileManager.default
@@ -448,8 +448,9 @@ struct TerminalCommandTests {
         #expect(throws: TerminalCommandError.self) { try installer.set(true, ownedLink: nil) }
         #expect(try fm.destinationOfSymbolicLink(atPath: bin + "/mobclean") == relative)
 
+        // Leading nowhere, it is in the way of nothing: it can be replaced.
         try fm.removeItem(atPath: cellar + "/mobclean")
-        #expect(installer.status() == .other(bin + "/mobclean"))
+        #expect(installer.status() == .stale(bin + "/mobclean"))
     }
 
     @Test func noWritableFolderAndNoCLI() throws {

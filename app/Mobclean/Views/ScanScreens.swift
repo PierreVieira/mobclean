@@ -188,6 +188,8 @@ extension ScanProblem {
         case "gh_missing": Text("The GitHub CLI isn’t installed")
         case "gh_unavailable": Text("GitHub couldn’t be reached")
         case "branches_failed": Text("A repository’s branches couldn’t be listed")
+        case "worktrees_failed": Text("A repository’s worktrees couldn’t be listed")
+        case "repo_not_found": Text("A project folder isn’t a git repository")
         case "simctl_failed": Text("iOS simulators weren’t checked")
         case "spotlight_off": Text("Spotlight is off for this disk")
         case "history_unreadable": Text("The history couldn’t be read")

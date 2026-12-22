@@ -15,7 +15,7 @@ remove on its own.
 | `MobcleanKitTests/` | Unit tests, with Swift Testing. |
 | `MobcleanUITests/` | End-to-end tests, with XCUITest, on fixtures. |
 | `MobcleanViewTests/` | Tests hosted in the app: plural strings, the app delegate, the logos in the asset catalog, and off-screen renders of the screens to PNG files, to compare them with the design canvas. |
-| `Fixtures/` | JSON shaped like the CLI's output (see `docs/cli-json.md`), one folder per scenario. |
+| `Fixtures/` | JSON shaped like the CLI's output (see `docs/cli-json.md`), one folder per scenario. A folder's `scan-2.json`, when it has one, is what every scan after the first finds. |
 | `scripts/app-icon.sh` | Draws the app icon, the site's logo (`AppLogo`, simplified up to 32 px), into the asset catalog. Run it again when the logo changes. |
 | `scripts/coverage-gate.sh` | Fails under 80% line coverage of `MobcleanKit`, measured with `xccov`. |
 

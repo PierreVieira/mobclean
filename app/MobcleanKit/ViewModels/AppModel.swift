@@ -322,7 +322,9 @@ public final class AppModel {
         let summary: CleanSummary
         var rescan = false
         do {
-            let r = try await scanner.clean(ids: items.map(\.cleanID), options: opts, stop: stop) { [weak self] e in
+            // What the user was shown goes with each id: the scan `clean` starts with skips
+            // an item whose verdict or reason is another one by then.
+            let r = try await scanner.clean(ids: items.map { ApprovedItem($0)?.argument ?? $0.cleanID }, options: opts, stop: stop) { [weak self] e in
                 Task { @MainActor in self?.receiveClean(e) }
             }
             summary = CleanSummary(items: items, result: r)

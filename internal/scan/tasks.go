@@ -71,16 +71,18 @@ func (t TaskIndex) addPRs(prs PRIndex) {
 }
 
 // addBranches registers local branches, which also cover tasks done in place.
-func (t TaskIndex) addBranches(repo string) {
+// It is false when git could not list them.
+func (t TaskIndex) addBranches(repo string) bool {
 	out, err := gitx.Git(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)")
 	if err != nil {
-		return
+		return false
 	}
 	for _, b := range strings.Split(out, "\n") {
 		if b != "" {
 			t.get(branchSlug(b)).Branch = true
 		}
 	}
+	return true
 }
 
 // find returns the first task one of the slugs names, longest slug first.

@@ -176,15 +176,15 @@ func lastActive(wtPath string) time.Time {
 }
 
 // scanWorktrees reports every linked worktree of repo.
-func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) ([]*Item, []WorktreeFacts) {
+// listed is false when git could not list them: none is reported then, and nothing of
+// their tasks is known.
+func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (items []*Item, facts []WorktreeFacts, listed bool) {
 	out, err := gitx.Git(repo, "worktree", "list", "--porcelain")
 	if err != nil {
-		return nil, nil
+		return nil, nil, false
 	}
 	base := baseRef(repo)
 	rules := keepRules(opts.AlwaysKeep)
-	var items []*Item
-	var facts []WorktreeFacts
 	for _, wt := range parseWorktrees(out) {
 		if opts.stopped() {
 			break
@@ -229,28 +229,28 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		}
 		if f.PR != nil && f.PR.State == "MERGED" && f.Head != f.PR.HeadRefOid {
 			// Why: a merged PR is this worktree's only when its commits are the PR's.
-			// With none of its own, its tip is only in the default branch: the name may
-			// have been used again for work that starts now. Commits in neither the PR
-			// nor the default branch are other work under that name, pushed or not. And
-			// when the PR's last commit is not in this repository, nothing can be told.
 			switch {
-			case !f.AheadUnknown && f.Ahead == 0:
-				f.PR = nil
-			case f.AheadUnknown || !commitExists(repo, f.PR.HeadRefOid):
+			case f.AheadUnknown || f.Ahead == 0 || !commitExists(repo, f.PR.HeadRefOid):
+				// With no commit of its own, its tip is only in the default branch: the
+				// name may have been used again for work that starts now. And when the
+				// PR's last commit is not in this repository, nothing can be told.
 				f.PR = nil
 			default:
-				if n, err := gitx.Git(wt.Path, "rev-list", "--count", "HEAD", "--not", f.PR.HeadRefOid, base); err != nil || atoiOr0(n) > 0 {
-					f.PR = nil
+				// A squash-merged branch is usually deleted from the remote, so its own
+				// commits look unpushed; only commits beyond the PR's head are at risk.
+				if n, err := gitx.Git(wt.Path, "rev-list", "--count", "HEAD", "--not", f.PR.HeadRefOid, "--remotes"); err == nil {
+					f.AfterPR = atoiOr0(n)
+				} else {
+					f.AfterPR = f.Unpushed
 				}
-			}
-		}
-		if f.PR != nil && f.PR.State == "MERGED" && f.Head != f.PR.HeadRefOid {
-			// Why: a squash-merged branch is usually deleted from the remote, so its own
-			// commits look unpushed; only commits beyond the PR's head are really at risk.
-			if n, err := gitx.Git(wt.Path, "rev-list", "--count", "HEAD", "--not", f.PR.HeadRefOid, "--remotes"); err == nil {
-				f.AfterPR = atoiOr0(n)
-			} else {
-				f.AfterPR = f.Unpushed
+				// Commits after the PR that were never pushed keep it: they are what the
+				// user is told about. Pushed ones that are in neither the PR nor the
+				// default branch are other work under a name used again.
+				if f.AfterPR == 0 {
+					if n, err := gitx.Git(wt.Path, "rev-list", "--count", "HEAD", "--not", f.PR.HeadRefOid, base); err != nil || atoiOr0(n) > 0 {
+						f.PR = nil
+					}
+				}
 			}
 		}
 		f.InUseBy = procs.inside(wt.Path)
@@ -261,7 +261,7 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		// Why: what a scan saw can be minutes old by the time the item goes, so only what
 		// can't be read again is kept from it: whether it was judged safe, and whether git
 		// could count its changes at all.
-		judgedSafe, statusUnreadable := verdict == Remove, f.DirtyUnknown
+		judgedSafe := verdict == Remove
 		// Why: like a finished task, a worktree whose work is merged takes its branch
 		// with it; a REVIEW one keeps it, since the branch is where its commits live.
 		deleteBranch := verdict == Remove && wt.Branch != "" && !opts.KeepBranches && !longLived
@@ -270,8 +270,11 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 			Verdict: verdict, ReasonCode: code, Reason: reason,
 			Details: worktreeDetails(f), taskKey: wt.Path, repo: repo, head: wt.Head,
 		}
+		if deleteBranch {
+			it.Details.DeletesBranch = true
+		}
 		it.remove = func() error {
-			ref, err := removeWorktree(repo, wt, judgedSafe, statusUnreadable)
+			ref, err := removeWorktree(repo, wt, judgedSafe)
 			it.BackupRef = ref
 			if err != nil {
 				return err
@@ -285,7 +288,7 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		}
 		items = append(items, it)
 	}
-	return items, facts
+	return items, facts, true
 }
 
 // isAncestor tells whether commit a is b or one of its ancestors.
@@ -297,26 +300,41 @@ func isAncestor(repo, a, b string) bool {
 	return err == nil
 }
 
-// maxIgnoredBackup is the largest git-ignored file a backup keeps. Why: the ignored
-// files worth keeping are small (.env, local.properties, a keystore); what fills the
-// disk is ignored too, and saving it would undo the cleaning.
-const maxIgnoredBackup = 1 << 20
+// What a backup keeps of the files git ignores. Why: the ones worth keeping are few
+// and small (.env, local.properties, a keystore); what fills the disk is ignored too,
+// and saving it would undo the cleaning. A repository that ignores *.o beside its
+// sources has thousands of them.
+const (
+	maxIgnoredBackup      = 1 << 20 // one file
+	maxIgnoredBackupTotal = 8 << 20 // all of them
+	maxIgnoredBackupFiles = 200
+)
 
 // removeWorktree deletes a worktree as it is now, not as the scan saw it. Uncommitted
 // work, and the small files git ignores, are first saved as a commit under
 // refs/mobclean/, so `mobclean restore` brings them back. It refuses a worktree whose
-// commit moved since the scan, and one judged safe that has uncommitted work now: what
-// the user agreed to remove is no longer what is there. It returns the backup ref, ""
-// when there was nothing to save.
-func removeWorktree(repo string, wt Worktree, judgedSafe, statusUnreadable bool) (ref string, err error) {
+// commit moved since the scan, one locked since, one whose changes git can't read, and
+// one judged safe that has uncommitted work now: what the user agreed to remove is no
+// longer what is there, or can't be saved. It returns the backup ref, "" when there was
+// nothing to save.
+func removeWorktree(repo string, wt Worktree, judgedSafe bool) (ref string, err error) {
 	if head, err := gitx.Git(wt.Path, "rev-parse", "HEAD"); err == nil && wt.Head != "" && strings.TrimSpace(head) != wt.Head {
 		return "", errors.New("it has a new commit since the scan; scan again")
 	}
+	// Before the backup, so a removal git would refuse leaves no copy behind.
+	if out, err := gitx.Git(repo, "worktree", "list", "--porcelain"); err == nil {
+		for _, now := range parseWorktrees(out) {
+			if now.Path == wt.Path && now.Locked {
+				return "", errors.New("it was locked since the scan (git worktree unlock)")
+			}
+		}
+	}
 	dirty, ignored, err := worktreeChanges(wt.Path)
 	switch {
-	case err != nil && !statusUnreadable:
-		return "", fmt.Errorf("reading its uncommitted work: %s", firstLine(err))
-	case err == nil && dirty && judgedSafe:
+	case err != nil:
+		// Why: with no status there is no telling what a backup would miss.
+		return "", fmt.Errorf("git can't read its uncommitted work, so it can't be saved first (%s); remove it yourself with git worktree remove --force", firstLine(err))
+	case dirty && judgedSafe:
 		return "", errors.New("it has uncommitted work since the scan; scan again")
 	}
 	if dirty || len(ignored) > 0 {
@@ -325,14 +343,9 @@ func removeWorktree(repo string, wt Worktree, judgedSafe, statusUnreadable bool)
 		}
 	}
 	// One --force: it removes a worktree with changes, which are saved by now, and
-	// leaves one locked since the scan.
+	// leaves one locked meanwhile. The copy stays when it fails: git may have deleted
+	// part of the folder before it stopped.
 	if _, err := gitx.GitShielded(repo, "worktree", "remove", "--force", wt.Path); err != nil {
-		if _, gone := os.Stat(wt.Path); ref != "" && gone == nil {
-			// It is all still there, and no history record would name the copy.
-			if _, del := gitx.GitShielded(repo, "update-ref", "-d", ref); del == nil {
-				ref = ""
-			}
-		}
 		return ref, err
 	}
 	_, err = gitx.GitShielded(repo, "worktree", "prune")
@@ -340,26 +353,34 @@ func removeWorktree(repo string, wt Worktree, judgedSafe, statusUnreadable bool)
 }
 
 // worktreeChanges reads, now, whether a worktree has uncommitted work, and which of
-// the files git ignores are small enough to save. A whole ignored folder (build/,
-// node_modules/) is listed by git as one entry and is never saved.
+// the files git ignores are small and few enough to save. A whole ignored folder
+// (build/, node_modules/) is listed by git as one entry and is never saved.
 func worktreeChanges(path string) (dirty bool, ignored []string, err error) {
 	// Why v2: every entry starts with its kind ("1", "2", "u", "?", "!"), never with a
 	// space, so gitx trimming the output loses nothing. The short format starts an
-	// unstaged change with a space.
-	out, err := gitx.Git(path, "status", "--porcelain=v2", "-z", "--ignored")
+	// unstaged change with a space. The two modes are named because the user's
+	// status.showUntrackedFiles changes them: "all" lists every file inside an ignored
+	// folder, and "no" hides untracked files, which would then be deleted unsaved.
+	out, err := gitx.Git(path, "status", "--porcelain=v2", "-z", "--untracked-files=normal", "--ignored=traditional")
 	if err != nil {
 		return false, nil, err
 	}
+	var total int64
 	entries := strings.Split(out, "\x00")
 	for i := 0; i < len(entries); i++ {
 		e := entries[i]
 		switch {
-		case e == "":
+		case e == "", strings.HasPrefix(e, "# "):
+			// A header, which status.showStash and others turn on.
 		case strings.HasPrefix(e, "! "):
 			name := e[2:]
-			if st, err := os.Lstat(filepath.Join(path, name)); err == nil && st.Mode().IsRegular() && st.Size() <= maxIgnoredBackup {
-				ignored = append(ignored, name)
+			st, err := os.Lstat(filepath.Join(path, name))
+			if err != nil || !st.Mode().IsRegular() || st.Size() > maxIgnoredBackup ||
+				len(ignored) >= maxIgnoredBackupFiles || total+st.Size() > maxIgnoredBackupTotal {
+				continue
 			}
+			total += st.Size()
+			ignored = append(ignored, name)
 		case strings.HasPrefix(e, "2 "):
 			dirty = true
 			i++ // the name it was renamed or copied from
@@ -385,7 +406,19 @@ func backupWorktree(wt Worktree, ignored []string) (string, error) {
 		return "", err
 	}
 	if len(ignored) > 0 {
-		if _, err := gitx.RunShielded(wt.Path, env, "git", append([]string{"add", "-f", "--"}, ignored...)...); err != nil {
+		// From a file, as names: an argument list has a limit, and a name can hold what
+		// a pathspec reads as a pattern ("*.cfg", "data[1].env", a leading ":").
+		list, err := os.CreateTemp("", "mobclean-ignored-*")
+		if err != nil {
+			return "", err
+		}
+		defer os.Remove(list.Name())
+		_, werr := list.WriteString(strings.Join(ignored, "\x00") + "\x00")
+		if cerr := list.Close(); werr != nil || cerr != nil {
+			return "", errors.Join(werr, cerr)
+		}
+		if _, err := gitx.RunShielded(wt.Path, env, "git", "--literal-pathspecs", "add", "-f",
+			"--pathspec-from-file="+list.Name(), "--pathspec-file-nul"); err != nil {
 			return "", err
 		}
 	}
