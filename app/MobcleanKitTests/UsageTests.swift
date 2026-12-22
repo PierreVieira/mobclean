@@ -38,6 +38,9 @@ struct UsageTests {
         onboarding.usage = usage
         onboarding.finish()
         #expect(sink.names == ["onboarding_finished"])
+        // Open again later, it is no new user.
+        onboarding.finish()
+        #expect(sink.names == ["onboarding_finished"])
     }
 
     @Test func turningItOffForgetsOnceAndStops() {
@@ -143,6 +146,16 @@ struct UsageTests {
         let event = try #require(try JSONSerialization.jsonObject(with: Data(seen[0].utf8)) as? [String: Any])
         #expect(event["name"] as? String == "agent_connected")
         #expect(event["params"] as? [String: String] == ["agent": "codex"])
+    }
+
+    @Test func turningItOffAlwaysReachesAHelper() async throws {
+        let (helper, out) = try fakeHelper(#"while read -r line; do echo "$line" >> "$out"; done"#)
+        for _ in 0..<6 {
+            helper.send(.agentConnected("codex"))
+            helper.forget()
+        }
+        try await eventually { self.lines(out).filter { $0.contains("forget") }.count == 6 }
+        #expect(lines(out).count == 12)
     }
 
     @Test func aHelperThatDiesDoesNotTakeTheAppAlong() async throws {

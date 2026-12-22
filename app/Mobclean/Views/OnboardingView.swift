@@ -131,11 +131,11 @@ private struct WelcomeStep: View {
 
 /// What going on means: the texts it accepts, and the usage data mobclean sends from then on.
 struct AgreementNote: View {
-    @Environment(AppEnvironment.self) private var app
+    @Environment(LegalModel.self) private var legal
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        let open = OpenLegalText(model: app.legal, openWindow: openWindow)
+        let open = OpenLegalText(model: legal, openWindow: openWindow)
         VStack(spacing: 6) {
             Text("By continuing, you agree to the Terms of Use and the Privacy Policy. mobclean shares usage data, such as how many scans and cleans you run, never names, paths or code. You can turn it off in Settings > General.")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)

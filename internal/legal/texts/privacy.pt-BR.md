@@ -18,7 +18,7 @@ O mobclean é uma ferramenta gratuita e de código aberto feita pela **PI Softwa
 
 ## O que fica no seu Mac {#mac}
 
-Para achar o que pode sair, o mobclean lê as suas pastas de projetos, worktrees do git, emuladores, simuladores, caches de build e a lista de processos em execução. O resultado fica no seu Mac, e o que ele salva também. A única exceção é o que lê um [agente de IA que você deixar usar o mobclean](/privacy#agents).
+Para achar o que pode sair, o mobclean lê as suas pastas de projetos, worktrees do git, emuladores, simuladores, caches de build e a lista de processos em execução. O resultado fica no seu Mac, e o que ele salva também. As exceções são as contagens dos [dados de uso](/privacy#usage) do app, que você pode desligar, e o que lê um [agente de IA que você deixar usar o mobclean](/privacy#agents).
 
 O mobclean salva:
 

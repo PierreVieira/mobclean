@@ -18,7 +18,7 @@ mobclean is a free, open source tool by **PI Software LTDA** (Quartel Enterprise
 
 ## What stays on your Mac {#mac}
 
-To find what can go, mobclean reads your project folders, git worktrees, emulators, simulators, build caches and the list of running processes. The results stay on your Mac, and so does what it saves. The one exception is what an [AI agent you let use mobclean](/privacy#agents) reads.
+To find what can go, mobclean reads your project folders, git worktrees, emulators, simulators, build caches and the list of running processes. The results stay on your Mac, and so does what it saves. The exceptions are the counts in the app's [usage data](/privacy#usage), which you can turn off, and what an [AI agent you let use mobclean](/privacy#agents) reads.
 
 mobclean saves:
 

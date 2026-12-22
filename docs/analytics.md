@@ -27,7 +27,10 @@ sandboxed: its data is in `~/Library/Containers/io.github.pierrevieira.mobclean.
 the one part of mobclean that isn't open source, can't read the user's files.
 
 - `UsageHelper` starts it with the first event and writes it one line of JSON per event. It ends when
-  the app does.
+  the app does. The SDK sends in batches, so what was logged just before that is kept, and goes at the next
+  launch, whose `app_launched` starts the helper again.
+- Asked to forget, a running helper resets the SDK. One started only for that deletes the SDK's files without
+  starting it, since the SDK would start collecting as it did the last time.
 - It is an app, with no window and no Dock icon, and not an XPC service: in our tests the SDK never sent from one.
 - The SDK logs `SecItemAdd (-34018)`: it wants a Keychain group to keep a Firebase installation id, which
   needs a provisioning profile. Analytics works without it.
@@ -47,7 +50,7 @@ version, the Mac's model and the language. Google works out the approximate plac
 | Event | When | Parameters |
 | --- | --- | --- |
 | `app_launched` | The app opens, onboarding done | `opened_for_agent`: `yes`, `no`; `scans`: `daily`, `weekly`, `manual` |
-| `onboarding_finished` | The last step of onboarding | `github`: `cli`, `browser`, `none`; `folders`: how many |
+| `onboarding_finished` | The last step of onboarding, the first time | `github`: `cli`, `browser`, `none`; `folders`: how many |
 | `scan_finished` | A scan ends, started by the user or in the background | `safe_items`, `problems`, `seconds`: numbers; `safe_size`: a range |
 | `scan_failed` | A scan can't run | `reason`: `command_missing`, `other` |
 | `clean_finished` | A clean ends | `by`: `user`, `agent`; `kind`: `items`, `branches`; `removed`, `failed`, `skipped`: numbers; `freed_size`: a range; `stopped`: `yes`, `no` |

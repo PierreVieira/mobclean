@@ -16,7 +16,8 @@ public final class UsageHelper: UsageSink, @unchecked Sendable {
     private var process: Process?
     private var pipe: Pipe?
     /// A helper that keeps dying isn't started forever.
-    private var startsLeft = 3
+    private var startsLeft = maxStarts
+    private static let maxStarts = 3
 
     /// The helper inside this app; nil in a build without the Firebase project's settings,
     /// which has nowhere to send to.
@@ -38,6 +39,8 @@ public final class UsageHelper: UsageSink, @unchecked Sendable {
 
     public func forget() {
         queue.async {
+            // Turning it off must always work, however many helpers were started before.
+            self.startsLeft = Self.maxStarts
             self.write(Data(#"{"forget":true}"#.utf8))
             // It ends when its input does; the next event starts another.
             self.close()

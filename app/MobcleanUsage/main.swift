@@ -13,21 +13,45 @@ func waitForOthers() {
     if fd >= 0 { flock(fd, LOCK_EX) }
 }
 
-/// Info.plist keeps collection off until this, so forgetting collects nothing first.
-@MainActor func handle(_ line: String) {
-    guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return }
-    if object["forget"] as? Bool == true {
-        Analytics.setAnalyticsCollectionEnabled(false)
-        Analytics.resetAnalyticsData()
-    } else if let name = object["name"] as? String {
-        Analytics.setAnalyticsCollectionEnabled(true)
-        Analytics.logEvent(name, parameters: object["params"] as? [String: Any])
+/// Asked to forget before anything else, it doesn't even start the SDK, which would begin as it
+/// ended the last time: collecting. Everything the SDK keeps is in this program's container.
+func erase() {
+    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    try? FileManager.default.removeItem(at: support.appendingPathComponent("Google"))
+    if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+}
+
+enum Line {
+    case forget
+    case event(String, [String: Any]?)
+
+    init?(_ line: String) {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return nil }
+        if object["forget"] as? Bool == true { self = .forget }
+        else if let name = object["name"] as? String { self = .event(name, object["params"] as? [String: Any]) }
+        else { return nil }
     }
 }
 
-guard Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil else { exit(0) }
+@MainActor func handle(_ line: String) {
+    switch Line(line) {
+    case .forget:
+        Analytics.setAnalyticsCollectionEnabled(false)
+        Analytics.resetAnalyticsData()
+    case .event(let name, let params):
+        Analytics.logEvent(name, parameters: params)
+    case nil: break
+    }
+}
+
+guard Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil,
+      let first = readLine() else { exit(0) }
 waitForOthers()
+if case .forget = Line(first) { erase(); exit(0) }
 FirebaseApp.configure()
+// Off in Info.plist, and off since the last time it was asked to forget.
+Analytics.setAnalyticsCollectionEnabled(true)
+handle(first)
 Thread.detachNewThread {
     while let line = readLine() {
         DispatchQueue.main.async { handle(line) }

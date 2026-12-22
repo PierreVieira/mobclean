@@ -136,6 +136,7 @@ struct RootView: View {
                     app.showsOnboardingAgain = false
                     model.startScan()
                 }
+                .environment(app.legal)
             }
         }
         // Over onboarding too, which can be open again. It waits for the sheets of the main

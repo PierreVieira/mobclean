@@ -176,10 +176,11 @@ public final class AppModel {
             report = adjusted
             checked = Set(adjusted.items.filter { $0.verdict == .remove && !unticked.contains($0.id) }.map(\.id))
             focused = [:]
-            lastScanDuration = .seconds(Date().timeIntervalSince(start))
+            let seconds = Date().timeIntervalSince(start)
+            lastScanDuration = .seconds(seconds)
             scanState = .finished(adjusted)
             scanJustFinished = true
-            if let summary { usage?.track(.scanFinished(summary, problems: adjusted.problems.count, seconds: Int(Date().timeIntervalSince(start)))) }
+            if let summary { usage?.track(.scanFinished(summary, problems: adjusted.problems.count, seconds: Int(seconds))) }
             onScanFinished?(adjusted)
             problemsDismissed = false
         } catch {
