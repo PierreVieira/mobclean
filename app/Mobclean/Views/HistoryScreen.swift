@@ -156,7 +156,7 @@ private struct GroupRow: View {
                     Text(title).fontWeight(group.backups.isEmpty && group.devices.isEmpty && !group.isBranches && group.agent == nil ? .regular : .semibold)
                     if let agent = group.agent {
                         HStack(spacing: 4) {
-                            if let logo = AgentMark.logo(id: agent) { BrandMark(name: logo, size: 11) }
+                            if let logo = AgentConnection(id: agent, name: "").logo { BrandMark(name: logo, size: 11) }
                             Text(verbatim: AgentHistoryText.approval(group.request, count: group.removed.count, agent: AgentHistoryText.name(agent, app?.agents?.store)))
                                 .accessibilityIdentifier("history.agent.\(agent)")
                         }

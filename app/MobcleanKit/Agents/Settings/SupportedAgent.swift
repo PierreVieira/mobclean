@@ -21,6 +21,15 @@ public enum SupportedAgent: String, CaseIterable, Sendable, Identifiable {
 
     var connection: AgentConnection { AgentConnection(id: id, name: name) }
 
+    /// Its maker's logo, in the app's asset catalog.
+    public var logo: String {
+        switch self {
+        case .claudeCode, .claudeDesktop: "ClaudeMark"
+        case .codex: "OpenAIMark"
+        case .antigravity: "AntigravityMark"
+        }
+    }
+
     /// From the home folder, as each vendor documents it:
     /// - https://code.claude.com/docs/en/mcp (user scope)
     /// - https://learn.chatgpt.com/docs/extend/mcp (shared by the ChatGPT app, the CLI and the IDE extension)
@@ -84,4 +93,14 @@ public enum HelperPath: Hashable, Sendable {
     }
 
     public var path: String? { if case .usable(let p) = self { p } else { nil } }
+}
+
+extension AgentConnection {
+    /// The logo that labels the connection where mobclean lists what was set up, by its id: an
+    /// agent mobclean sets up itself, or Grok, which the user sets up by hand with an id they
+    /// write in mobclean ("grok", "grok-build"). Any other has none. Whoever starts the server
+    /// claims the id, so a request to approve never shows it.
+    public var logo: String? {
+        SupportedAgent(rawValue: id)?.logo ?? (id == "grok" || id.hasPrefix("grok-") ? "GrokMark" : nil)
+    }
 }

@@ -14,7 +14,7 @@ remove on its own.
 | `Mobclean/` | The app: SwiftUI views and assets. |
 | `MobcleanKitTests/` | Unit tests, with Swift Testing. |
 | `MobcleanUITests/` | End-to-end tests, with XCUITest, on fixtures. |
-| `MobcleanViewTests/` | Tests hosted in the app: plural strings, the app delegate, and off-screen renders of the screens to PNG files, to compare them with the design canvas. |
+| `MobcleanViewTests/` | Tests hosted in the app: plural strings, the app delegate, the logos in the asset catalog, and off-screen renders of the screens to PNG files, to compare them with the design canvas. |
 | `Fixtures/` | JSON shaped like the CLI's output (see `docs/cli-json.md`), one folder per scenario. |
 | `scripts/app-icon.sh` | Draws the app icon, the site's logo (`AppLogo`, simplified up to 32 px), into the asset catalog. Run it again when the logo changes. |
 | `scripts/coverage-gate.sh` | Fails under 80% line coverage of `MobcleanKit`, measured with `xccov`. |
@@ -43,7 +43,7 @@ scripts/coverage-gate.sh build/unit.xcresult 80
 
 The tests that open the app have a scheme of their own, `MobcleanE2E`, which CI runs on every pull
 request: the end-to-end tests (`MobcleanUITests`, on `Fixtures/`), which take over the mouse and the
-keyboard, and the ones hosted in the app (`MobcleanViewTests`: plural strings and the app delegate).
+keyboard, and the ones hosted in the app (`MobcleanViewTests`: plural strings, the app delegate and the logos in the asset catalog).
 Testing the `Mobclean` scheme runs only `MobcleanKitTests`, so a broken plural or app delegate shows
 up in CI, not there. To run some of them locally, name them:
 

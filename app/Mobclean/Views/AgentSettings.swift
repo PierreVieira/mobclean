@@ -239,7 +239,7 @@ private struct AgentRow: View {
     var body: some View {
         let name = row.connection.displayName
         HStack(spacing: 10) {
-            AgentMark(agent: row.connection)
+            AgentMark(agent: row.connection, showsLogo: true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name).fontWeight(.semibold)
                 Text(verbatim: AgentSettingsText.detail(row)).font(.caption).foregroundStyle(.secondary)

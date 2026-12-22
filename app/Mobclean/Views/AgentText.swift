@@ -270,13 +270,16 @@ enum AgentHistoryText {
     }
 }
 
-/// The agent's mark: the initials of the connection's name.
+/// The agent's mark: the initials of the connection's name. Where mobclean lists what was set
+/// up, `showsLogo` puts its maker's logo there instead. A request to approve keeps the initials:
+/// mobclean can't verify who is asking, and a logo would vouch for it.
 struct AgentMark: View {
     let agent: AgentConnection
+    var showsLogo = false
 
     var body: some View {
         Group {
-            if let logo = Self.logo(id: agent.id) {
+            if showsLogo, let logo = agent.logo {
                 Image(logo).resizable().scaledToFit().frame(width: 18, height: 18)
             } else {
                 Text(verbatim: initials).font(.caption.bold())
@@ -285,18 +288,6 @@ struct AgentMark: View {
         .frame(width: 30, height: 30)
         .background(.quaternary, in: .rect(cornerRadius: 9))
         .accessibilityHidden(true)
-    }
-
-    /// The maker's logo, by the connection's id: the agents mobclean sets up itself, and Grok,
-    /// which the user sets up by hand with an id they write in mobclean ("grok", "grok-build").
-    /// Any other set up by hand keeps its initials.
-    static func logo(id: String) -> String? {
-        switch SupportedAgent(rawValue: id) {
-        case .claudeCode, .claudeDesktop: "ClaudeMark"
-        case .codex: "OpenAIMark"
-        case .antigravity: "AntigravityMark"
-        case nil: id == "grok" || id.hasPrefix("grok-") ? "GrokMark" : nil
-        }
     }
 
     private var initials: String {

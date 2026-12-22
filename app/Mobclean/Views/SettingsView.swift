@@ -12,7 +12,7 @@ struct SettingsView: View {
         TabView(selection: $pane) {
             Tab("General", systemImage: "gearshape", value: .general) { GeneralPane() }
             Tab("Projects", systemImage: "folder", value: .projects) { ProjectsPane() }
-            Tab("GitHub", image: "GitHubMark", value: .gitHub) { GitHubPane() }
+            Tab("GitHub", image: "GitHubTab", value: .gitHub) { GitHubPane() }
             Tab("Agents", systemImage: "powerplug", value: .agents) { AgentsPane() }
             Tab("Notifications", systemImage: "bell", value: .notifications) { NotificationsPane() }
             Tab("Advanced", systemImage: "slider.horizontal.3", value: .advanced) { AdvancedPane() }
