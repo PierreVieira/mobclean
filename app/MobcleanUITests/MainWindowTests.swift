@@ -104,15 +104,15 @@ final class MainWindowTests: XCTestCase {
         defer { app.terminate() }
         el(app, "overview.clean").waitToAppear(timeout: 20).click()
         el(app, "sheet.remove").waitToAppear()
-        XCTAssertTrue(app.shows("Remove 7 items?"))
+        XCTAssertTrue(app.shows("Remove 8 items?"))
         XCTAssertTrue(app.shows("shared-strings"))
 
         // The menu bar's scan works while the sheet is open.
         app.statusItems.firstMatch.waitToAppear().click()
         el(app, "menubar.scan").waitToAppear().click()
-        let fewer = app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", "Remove 6 items?", "Remove 6 items?")).firstMatch
+        let fewer = app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", "Remove 7 items?", "Remove 7 items?")).firstMatch
         fewer.waitToAppear(timeout: 30)
-        XCTAssertFalse(app.shows("Remove 7 items?"))
+        XCTAssertFalse(app.shows("Remove 8 items?"))
     }
 
     @MainActor
