@@ -458,13 +458,18 @@ public final class AppModel {
     func stillAsShown(_ items: [Item]) -> [Item] {
         let listed = Dictionary((report?.items ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return items.compactMap { shown in
-            guard let now = listed[shown.id], now.verdict == shown.verdict, now.reasonCode == shown.reasonCode else { return nil }
+            // cleanID: a branch that moved is at a commit the user was not shown.
+            guard let now = listed[shown.id], now.verdict == shown.verdict, now.reasonCode == shown.reasonCode,
+                  now.cleanID == shown.cleanID else { return nil }
             return now
         }
     }
 
     /// Tries again an item a clean could not remove, if it is still what that clean was asked.
     public func retryClean(_ item: Item) { startClean(stillAsShown([item])) }
+
+    /// Whether trying it again would do anything: a newer scan may have changed or dropped it.
+    public func canRetry(_ item: Item) -> Bool { canClean && !stillAsShown([item]).cleanable.isEmpty }
 
     /// What the confirmation sheet shows.
     public var confirmation: CleanConfirmation? {

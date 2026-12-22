@@ -162,6 +162,8 @@ import Testing
         while await !scanner.isHolding { await Task.yield() }
         connected = false
         model.cancel(agent: claude.id)
+        // Connected again before the item ends: the request stays canceled.
+        connected = true
         // Told once more, as turning the setting off right after would: still one stop.
         model.stopAfterCurrentItem(id)
         await scanner.release()

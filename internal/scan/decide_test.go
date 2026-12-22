@@ -247,3 +247,32 @@ func TestARecreatedDeviceThatRunsIsNotRemovable(t *testing.T) {
 		t.Fatalf("skipped %+v, want the running one, as kept", skipped)
 	}
 }
+
+// One good --repo beside a mistyped one: the devices of the one left out look done too.
+func TestAllHoldsBackPrefixedDevicesWhenARepoWasLeftOut(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("ANDROID_AVD_HOME", dir)
+	t.Setenv("MOBCLEAN_HOME", t.TempDir())
+	avd := filepath.Join(dir, "MyApp_task.avd")
+	if err := os.MkdirAll(avd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "MyApp_task.ini"), "path="+avd+"\n")
+	repo := newRepo(t)
+	opts := DefaultOptions()
+	opts.NoFetch, opts.DevicePrefixes = true, []string{"MyApp_"}
+	opts.Repos = []string{repo, filepath.Join(t.TempDir(), "typo")}
+	if got := NotRepositories(opts); len(got) != 1 || got[0] != opts.Repos[1] {
+		t.Fatalf("NotRepositories = %v", got)
+	}
+	items, _ := All(ResolveRepos(opts), opts)
+	for _, it := range items {
+		if it.Category == CatAVD && it.Name == "MyApp_task" {
+			if it.Verdict != Review || it.ReasonCode != CodeTaskUnknown {
+				t.Fatalf("got %s %s (%s), want REVIEW task_unknown", it.Verdict, it.ReasonCode, it.Reason)
+			}
+			return
+		}
+	}
+	t.Fatal("the emulator is not listed")
+}

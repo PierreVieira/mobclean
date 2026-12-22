@@ -173,6 +173,25 @@ struct MainWindowModelTests {
         #expect(await stub.cleanedIDs.isEmpty)
     }
 
+    /// A branch that moved keeps its verdict, but is at a commit the user was not shown.
+    @Test func aConfirmationDropsABranchThatMoved() async throws {
+        let stub = StubScanner()
+        let first = try ScanReport.decode(Fixtures.data("branches", "scan.json"))
+        await stub.set(scan: .success(first))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        let branch = try #require(first.items.first { $0.isBranch && $0.facts.head != nil && [$0].cleanable.count == 1 })
+        model.requestCleanConfirmation(of: [branch])
+        #expect(model.confirmation?.items.map(\.id) == [branch.id])
+        var second = first
+        let i = try #require(second.items.firstIndex { $0.id == branch.id })
+        second.items[i].details?["head"] = .string("ffffffffffffffffffffffffffffffffffffffff")
+        #expect(second.items[i].cleanID != branch.cleanID)
+        await stub.set(scan: .success(second))
+        await model.scan()
+        #expect(model.confirmation == nil && !model.showsCleanSheet)
+    }
+
     @Test func tryAgainLeavesAnItemThatChanged() async throws {
         let stub = StubScanner()
         let first = try standard()
@@ -185,6 +204,8 @@ struct MainWindowModelTests {
         second.items[i].verdict = .review
         await stub.set(scan: .success(second))
         await model.scan()
+        #expect(!model.canRetry(item))
+        #expect(try model.canRetry(#require(model.safeItems.first)))
         model.retryClean(item)
         #expect(model.cleanState == .idle)
         #expect(await stub.cleanedIDs.isEmpty)

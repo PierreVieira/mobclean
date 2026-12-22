@@ -85,6 +85,9 @@ public struct AgentRequest: Identifiable, Hashable, Sendable {
     public internal(set) var isWithoutAsking = false
     /// The user denied it meanwhile: nobody is asked about the rest.
     var isDenied = false
+    /// Its agent was disconnected while it went without asking: it ends canceled, even if
+    /// the agent is connected again by then.
+    var isCanceled = false
     /// The items asked for as the app's scan found them, kept ones included, in the
     /// order they were asked for. Empty until the check ends.
     public internal(set) var items: [Item] = []

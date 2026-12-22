@@ -217,10 +217,8 @@ func main() {
 		signal.Ignore(syscall.SIGPIPE)
 	}
 	repos := scan.ResolveRepos(opts)
-	for _, r := range opts.Repos {
-		if len(scan.ResolveRepos(scan.Options{Repos: []string{r}})) == 0 {
-			fmt.Fprintf(os.Stderr, "note: --repo %s is not a git repository: it is not scanned\n", r)
-		}
+	for _, r := range scan.NotRepositories(opts) {
+		fmt.Fprintf(os.Stderr, "note: --repo %s is not a git repository: it is not scanned\n", r)
 	}
 	items, problems := scan.All(repos, opts)
 	for _, p := range problems {

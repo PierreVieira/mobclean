@@ -221,15 +221,27 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 				// Why: gh lists a PR by its head branch's name only, so one from another
 				// fork may just share it. It is this worktree's when one holds the other's
 				// commits.
-				return pr.HeadRefOid == wt.Head || isAncestor(repo, pr.HeadRefOid, wt.Head) || isAncestor(repo, wt.Head, pr.HeadRefOid)
+				// A worktree with no commits of its own holds, and is held by, any PR that
+				// starts at the default branch: that relates nothing.
+				own := !f.AheadUnknown && f.Ahead > 0
+				return pr.HeadRefOid == wt.Head || own && (isAncestor(repo, pr.HeadRefOid, wt.Head) || isAncestor(repo, wt.Head, pr.HeadRefOid))
 			})
 		}
-		if f.PR != nil && f.PR.State == "MERGED" && f.Head != f.PR.HeadRefOid && base != "HEAD" {
-			// Why: commits that are in neither the PR nor the default branch are other
-			// work under a name used again. Pushed or not, the merged PR says nothing
-			// about them.
-			if n, err := gitx.Git(wt.Path, "rev-list", "--count", "HEAD", "--not", f.PR.HeadRefOid, base); err == nil && atoiOr0(n) > 0 {
+		if f.PR != nil && f.PR.State == "MERGED" && f.Head != f.PR.HeadRefOid {
+			// Why: a merged PR is this worktree's only when its commits are the PR's.
+			// With none of its own, its tip is only in the default branch: the name may
+			// have been used again for work that starts now. Commits in neither the PR
+			// nor the default branch are other work under that name, pushed or not. And
+			// when the PR's last commit is not in this repository, nothing can be told.
+			switch {
+			case !f.AheadUnknown && f.Ahead == 0:
 				f.PR = nil
+			case f.AheadUnknown || !commitExists(repo, f.PR.HeadRefOid):
+				f.PR = nil
+			default:
+				if n, err := gitx.Git(wt.Path, "rev-list", "--count", "HEAD", "--not", f.PR.HeadRefOid, base); err != nil || atoiOr0(n) > 0 {
+					f.PR = nil
+				}
 			}
 		}
 		if f.PR != nil && f.PR.State == "MERGED" && f.Head != f.PR.HeadRefOid {
@@ -315,6 +327,12 @@ func removeWorktree(repo string, wt Worktree, judgedSafe, statusUnreadable bool)
 	// One --force: it removes a worktree with changes, which are saved by now, and
 	// leaves one locked since the scan.
 	if _, err := gitx.GitShielded(repo, "worktree", "remove", "--force", wt.Path); err != nil {
+		if _, gone := os.Stat(wt.Path); ref != "" && gone == nil {
+			// It is all still there, and no history record would name the copy.
+			if _, del := gitx.GitShielded(repo, "update-ref", "-d", ref); del == nil {
+				ref = ""
+			}
+		}
 		return ref, err
 	}
 	_, err = gitx.GitShielded(repo, "worktree", "prune")
@@ -325,26 +343,28 @@ func removeWorktree(repo string, wt Worktree, judgedSafe, statusUnreadable bool)
 // the files git ignores are small enough to save. A whole ignored folder (build/,
 // node_modules/) is listed by git as one entry and is never saved.
 func worktreeChanges(path string) (dirty bool, ignored []string, err error) {
-	out, err := gitx.Git(path, "status", "--porcelain", "-z", "--ignored")
+	// Why v2: every entry starts with its kind ("1", "2", "u", "?", "!"), never with a
+	// space, so gitx trimming the output loses nothing. The short format starts an
+	// unstaged change with a space.
+	out, err := gitx.Git(path, "status", "--porcelain=v2", "-z", "--ignored")
 	if err != nil {
 		return false, nil, err
 	}
 	entries := strings.Split(out, "\x00")
 	for i := 0; i < len(entries); i++ {
 		e := entries[i]
-		if len(e) < 4 {
-			continue
-		}
-		code, name := e[:2], e[3:]
-		if code != "!!" {
-			dirty = true
-			if code[0] == 'R' || code[0] == 'C' {
-				i++ // the name it was renamed or copied from
+		switch {
+		case e == "":
+		case strings.HasPrefix(e, "! "):
+			name := e[2:]
+			if st, err := os.Lstat(filepath.Join(path, name)); err == nil && st.Mode().IsRegular() && st.Size() <= maxIgnoredBackup {
+				ignored = append(ignored, name)
 			}
-			continue
-		}
-		if st, err := os.Lstat(filepath.Join(path, name)); err == nil && st.Mode().IsRegular() && st.Size() <= maxIgnoredBackup {
-			ignored = append(ignored, name)
+		case strings.HasPrefix(e, "2 "):
+			dirty = true
+			i++ // the name it was renamed or copied from
+		default:
+			dirty = true
 		}
 	}
 	return dirty, ignored, nil

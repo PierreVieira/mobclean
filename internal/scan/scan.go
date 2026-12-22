@@ -99,6 +99,18 @@ func repoRoot(dir string) (string, error) {
 	return filepath.Dir(top), nil
 }
 
+// NotRepositories are the --repo folders that are in no git repository: ResolveRepos
+// leaves them out.
+func NotRepositories(opts Options) []string {
+	var missing []string
+	for _, r := range opts.Repos {
+		if _, err := repoRoot(r); err != nil {
+			missing = append(missing, r)
+		}
+	}
+	return missing
+}
+
 // ResolveRepos turns --repo and --scan-dir into repository roots; with
 // neither, it is the repository of the current folder.
 func ResolveRepos(opts Options) []string {
@@ -218,6 +230,8 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 	}
 	if len(repos) == 0 {
 		opts.tasksUnread = "no repository was scanned"
+	} else if len(NotRepositories(opts)) > 0 {
+		opts.tasksUnread = "a --repo is not a git repository, and was not scanned"
 	} else if prsUnread {
 		opts.tasksUnread = "the pull requests could not be read"
 	}

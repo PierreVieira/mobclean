@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func mustGit(t *testing.T, dir string, args ...string) string {
@@ -354,5 +355,88 @@ func TestWorktreePrefersItsOpenPROverAForksMergedOne(t *testing.T) {
 	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
 	if it := itemAt(t, items, wt); it.Verdict != Keep || it.ReasonCode != CodePROpen {
 		t.Fatalf("got %s %s (%s), want KEEP pr_open", it.Verdict, it.ReasonCode, it.Reason)
+	}
+}
+
+// git's short status starts an unstaged change with a space, which a trim would eat:
+// a one-letter file must still count.
+func TestAnUnstagedChangeToAOneLetterFileIsSeen(t *testing.T) {
+	repo := newRepo(t)
+	writeFile(t, filepath.Join(repo, "a"), "tracked")
+	mustGit(t, repo, "add", ".")
+	mustGit(t, repo, "commit", "-q", "-m", "one letter")
+	mustGit(t, repo, "push", "-q", "origin", "main")
+	wt, it := idleWorktree(t, repo, "letter")
+	writeFile(t, filepath.Join(wt, "a"), "edited after the scan")
+	if dirty, _, err := worktreeChanges(wt); err != nil || !dirty {
+		t.Fatalf("dirty %v, err %v: want the edit seen", dirty, err)
+	}
+	if err := it.remove(); err == nil {
+		t.Fatal("removed with an edit made after the scan")
+	}
+	// A renamed file, and the name it had, are one change.
+	mustGit(t, wt, "checkout", "-q", "--", "a")
+	mustGit(t, wt, "mv", "a", "b")
+	if dirty, ignored, err := worktreeChanges(wt); err != nil || !dirty || len(ignored) != 0 {
+		t.Fatalf("rename: dirty %v, ignored %v, err %v", dirty, ignored, err)
+	}
+}
+
+// The PR's last commit is not in this repository (merged from another clone): with
+// commits of its own, the worktree can't be told to be that PR.
+func TestWorktreeWhoseMergedPRIsNotHereIsNotRemoved(t *testing.T) {
+	repo := newRepo(t)
+	wt := filepath.Join(repo, ".claude", "worktrees", "elsewhere")
+	mustGit(t, repo, "worktree", "add", "-q", "-b", "feature/elsewhere", wt)
+	writeFile(t, filepath.Join(wt, "b.txt"), "b")
+	mustGit(t, wt, "add", ".")
+	mustGit(t, wt, "commit", "-q", "-m", "pushed, never merged")
+	mustGit(t, wt, "push", "-q", "-u", "origin", "feature/elsewhere")
+	prs := PRIndex{ok: true, all: map[string][]PR{"feature/elsewhere": {{Number: 7, State: "MERGED", HeadRefOid: "0123456789012345678901234567890123456789"}}}}
+	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
+	if it := itemAt(t, items, wt); it.Verdict != Review || it.ReasonCode != CodePushedNoPR {
+		t.Fatalf("got %s %s (%s), want REVIEW pushed_no_pr", it.Verdict, it.ReasonCode, it.Reason)
+	}
+}
+
+// A worktree just made, with no commit of its own, is no merged PR that once had its
+// branch's name: it is kept while active.
+func TestNewWorktreeIsNotAnOldMergedPROfItsName(t *testing.T) {
+	repo := newRepo(t)
+	old := mustGit(t, repo, "rev-parse", "main")
+	writeFile(t, filepath.Join(repo, "c.txt"), "c")
+	mustGit(t, repo, "add", ".")
+	mustGit(t, repo, "commit", "-q", "-m", "main moved on")
+	mustGit(t, repo, "push", "-q", "origin", "main")
+	wt := filepath.Join(repo, ".claude", "worktrees", "fresh")
+	mustGit(t, repo, "worktree", "add", "-q", "-b", "feature/fresh", wt)
+	prs := PRIndex{ok: true, all: map[string][]PR{"feature/fresh": {
+		{Number: 2, State: "MERGED", HeadRefOid: old},
+		{Number: 1, State: "MERGED", HeadRefOid: old, IsCrossRepository: true},
+	}}}
+	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{MinIdle: 24 * time.Hour})
+	if it := itemAt(t, items, wt); it.Verdict != Keep || it.ReasonCode != CodeNoCommitsActive {
+		t.Fatalf("got %s %s (%s), want KEEP no_commits_active", it.Verdict, it.ReasonCode, it.Reason)
+	}
+}
+
+// A removal git refuses leaves the worktree, so the copy made for it is taken back:
+// no history record would name it.
+func TestARefusedRemovalLeavesNoBackup(t *testing.T) {
+	repo := newRepo(t)
+	wt := filepath.Join(repo, ".claude", "worktrees", "held")
+	mustGit(t, repo, "worktree", "add", "-q", "-b", "feature/held", wt)
+	writeFile(t, filepath.Join(wt, "wip.txt"), "wip")
+	items, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{})
+	it := itemAt(t, items, wt)
+	mustGit(t, repo, "worktree", "lock", wt)
+	if err := it.remove(); err == nil {
+		t.Fatal("a worktree locked after the scan was removed")
+	}
+	if it.BackupRef != "" || mustGit(t, repo, "for-each-ref", "refs/mobclean/") != "" {
+		t.Fatalf("a backup (%q) outlived a removal that did not happen", it.BackupRef)
+	}
+	if got, _ := os.ReadFile(filepath.Join(wt, "wip.txt")); string(got) != "wip" {
+		t.Fatal("its work is gone")
 	}
 }

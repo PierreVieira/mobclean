@@ -159,7 +159,12 @@ public final class AgentRequests {
     /// removed, and is canceled then.
     func cancel(agent: String) {
         for r in requests where r.agent.id == agent {
-            if r.isWithoutAsking, case .removing = r.state { stopAfterCurrentItem(r.id) } else { close(r.id, as: .canceled) }
+            if r.isWithoutAsking, case .removing = r.state {
+                change(r.id) { $0.isCanceled = true }
+                stopAfterCurrentItem(r.id)
+            } else {
+                close(r.id, as: .canceled)
+            }
         }
     }
 
@@ -381,7 +386,7 @@ public final class AgentRequests {
         stops[id] = nil
         beforeApproving?()
         if let r = request(id) {
-            if !isConnected(r.agent.id) { close(id, as: .canceled) }
+            if !isConnected(r.agent.id) || r.isCanceled { close(id, as: .canceled) }
             if r.isDenied { close(id, as: .denied, recording: .denied) }
         }
         expireOverdue()
