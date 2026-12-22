@@ -87,7 +87,7 @@ targets:
         # access stay behind ScannerClient so that decision can change them.
         ENABLE_APP_SANDBOX: NO
         OTHER_LDFLAGS: $(inherited) -ObjC
-        # embed-cli.sh builds the Go CLI from the repository root, with Go's own cache.
+        # embed-cli.sh builds the Go CLI (cmd/mobclean), with Go's own cache.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
   # Google's Firebase SDK, in a sandboxed program apart that the app starts (docs/analytics.md
   # says why). GoogleService-Info.plist is git-ignored: without it, nothing is sent.

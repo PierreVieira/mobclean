@@ -82,8 +82,11 @@ If you'd rather build it, you need [Go](https://go.dev) 1.26.4 or newer
 (`brew install go`, or the installer on [go.dev/dl](https://go.dev/dl/)):
 
 ```bash
-go install github.com/PierreVieira/mobclean@latest
+go install github.com/PierreVieira/mobclean/cmd/mobclean@latest
 ```
+
+That path starts with the release after 0.7.0. To build 0.7.0 itself, use
+`go install github.com/PierreVieira/mobclean@v0.7.0`.
 
 `go install` puts the binary in `~/go/bin`. If `mobclean` is not found, add that folder to your
 `PATH` in `~/.zshrc`, then open a new terminal (or run `source ~/.zshrc`):

@@ -17,7 +17,7 @@ import (
 // docSections splits docs/cli-json.md on its "## " headings.
 func docSections(t *testing.T) map[string]string {
 	t.Helper()
-	doc, err := os.ReadFile("docs/cli-json.md")
+	doc, err := os.ReadFile(repoFile(t, "docs/cli-json.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

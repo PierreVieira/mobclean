@@ -136,7 +136,7 @@ app contacts mobclean.app only when a text is opened.
 
 Developer ID, notarized, not sandboxed (but for `mobclean-usage.app` in it), updated with Sparkle: see `docs/distribution.md` and
 `docs/release.md`. The `Embed the mobclean CLI` build phase (`scripts/embed-cli.sh`, needs Go)
-compiles the CLI at the repository root as a universal binary into
+compiles the CLI (`cmd/mobclean`) as a universal binary into
 `mobclean.app/Contents/Helpers/mobclean`; the Homebrew cask links it onto `PATH`.
 `Mobclean/Info.plist` holds Sparkle's keys and `Mobclean/PrivacyInfo.xcprivacy` the privacy
 manifest. `scripts/screenshots.sh` takes the release screenshots in every language.

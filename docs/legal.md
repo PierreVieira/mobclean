@@ -54,7 +54,7 @@ the whole text and keep showing the copy they have.
 
 ```bash
 python3 -m http.server 8000 --directory ../mobclean-site/static
-MOBCLEAN_SITE=http://localhost:8000 MOBCLEAN_HOME=/tmp/mobclean-try go run . terms
+MOBCLEAN_SITE=http://localhost:8000 MOBCLEAN_HOME=/tmp/mobclean-try go run ./cmd/mobclean terms
 ```
 
 Python's server sends no `ETag`, so this tries the download, not the `304`; `internal/legal`'s tests
