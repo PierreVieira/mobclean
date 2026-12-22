@@ -221,7 +221,7 @@ public protocol ScannerClient: Sendable {
     func deleteCopies(refs: [String]) async throws -> DeleteCopiesResult
     /// Free and total space of the volume the home folder is on.
     func diskSpace() async -> DiskSpace?
-    /// How many git repositories sit directly in a folder, as a scan would find them.
+    /// How many git repositories are under a folder, as a scan would find them.
     func inspect(folder: String) async -> FolderSummary
     /// Whether the GitHub CLI is installed and signed in.
     func gitHubStatus() async -> GitHubStatus

@@ -68,7 +68,7 @@ struct AgentConnectorTests {
 
     @Test(arguments: SupportedAgent.allCases)
     func connectsAndDisconnects(agent: SupportedAgent) throws {
-        let before = agent == .codex ? "# mine\nmodel = \"x\"\n" : someSettings
+        let before = agent == .codex || agent == .grokBuild ? "# mine\nmodel = \"x\"\n" : someSettings
         let h = try Home([agent.settingsPath: before])
         chmod(h.connector.url(agent).path, 0o640)
         let plan = try h.plan(agent)

@@ -93,6 +93,7 @@ private struct WhatsNewItem: Identifiable {
 
 private struct Sidebar: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(spacing: 0) {
@@ -110,6 +111,14 @@ private struct Sidebar: View {
                     Label { Text("History") } icon: { Image(systemName: SidebarSection.history.symbol) }
                         .tag(SidebarSection.history)
                         .accessibilityIdentifier("sidebar.history")
+                    // Not a tag: it opens the Settings window and leaves the selection as it is.
+                    Button { openSettings() } label: {
+                        Label { Text("Settings") } icon: { Image(systemName: "gearshape") }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sidebar.settings")
                 }
             }
             AgentSidebarCard().padding([.horizontal, .top], 12)

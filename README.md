@@ -107,7 +107,7 @@ mobclean clean --id 76e3f6c8e293@b0edce0  # a branch, only if it is still at tha
 | Flag | Meaning |
 | --- | --- |
 | `--repo DIR` | Repository to scan (repeatable). Default: the one you are in. |
-| `--scan-dir DIR` | Scan every repository directly inside DIR (repeatable). |
+| `--scan-dir DIR` | Scan every repository under DIR, at any depth (repeatable). Hidden folders, `node_modules` and the insides of a repository or linked worktree are not searched. |
 | `--device-prefix P` | Devices named `P<task>` are task devices, e.g. `MyApp_`. Without it, mobclean matches device names to task names on its own and leaves unmatched devices alone, except simulators idle for `--sim-idle`. |
 | `--worktree-dir DIR` | Extra folder, relative to a repo, where agents put worktrees. `.claude/worktrees` and `.worktrees` are always checked. |
 | `--min-idle 24h` | Keep a worktree with no commits yet if it was active this recently. |
@@ -276,7 +276,7 @@ for the image and profile only). `history --json` records carry `event`: `remove
 it, over [MCP](https://modelcontextprotocol.io). It opens no network port, needs no account, and removes
 nothing by itself.
 
-In the app, Settings > Agents finds Claude Code, Codex, Antigravity and Claude Desktop, shows the lines it
+In the app, Settings > Agents finds Claude Code, Codex, Antigravity, Grok Build and Claude Desktop, shows the lines it
 will add to their settings, and adds them when you say so. For any other agent, "Another agent" gives you
 the command to add yourself. Or add it by hand:
 

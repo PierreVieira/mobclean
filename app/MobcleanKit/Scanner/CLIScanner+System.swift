@@ -9,14 +9,29 @@ extension CLIScanner {
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue else {
             return FolderSummary(exists: false, repositories: 0)
         }
-        // As the CLI does with --scan-dir: the folders directly inside with a .git folder.
-        let entries = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
-        let repos = entries.filter { name in
+        return FolderSummary(exists: true, repositories: Self.repositories(under: (path as NSString).standardizingPath,
+                                                                        home: (home as NSString).standardizingPath))
+    }
+
+    /// As the CLI finds them with --scan-dir (internal/scan/scan.go, findRepos).
+    private static func repositories(under folder: String, home: String) -> Int {
+        let files = FileManager.default
+        var count = 0
+        for name in (try? files.contentsOfDirectory(atPath: folder)) ?? [] {
+            let path = (folder as NSString).appendingPathComponent(name)
             var gitIsDir: ObjCBool = false
-            let git = (path as NSString).appendingPathComponent(name + "/.git")
-            return FileManager.default.fileExists(atPath: git, isDirectory: &gitIsDir) && gitIsDir.boolValue
+            // A .git file is a linked worktree or a submodule: not counted, nor walked.
+            if files.fileExists(atPath: path + "/.git", isDirectory: &gitIsDir) {
+                if gitIsDir.boolValue { count += 1 }
+                continue
+            }
+            if name.hasPrefix(".") || name == "node_modules" || (name == "Library" && folder == home) { continue }
+            // Not through a symlink: `attributesOfItem` reads the link itself.
+            if (try? files.attributesOfItem(atPath: path))?[.type] as? FileAttributeType == .typeDirectory {
+                count += repositories(under: path, home: home)
+            }
         }
-        return FolderSummary(exists: true, repositories: repos.count)
+        return count
     }
 
     public func gitHubStatus() async -> GitHubStatus {

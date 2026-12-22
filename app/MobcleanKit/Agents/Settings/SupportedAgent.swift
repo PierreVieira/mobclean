@@ -5,6 +5,7 @@ public enum SupportedAgent: String, CaseIterable, Sendable, Identifiable {
     case claudeCode = "claude-code"
     case codex
     case antigravity
+    case grokBuild = "grok-build"
     case claudeDesktop = "claude-desktop"
 
     /// Of its connection: what its settings pass as `--agent`.
@@ -15,6 +16,7 @@ public enum SupportedAgent: String, CaseIterable, Sendable, Identifiable {
         case .claudeCode: "Claude Code"
         case .codex: "Codex"
         case .antigravity: "Antigravity"
+        case .grokBuild: "Grok Build"
         case .claudeDesktop: "Claude Desktop"
         }
     }
@@ -27,6 +29,7 @@ public enum SupportedAgent: String, CaseIterable, Sendable, Identifiable {
         case .claudeCode, .claudeDesktop: "ClaudeMark"
         case .codex: "OpenAIMark"
         case .antigravity: "AntigravityMark"
+        case .grokBuild: "GrokMark"
         }
     }
 
@@ -34,18 +37,20 @@ public enum SupportedAgent: String, CaseIterable, Sendable, Identifiable {
     /// - https://code.claude.com/docs/en/mcp (user scope)
     /// - https://learn.chatgpt.com/docs/extend/mcp (shared by the ChatGPT app, the CLI and the IDE extension)
     /// - https://antigravity.google/docs/mcp/ (global configuration)
+    /// - https://docs.grok.com/build/features/mcp-servers
     /// - https://modelcontextprotocol.io/docs/develop/connect-local-servers
     var settingsPath: String {
         switch self {
         case .claudeCode: ".claude.json"
         case .codex: ".codex/config.toml"
         case .antigravity: ".gemini/config/mcp_config.json"
+        case .grokBuild: ".grok/config.toml"
         case .claudeDesktop: "Library/Application Support/Claude/claude_desktop_config.json"
         }
     }
 
     func document(_ bytes: [UInt8]) throws -> any SettingsDocument {
-        self == .codex ? try TOMLSettings(bytes) : try JSONSettings(bytes)
+        self == .codex || self == .grokBuild ? try TOMLSettings(bytes) : try JSONSettings(bytes)
     }
 
     /// What tells it is on this Mac: folders it makes in the home folder, and its app.
@@ -55,6 +60,7 @@ public enum SupportedAgent: String, CaseIterable, Sendable, Identifiable {
         case .codex: ([".codex"], "Codex.app")
         // ~/.gemini alone can be Gemini CLI's.
         case .antigravity: ([".gemini/antigravity", ".gemini/config"], "Antigravity.app")
+        case .grokBuild: ([".grok"], nil)
         case .claudeDesktop: (["Library/Application Support/Claude"], "Claude.app")
         }
     }
@@ -97,8 +103,8 @@ public enum HelperPath: Hashable, Sendable {
 
 extension AgentConnection {
     /// The logo that labels the connection where mobclean lists what was set up, by its id: an
-    /// agent mobclean sets up itself, or Grok, which the user sets up by hand with an id they
-    /// write in mobclean ("grok", "grok-build"). Any other has none. Whoever starts the server
+    /// agent mobclean sets up itself, or Grok set up by hand under another id the user
+    /// wrote ("grok"). Any other has none. Whoever starts the server
     /// claims the id, so a request to approve never shows it.
     public var logo: String? {
         SupportedAgent(rawValue: id)?.logo ?? (id == "grok" || id.hasPrefix("grok-") ? "GrokMark" : nil)

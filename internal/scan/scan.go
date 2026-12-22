@@ -135,19 +135,36 @@ func ResolveRepos(opts Options) []string {
 	for _, r := range opts.Repos {
 		add(r)
 	}
+	home, _ := os.UserHomeDir()
+	home = filepath.Clean(home)
 	for _, d := range opts.ScanDirs {
-		entries, _ := os.ReadDir(d)
-		for _, e := range entries {
-			p := filepath.Join(d, e.Name())
-			if st, err := os.Stat(filepath.Join(p, ".git")); err == nil && st.IsDir() {
-				add(p)
-			}
-		}
+		findRepos(filepath.Clean(d), home, add)
 	}
 	if len(opts.Repos) == 0 && len(opts.ScanDirs) == 0 {
 		add(".")
 	}
 	return repos
+}
+
+// findRepos calls add for every repository under dir, at any depth. It does not
+// look inside a repository, a linked worktree or a submodule (their .git is a
+// file), in hidden folders, in node_modules or in the home folder's Library. A symlink is followed only when it is a repository:
+// following the others could go round in circles.
+func findRepos(dir, home string, add func(string)) {
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		p := filepath.Join(dir, e.Name())
+		if st, err := os.Stat(filepath.Join(p, ".git")); err == nil {
+			if st.IsDir() {
+				add(p)
+			}
+			continue
+		}
+		skip := strings.HasPrefix(e.Name(), ".") || e.Name() == "node_modules" || (e.Name() == "Library" && dir == home)
+		if e.IsDir() && !skip {
+			findRepos(p, home, add)
+		}
+	}
 }
 
 // All scans the repositories and the machine-wide folders, and says what it

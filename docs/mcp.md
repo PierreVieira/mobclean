@@ -40,6 +40,7 @@ agent's settings, and adds them when the user says so.
 | [Claude Code](https://code.claude.com/docs/en/mcp) | `claude-code` | `~/.claude.json` (every project) | `mcpServers.mobclean` |
 | [Codex](https://learn.chatgpt.com/docs/extend/mcp): the ChatGPT app, the CLI and the IDE extension | `codex` | `~/.codex/config.toml` | `[mcp_servers.mobclean]` |
 | [Antigravity](https://antigravity.google/docs/mcp/) | `antigravity` | `~/.gemini/config/mcp_config.json` | `mcpServers.mobclean` |
+| [Grok Build](https://docs.grok.com/build/features/mcp-servers) | `grok-build` | `~/.grok/config.toml` | `[mcp_servers.mobclean]` |
 | [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers) | `claude-desktop` | `~/Library/Application Support/Claude/claude_desktop_config.json` | `mcpServers.mobclean` |
 
 An entry has the `command`, `/Applications/mobclean.app/Contents/Helpers/mobclean`, and its `args`,

@@ -48,6 +48,12 @@ public struct CleanProgress: Hashable, Sendable {
     public var items: [Item]
     public var outcomes: [String: ItemOutcome] = [:]
     public var currentID: String?
+    /// The step mobclean is on while it reads everything again, before the first removal.
+    public var check: ScanProgress?
+    /// The removals began.
+    public var isRemoving = false
+    /// How many mobclean is removing: the picked items its re-check let through.
+    public var removing: Int?
     public var freed: Int64 = 0
     /// Free space when the clean started, when known.
     public var freeBefore: Int64?
@@ -61,9 +67,19 @@ public struct CleanProgress: Hashable, Sendable {
 
     /// Takes one of the CLI's events. False when it says nothing about these items.
     mutating func receive(_ e: ScanProgress) -> Bool {
+        switch e.event {
+        case "phase_start" where !isRemoving:
+            check = e
+            return true
+        case "clean_start":
+            (check, isRemoving, removing) = (nil, true, e.total)
+            return true
+        default: break
+        }
         guard let id = e.id, let item = items.first(where: { $0.id == id }) else { return false }
         switch e.event {
         case "item_started":
+            (check, isRemoving) = (nil, true)
             currentID = id
             return true
         case "item_removed":
@@ -82,6 +98,37 @@ public struct CleanProgress: Hashable, Sendable {
     public var isBranches: Bool { items.hasBranches }
     public var current: Item? { items.first { $0.id == currentID } }
     public var doneCount: Int { outcomes.count }
+
+    /// What is being run now, in words.
+    public var activity: String {
+        if stopRequested, current == nil { return kitString("Stopping…") }
+        let total = removing ?? items.count
+        if let current {
+            let position = min(doneCount + 1, total)
+            return isBranches ? kitString("Deleting \(position) of \(total): \(current.name)")
+                : kitString("Removing \(position) of \(total): \(current.name)")
+        }
+        if isRemoving {
+            if doneCount >= total { return kitString("Finishing…") }
+            return isBranches ? kitString("Deleting…") : kitString("Removing…")
+        }
+        guard let check else { return kitString("Starting…") }
+        let step = switch check.phase {
+        case "processes": kitString("Checking what is running")
+        case "fetch": kitString("Fetching repositories")
+        case "pull_requests": kitString("Reading pull requests")
+        case "branches": kitString("Reading branches")
+        case "worktrees": kitString("Reading worktrees")
+        case "leftovers": kitString("Looking for leftover folders")
+        case "emulators": kitString("Reading Android emulators")
+        case "simulators": kitString("Reading iOS simulators")
+        case "deriveddata", "xcode": kitString("Reading Xcode data")
+        case "measure": kitString("Measuring sizes")
+        default: kitString("Checking everything again")
+        }
+        guard let repo = check.repo else { return step + "…" }
+        return step + " · " + (repo as NSString).lastPathComponent
+    }
     public var totalBytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
 
     /// 0…1 of the bytes to free that are freed.
