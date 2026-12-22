@@ -304,7 +304,7 @@ struct GitHubChooser: View {
             case .idle:
                 Text("mobclean asks only to read pull requests, and keeps the token in your Keychain.").foregroundStyle(.secondary)
                 Spacer()
-                Button("Sign In…") { onboarding.startSignIn() }.buttonStyle(.glassProminent)
+                Button { onboarding.startSignIn() } label: { GitHubLabel(title: "Sign In…") }.buttonStyle(.glassProminent)
                     .accessibilityIdentifier("github.signIn")
             case .starting:
                 ProgressView().controlSize(.small)
@@ -314,7 +314,7 @@ struct GitHubChooser: View {
                     .accessibilityIdentifier("github.code")
                 Text("Enter this code on github.com. mobclean asks only to read pull requests, and keeps the token in your Keychain.")
                     .foregroundStyle(.secondary)
-                Button("Open GitHub") { openURL(code.verificationURI) }.buttonStyle(.glassProminent)
+                Button { openURL(code.verificationURI) } label: { GitHubLabel(title: "Open GitHub") }.buttonStyle(.glassProminent)
             case .signedIn:
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                 Text("Signed in. The token is in your Keychain.").accessibilityIdentifier("github.signedIn")

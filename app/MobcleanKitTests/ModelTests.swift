@@ -28,6 +28,8 @@ struct ModelTests {
         #expect(SidebarSection.categories.filter { $0.group == .toolchains } == [.xcode, .gradle, .agent])
         #expect(SidebarSection.overview.group == nil && SidebarSection.history.group == nil)
         #expect(Set(SidebarSection.allCases.map(\.symbol)).count == SidebarSection.allCases.count)
+        #expect(SidebarSection.allCases.filter { $0.brandMark != nil } == [.worktrees, .android, .xcode, .gradle])
+        #expect(Set(SidebarSection.allCases.compactMap(\.brandMark)).count == 4)
         #expect(SidebarSection.worktrees.id == "worktrees")
     }
 

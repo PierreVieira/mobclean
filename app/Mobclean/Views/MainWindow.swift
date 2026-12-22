@@ -156,7 +156,7 @@ private struct SidebarRow: View {
             default: Image(systemName: "circle.dashed")
             }
         } else {
-            Image(systemName: section.symbol)
+            SectionIcon(section: section)
         }
     }
 

@@ -287,14 +287,15 @@ struct AgentMark: View {
         .accessibilityHidden(true)
     }
 
-    /// The maker's logo, for the agents mobclean sets up itself. One set up by hand keeps its
-    /// initials: its name is the user's, and a logo would vouch for it.
+    /// The maker's logo, by the connection's id: the agents mobclean sets up itself, and Grok,
+    /// which the user sets up by hand with an id they write in mobclean ("grok", "grok-build").
+    /// Any other set up by hand keeps its initials.
     static func logo(id: String) -> String? {
         switch SupportedAgent(rawValue: id) {
         case .claudeCode, .claudeDesktop: "ClaudeMark"
         case .codex: "OpenAIMark"
         case .antigravity: "AntigravityMark"
-        case nil: nil
+        case nil: id == "grok" || id.hasPrefix("grok-") ? "GrokMark" : nil
         }
     }
 

@@ -15,8 +15,21 @@ struct BrandMarkTests {
         #expect(NSImage(named: "GitHubMark")?.isTemplate == true)
     }
 
-    @Test func anAgentSetUpByHandKeepsItsInitials() {
+    @Test func everySectionLogoIsInTheCatalog() {
+        for name in SidebarSection.allCases.compactMap(\.brandMark) {
+            #expect(NSImage(named: name)?.isTemplate == true, "\(name)")
+        }
+    }
+
+    @Test func grokSetUpByHandHasItsLogo() {
+        #expect(AgentMark.logo(id: "grok") == "GrokMark")
+        #expect(AgentMark.logo(id: AgentConnector.suggestedID("Grok Build")) == "GrokMark")
+        #expect(NSImage(named: "GrokMark")?.isTemplate == true)
+    }
+
+    @Test func anyOtherAgentSetUpByHandKeepsItsInitials() {
         #expect(AgentMark.logo(id: "my-agent") == nil)
         #expect(AgentMark.logo(id: "claude") == nil)
+        #expect(AgentMark.logo(id: "grokking") == nil)
     }
 }
