@@ -138,7 +138,7 @@ func main() {
 	var withoutAsking bool
 	fs := flag.NewFlagSet("mobclean", flag.ContinueOnError)
 	fs.Var((*listFlag)(&opts.Repos), "repo", "git repository to scan (repeatable; default: the one you are in)")
-	fs.Var((*listFlag)(&opts.ScanDirs), "scan-dir", "scan every git repository directly inside this folder (repeatable)")
+	fs.Var((*listFlag)(&opts.ScanDirs), "scan-dir", "scan every git repository under this folder, at any depth (repeatable)")
 	fs.Var((*listFlag)(&opts.WorktreeDirs), "worktree-dir", "extra folder, relative to a repo, where agents put worktrees (repeatable)")
 	fs.Var((*listFlag)(&opts.DevicePrefixes), "device-prefix", "only devices named <prefix><task> are task devices, e.g. MyApp_ (repeatable)")
 	fs.DurationVar(&opts.MinIdle, "min-idle", defaults.MinIdle, "keep a worktree with no commits yet if it was active within this time")

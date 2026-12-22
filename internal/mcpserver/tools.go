@@ -33,7 +33,7 @@ const (
 // fetch: that writes to the repositories.
 type ScanInput struct {
 	Repos          []string `json:"repos,omitempty" jsonschema:"git repositories to scan, as absolute paths (~/ works)"`
-	ScanDirs       []string `json:"scan_dirs,omitempty" jsonschema:"folders whose git repositories are all scanned (only the ones directly inside), as absolute paths (~/ works)"`
+	ScanDirs       []string `json:"scan_dirs,omitempty" jsonschema:"folders whose git repositories are all scanned, at any depth, as absolute paths (~/ works)"`
 	DevicePrefixes []string `json:"device_prefixes,omitempty" jsonschema:"emulators and simulators named <prefix><task> belong to a task, e.g. MyApp_; the first prefix a name matches counts. Pass it only together with the folders of the projects those tasks are in"`
 	All            bool     `json:"all,omitempty" jsonschema:"also list what is kept and normally left out: devices tied to no task, branches checked out in a worktree"`
 }

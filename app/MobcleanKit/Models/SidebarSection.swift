@@ -71,7 +71,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
         case .worktrees: "arrow.triangle.branch"
         case .branches: "point.bottomleft.forward.to.point.topright.scurvepath"
         case .android: "candybarphone"
-        case .ios: "iphone"
+        case .ios: "apple.logo"
         case .xcode: "hammer"
         case .gradle: "shippingbox"
         case .caches: "cylinder.split.1x2"

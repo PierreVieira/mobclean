@@ -463,7 +463,7 @@ private struct ConfirmRecreate: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: record.device?.isAndroid == true ? "candybarphone" : "iphone").foregroundStyle(.orange)
+            Image(systemName: record.device?.isAndroid == true ? "candybarphone" : SidebarSection.ios.symbol).foregroundStyle(.orange)
                 .frame(width: 40, height: 40).background(.orange.opacity(0.15), in: .circle)
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(record.name) can’t be brought back").font(.headline)

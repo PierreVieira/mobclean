@@ -59,6 +59,27 @@ struct SummaryTests {
         #expect(empty.fraction == 0)
     }
 
+    /// What a running clean says, from the CLI's events.
+    @Test func activityFollowsTheEvents() {
+        let items = ["a", "b", "c"].map { Item(id: $0, category: "", name: $0, path: "", bytes: 1, verdict: .remove, reason: "") }
+        var p = CleanProgress(items: items)
+        #expect(p.activity == "Starting…")
+        _ = p.receive(ScanProgress(phase: "deriveddata"))
+        #expect(p.activity == "Reading Xcode data…")
+        _ = p.receive(ScanProgress(phase: "pull_requests", repo: "/code/app"))
+        #expect(p.activity == "Reading pull requests · app")
+        // The re-check let two through.
+        _ = p.receive(ScanProgress(event: "clean_start", phase: "clean", total: 2))
+        #expect(p.activity == "Removing…")
+        _ = p.receive(ScanProgress(event: "item_started", phase: "clean", id: "a"))
+        #expect(p.activity == "Removing 1 of 2: a")
+        _ = p.receive(ScanProgress(event: "item_removed", phase: "clean", id: "a"))
+        _ = p.receive(ScanProgress(event: "item_started", phase: "clean", id: "b"))
+        #expect(p.activity == "Removing 2 of 2: b")
+        _ = p.receive(ScanProgress(event: "item_removed", phase: "clean", id: "b"))
+        #expect(p.activity == "Finishing…")
+    }
+
     @Test func fixtureDiskGrowsWithWhatWasCleaned() async throws {
         let scanner = FixtureScanner(directory: Fixtures.url("standard"))
         let before = try #require(await scanner.diskSpace())

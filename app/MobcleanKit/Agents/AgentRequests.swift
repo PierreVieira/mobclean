@@ -418,10 +418,15 @@ public final class AgentRequests {
         opts.alwaysKeep = preferences.scanOptions.alwaysKeep
         // Kept as they come: the hops to the main actor can be late when the clean dies.
         let events = OSAllocatedUnfairLock<[ScanProgress]>(initialState: [])
+        // Set once this clean returned: a step of it that hops over later is not about
+        // a clean that came after. Its events about items are told apart by their ids.
+        let over = OSAllocatedUnfairLock(initialState: false)
+        defer { over.withLock { $0 = true } }
         do {
             let result = try await scanner.clean(approved: approved, answering: answer, options: opts, stop: stop, mayStart: mayStart) { [weak self] e in
                 events.withLock { $0.append(e) }
                 Task { @MainActor in
+                    if e.id == nil, over.withLock({ $0 }) { return }
                     self?.change(id) { r in
                         // A late one of an earlier clean isn't about these items.
                         guard case .removing(var p) = r.state, p.receive(e) else { return }

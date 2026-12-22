@@ -113,8 +113,13 @@ public final class AgentConnector {
         let supported = SupportedAgent.allCases.compactMap { agent -> Row? in
             let isConnected = store.connection(agent.id) != nil
             guard isConnected || agent.isFound(home: home, applications: applications) else { return nil }
-            return Row(connection: store.connection(agent.id) ?? agent.connection, agent: agent, file: path(agent),
-                       status: isConnected ? status(agent) : .notConnected)
+            let status = isConnected ? status(agent) : .notConnected
+            // Set up by hand as "grok-build", before mobclean knew Grok Build: its settings
+            // may be elsewhere, so it stays as it was.
+            if agent == .grokBuild, status == .linesMissing, let connection = store.connection(agent.id) {
+                return Row(connection: connection, status: .byHand)
+            }
+            return Row(connection: store.connection(agent.id) ?? agent.connection, agent: agent, file: path(agent), status: status)
         }
         let byHand = store.connections.filter { SupportedAgent(rawValue: $0.id) == nil }.map { Row(connection: $0, status: .byHand) }
         let new = supported + byHand
