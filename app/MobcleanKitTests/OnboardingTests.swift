@@ -433,6 +433,25 @@ struct TerminalCommandTests {
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: bin + "/mobclean") == cli)
     }
 
+    /// Homebrew links a formula's command with a relative path. It is not ours to replace,
+    /// whether it leads somewhere or not.
+    @Test func aRelativeLinkIsAnotherMobclean() throws {
+        let (bin, cli) = try dirs()
+        let fm = FileManager.default
+        let cellar = URL(fileURLWithPath: bin).deletingLastPathComponent().appendingPathComponent("Cellar/mobclean-cli/1.0.0/bin").path
+        try fm.createDirectory(atPath: cellar, withIntermediateDirectories: true)
+        #expect(fm.createFile(atPath: cellar + "/mobclean", contents: Data("#!/bin/sh\n".utf8), attributes: [.posixPermissions: 0o755]))
+        let relative = "../Cellar/mobclean-cli/1.0.0/bin/mobclean"
+        try fm.createSymbolicLink(atPath: bin + "/mobclean", withDestinationPath: relative)
+        let installer = TerminalCommandInstaller(cli: cli, folders: [bin])
+        #expect(installer.status() == .other(bin + "/mobclean"))
+        #expect(throws: TerminalCommandError.self) { try installer.set(true, ownedLink: nil) }
+        #expect(try fm.destinationOfSymbolicLink(atPath: bin + "/mobclean") == relative)
+
+        try fm.removeItem(atPath: cellar + "/mobclean")
+        #expect(installer.status() == .other(bin + "/mobclean"))
+    }
+
     @Test func noWritableFolderAndNoCLI() throws {
         let (_, cli) = try dirs()
         #expect(throws: TerminalCommandError.noWritableFolder) {

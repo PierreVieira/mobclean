@@ -125,7 +125,7 @@ not give is missing, and the worktree is `git_unreadable`).
 
 | Field | Type | Set for | Meaning |
 | --- | --- | --- | --- |
-| `pr` | object | Git worktrees, Git branches, Android emulators, iOS simulators | The newest pull request of the worktree's branch, or of the device's task. For a branch, its open one if any, else the newest; a PR from another fork that only shares the name is ignored. Missing when there is none, or `gh` could not be read. |
+| `pr` | object | Git worktrees, Git branches, Android emulators, iOS simulators | The pull request of the worktree's branch or of the branch: its open one if any, else the newest; a PR from another fork that only shares the name is ignored. For a device, the newest of its task. A worktree has none when its branch is the default one or matches `--always-keep` (their PRs merge the branch into another, and the branch is never deleted with the worktree), or when it holds commits that are in neither its merged PR nor the default branch (the name was used again). Missing too when there is none, or `gh` could not be read. |
 | `pr.number` | int | | PR number. |
 | `pr.url` | string | | *omitempty.* Its GitHub page. |
 | `pr.state` | string | | `OPEN`, `MERGED` or `CLOSED`. |
@@ -182,14 +182,14 @@ comes with the verdict in its row, except when a [downgrade](#downgrades) lowere
 | `leftover_files` | REVIEW | Leftover worktree folders | A folder with files that is not a worktree. |
 | `device_running` | KEEP | Android emulators, iOS simulators | The emulator runs, or the simulator is booted. A booted simulator not tied to a task is listed only with `--all`. |
 | `no_task` | KEEP | Android emulators | Not tied to a task (listed with `--all`). A simulator not tied to a task gets one of the idle codes below instead. |
-| `task_gone` | REMOVE | Android emulators, iOS simulators | Named with `--device-prefix`, and no worktree, branch or PR is left of its task. |
+| `task_gone` | REMOVE | Android emulators, iOS simulators | Named with `--device-prefix`, and no worktree, branch or PR is left of its task. Only when a repository was scanned and the pull requests of all of them were read. |
 | `task_open` | KEEP | Android emulators, iOS simulators | Its task's worktree is still there. |
 | `task_pr_open` | KEEP | Android emulators, iOS simulators | Its task's PR is open. |
 | `task_pr_merged` | REMOVE | Android emulators, iOS simulators | Its task's PR merged. |
 | `task_pr_closed` | REMOVE | Android emulators, iOS simulators | Its task's PR was closed. |
 | `task_done` | REMOVE | Android emulators, iOS simulators | Its task's worktree is removed in this same run. |
 | `task_branch` | KEEP | Android emulators, iOS simulators | Its task's branch still exists. |
-| `task_unknown` | REVIEW | Android emulators, iOS simulators | Its task has no worktree and no PR. |
+| `task_unknown` | REVIEW | Android emulators, iOS simulators | Its task has no worktree and no PR. Also a device named with `--device-prefix` whose task was not found while no repository was scanned (a `--repo` that is no git repository is left out, with a note on stderr) or pull requests could not be read: every task looks gone then. |
 | `recreated` | KEEP | Android emulators, iOS simulators | You recreated it with `mobclean recreate`; only `clean --id` removes it. |
 | `restored` | KEEP | Git worktrees, Git branches | You restored it with `mobclean restore`; only `clean --id` removes it (a restored worktree in use or locked, or a restored branch with new commits, keeps the code it would have). |
 | `simulator_unavailable` | REVIEW | iOS simulators | `simctl` reports it unavailable: usually its runtime is not installed or its disk image is not mounted (the English `reason` quotes simctl's message). Reinstalling the runtime brings it back. |
@@ -312,6 +312,10 @@ decision too, and so skips the item.
 
 - The check is made by the scan `clean` starts with, once for all items, not again before each one
   (a branch's commit and worktrees are). Run `clean` right after the approval.
+- A worktree is read again right before it goes, approved or not. One with a new commit since that
+  scan, or locked since, is left as it is, and so is a REMOVE one that has uncommitted work by then:
+  each is in `failed`, with an `error` that says to scan again. A REVIEW one is saved as it is at that
+  moment.
 - Each id can have it or not. A verdict or code this version doesn't know matches no item, so its item
   is skipped. A value not written as `VERDICT:REASON_CODE` (capitals, then snake_case, digits
   allowed), or the same id given twice with a different commit or approval, at least one of them with
@@ -372,7 +376,7 @@ item the user approved, so the history says 1 of 1.
 | --- | --- | --- |
 | `removed` | array | Items removed, in the order they went. |
 | `removed[].id`, `.name`, `.path`, `.bytes` | | As in the scan. |
-| `removed[].backup_ref` | string | *omitempty.* A worktree's uncommitted work, saved as a commit under `refs/mobclean/` before it went. A branch's commit, always, under `refs/mobclean/branches/`. |
+| `removed[].backup_ref` | string | *omitempty.* A worktree's uncommitted work, and the files git ignores that are 1 MiB or less (`.env`, `local.properties`), saved as a commit under `refs/mobclean/` before it went. A whole ignored folder (`build/`, `node_modules/`) and larger ignored files are not saved. A REMOVE worktree has it when it had such files. A branch's commit, always, under `refs/mobclean/branches/`. |
 | `removed[].device` | object | *omitempty.* How to make a removed emulator or simulator again; see [device](#device). |
 | `failed` | array | Items that could not be removed: `id`, `name`, `error` (English text). |
 | `skipped` | array | Requested ids not removed: `id`, `name` (*omitempty*: missing when the id was not found), `reason` (English text), `reason_code`, and `item_verdict`, `item_reason_code`, `item_reason`, `item_downgrade`, `worktree`, `head`, `head_date` (*omitempty*). |

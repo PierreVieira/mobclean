@@ -60,6 +60,10 @@ public struct TerminalCommandInstaller: Sendable {
             let link = dir + "/mobclean"
             if let dest = try? fm.destinationOfSymbolicLink(atPath: link) {
                 if dest == cli { return .linked(link) }
+                // A relative link is never ours: the app writes the whole path. Homebrew
+                // links a formula's command as ../Cellar/…, which read from another folder
+                // would look dangling.
+                guard dest.hasPrefix("/") else { return .other(link) }
                 // Dangling, or into another copy of this app: ours, from before a move.
                 if !fm.fileExists(atPath: dest) || dest.hasSuffix("mobclean.app/Contents/Helpers/mobclean") { return .stale(link) }
                 return .other(link)

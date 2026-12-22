@@ -93,6 +93,16 @@ func (t TaskIndex) find(slugs []string) *Task {
 	return nil
 }
 
+// distrustVanished holds back a device whose only reason to go is that nothing of its
+// task was found, when the tasks could not all be read: a mistyped --repo, or gh signed
+// out, makes every task look gone.
+func distrustVanished(v Verdict, code ReasonCode, reason string, opts Options) (Verdict, ReasonCode, string) {
+	if code == CodeTaskGone && opts.tasksUnread != "" {
+		return Review, CodeTaskUnknown, "nothing of its task was found, but " + opts.tasksUnread
+	}
+	return v, code, reason
+}
+
 // decideDevice decides for an emulator or simulator made for one task. prefixed
 // means the name matched a --device-prefix, so it surely belongs to some task.
 func decideDevice(task *Task, running, prefixed bool) (Verdict, ReasonCode, string) {

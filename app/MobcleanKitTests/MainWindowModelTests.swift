@@ -128,6 +128,68 @@ struct MainWindowModelTests {
         #expect(ScanProblem(code: "gh_unavailable", message: "").command == "gh auth login")
     }
 
+    /// A scan that ends while the confirmation waits: what it changed is not removed.
+    @Test func aConfirmationLeftOpenDropsWhatANewScanChanged() async throws {
+        let stub = StubScanner()
+        let first = try standard()
+        await stub.set(scan: .success(first))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        let safe = model.safeItems
+        let changed = try #require(safe.first)
+        model.requestCleanConfirmation(of: safe)
+        #expect(model.confirmation?.items.count == safe.count)
+
+        // The same item, now with work to review.
+        var second = first
+        let i = try #require(second.items.firstIndex { $0.id == changed.id })
+        second.items[i].verdict = .review
+        second.items[i].reasonCode = "uncommitted_changes"
+        await stub.set(scan: .success(second))
+        await model.scan()
+        #expect(Set(model.confirmation?.items.map(\.id) ?? []) == Set(safe.map(\.id)).subtracting([changed.id]))
+
+        model.confirmClean()
+        try await eventually { !model.isCleaning }
+        let asked = await stub.cleanedIDs.flatMap { $0 }
+        #expect(!asked.isEmpty && !asked.contains { $0.hasPrefix(changed.id) })
+    }
+
+    @Test func aConfirmationOfOnlyChangedItemsCloses() async throws {
+        let stub = StubScanner()
+        let first = try standard()
+        await stub.set(scan: .success(first))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        let one = try #require(model.safeItems.first)
+        model.requestCleanConfirmation(of: [one])
+        var second = first
+        second.items.removeAll { $0.id == one.id }
+        await stub.set(scan: .success(second))
+        await model.scan()
+        #expect(model.confirmation == nil && !model.showsCleanSheet)
+        model.confirmClean()
+        #expect(model.cleanState == .idle)
+        #expect(await stub.cleanedIDs.isEmpty)
+    }
+
+    @Test func tryAgainLeavesAnItemThatChanged() async throws {
+        let stub = StubScanner()
+        let first = try standard()
+        await stub.set(scan: .success(first))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        let item = try #require(model.safeItems.first)
+        var second = first
+        let i = try #require(second.items.firstIndex { $0.id == item.id })
+        second.items[i].verdict = .review
+        await stub.set(scan: .success(second))
+        await model.scan()
+        model.retryClean(item)
+        #expect(model.cleanState == .idle)
+        #expect(await stub.cleanedIDs.isEmpty)
+    }
+
     @Test func cleanSheetFlow() async throws {
         let stub = StubScanner()
         await stub.set(scan: .success(try standard()))

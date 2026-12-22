@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"errors"
 	"fmt"
 	"github.com/PierreVieira/mobclean/internal/gitx"
 	"os"
@@ -181,6 +182,7 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		return nil, nil
 	}
 	base := baseRef(repo)
+	rules := keepRules(opts.AlwaysKeep)
 	var items []*Item
 	var facts []WorktreeFacts
 	for _, wt := range parseWorktrees(out) {
@@ -211,8 +213,24 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		}
 		unpushed, err := gitx.Git(wt.Path, "rev-list", "--count", "HEAD", "--not", "--remotes")
 		f.Unpushed, f.UnpushedUnknown = atoiOr0(unpushed), err != nil
-		if wt.Branch != "" {
-			f.PR = prs.forBranch(wt.Branch)
+		// longLived: main, develop, a release branch. Its pull requests are merges of the
+		// branch into another, not the end of its work, and it is never deleted.
+		longLived := wt.Branch != "" && (matchKeep(rules, wt.Branch) != "" || wt.Branch == strings.TrimPrefix(base, "origin/"))
+		if wt.Branch != "" && !longLived {
+			f.PR = prs.forLocalBranch(wt.Branch, func(pr PR) bool {
+				// Why: gh lists a PR by its head branch's name only, so one from another
+				// fork may just share it. It is this worktree's when one holds the other's
+				// commits.
+				return pr.HeadRefOid == wt.Head || isAncestor(repo, pr.HeadRefOid, wt.Head) || isAncestor(repo, wt.Head, pr.HeadRefOid)
+			})
+		}
+		if f.PR != nil && f.PR.State == "MERGED" && f.Head != f.PR.HeadRefOid && base != "HEAD" {
+			// Why: commits that are in neither the PR nor the default branch are other
+			// work under a name used again. Pushed or not, the merged PR says nothing
+			// about them.
+			if n, err := gitx.Git(wt.Path, "rev-list", "--count", "HEAD", "--not", f.PR.HeadRefOid, base); err == nil && atoiOr0(n) > 0 {
+				f.PR = nil
+			}
 		}
 		if f.PR != nil && f.PR.State == "MERGED" && f.Head != f.PR.HeadRefOid {
 			// Why: a squash-merged branch is usually deleted from the remote, so its own
@@ -228,17 +246,20 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 		facts = append(facts, f)
 
 		verdict, code, reason := decideWorktree(f, time.Now(), opts.MinIdle)
-		dirty := f.Dirty > 0
+		// Why: what a scan saw can be minutes old by the time the item goes, so only what
+		// can't be read again is kept from it: whether it was judged safe, and whether git
+		// could count its changes at all.
+		judgedSafe, statusUnreadable := verdict == Remove, f.DirtyUnknown
 		// Why: like a finished task, a worktree whose work is merged takes its branch
 		// with it; a REVIEW one keeps it, since the branch is where its commits live.
-		deleteBranch := verdict == Remove && wt.Branch != "" && !opts.KeepBranches
+		deleteBranch := verdict == Remove && wt.Branch != "" && !opts.KeepBranches && !longLived
 		it := &Item{
 			Category: CatWorktree, Name: filepath.Base(wt.Path), Path: wt.Path,
 			Verdict: verdict, ReasonCode: code, Reason: reason,
 			Details: worktreeDetails(f), taskKey: wt.Path, repo: repo, head: wt.Head,
 		}
 		it.remove = func() error {
-			ref, err := removeWorktree(repo, wt, dirty)
+			ref, err := removeWorktree(repo, wt, judgedSafe, statusUnreadable)
 			it.BackupRef = ref
 			if err != nil {
 				return err
@@ -255,23 +276,81 @@ func scanWorktrees(repo string, prs PRIndex, procs ProcessIndex, opts Options) (
 	return items, facts
 }
 
-// removeWorktree deletes a worktree. Uncommitted work is first saved as a commit
-// under refs/mobclean/, so `git worktree add <dir> <ref>` brings it back.
-// It returns the backup ref, "" when there was nothing to save.
-func removeWorktree(repo string, wt Worktree, dirty bool) (ref string, err error) {
-	if dirty {
-		if ref, err = backupWorktree(wt); err != nil {
+// isAncestor tells whether commit a is b or one of its ancestors.
+func isAncestor(repo, a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	_, err := gitx.Git(repo, "merge-base", "--is-ancestor", a, b)
+	return err == nil
+}
+
+// maxIgnoredBackup is the largest git-ignored file a backup keeps. Why: the ignored
+// files worth keeping are small (.env, local.properties, a keystore); what fills the
+// disk is ignored too, and saving it would undo the cleaning.
+const maxIgnoredBackup = 1 << 20
+
+// removeWorktree deletes a worktree as it is now, not as the scan saw it. Uncommitted
+// work, and the small files git ignores, are first saved as a commit under
+// refs/mobclean/, so `mobclean restore` brings them back. It refuses a worktree whose
+// commit moved since the scan, and one judged safe that has uncommitted work now: what
+// the user agreed to remove is no longer what is there. It returns the backup ref, ""
+// when there was nothing to save.
+func removeWorktree(repo string, wt Worktree, judgedSafe, statusUnreadable bool) (ref string, err error) {
+	if head, err := gitx.Git(wt.Path, "rev-parse", "HEAD"); err == nil && wt.Head != "" && strings.TrimSpace(head) != wt.Head {
+		return "", errors.New("it has a new commit since the scan; scan again")
+	}
+	dirty, ignored, err := worktreeChanges(wt.Path)
+	switch {
+	case err != nil && !statusUnreadable:
+		return "", fmt.Errorf("reading its uncommitted work: %s", firstLine(err))
+	case err == nil && dirty && judgedSafe:
+		return "", errors.New("it has uncommitted work since the scan; scan again")
+	}
+	if dirty || len(ignored) > 0 {
+		if ref, err = backupWorktree(wt, ignored); err != nil {
 			return "", fmt.Errorf("backing up uncommitted work: %w", err)
 		}
 	}
-	if _, err := gitx.GitShielded(repo, "worktree", "remove", "--force", "--force", wt.Path); err != nil {
+	// One --force: it removes a worktree with changes, which are saved by now, and
+	// leaves one locked since the scan.
+	if _, err := gitx.GitShielded(repo, "worktree", "remove", "--force", wt.Path); err != nil {
 		return ref, err
 	}
 	_, err = gitx.GitShielded(repo, "worktree", "prune")
 	return ref, err
 }
 
-func backupWorktree(wt Worktree) (string, error) {
+// worktreeChanges reads, now, whether a worktree has uncommitted work, and which of
+// the files git ignores are small enough to save. A whole ignored folder (build/,
+// node_modules/) is listed by git as one entry and is never saved.
+func worktreeChanges(path string) (dirty bool, ignored []string, err error) {
+	out, err := gitx.Git(path, "status", "--porcelain", "-z", "--ignored")
+	if err != nil {
+		return false, nil, err
+	}
+	entries := strings.Split(out, "\x00")
+	for i := 0; i < len(entries); i++ {
+		e := entries[i]
+		if len(e) < 4 {
+			continue
+		}
+		code, name := e[:2], e[3:]
+		if code != "!!" {
+			dirty = true
+			if code[0] == 'R' || code[0] == 'C' {
+				i++ // the name it was renamed or copied from
+			}
+			continue
+		}
+		if st, err := os.Lstat(filepath.Join(path, name)); err == nil && st.Mode().IsRegular() && st.Size() <= maxIgnoredBackup {
+			ignored = append(ignored, name)
+		}
+	}
+	return dirty, ignored, nil
+}
+
+func backupWorktree(wt Worktree, ignored []string) (string, error) {
 	tmp, err := os.CreateTemp("", "mobclean-index-*")
 	if err != nil {
 		return "", err
@@ -284,6 +363,11 @@ func backupWorktree(wt Worktree) (string, error) {
 	}
 	if _, err := gitx.RunShielded(wt.Path, env, "git", "add", "-A"); err != nil {
 		return "", err
+	}
+	if len(ignored) > 0 {
+		if _, err := gitx.RunShielded(wt.Path, env, "git", append([]string{"add", "-f", "--"}, ignored...)...); err != nil {
+			return "", err
+		}
 	}
 	tree, err := gitx.RunShielded(wt.Path, env, "git", "write-tree")
 	if err != nil {

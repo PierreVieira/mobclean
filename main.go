@@ -69,7 +69,8 @@ It looks at:
 Verdicts:
   REMOVE  safe: the work is merged, pushed or can be rebuilt
   REVIEW  may lose something; removed only with --include-review, or when named by --id
-          (uncommitted work is saved to refs/mobclean/* first)
+          (uncommitted work, and small files git ignores such as .env, are saved
+          to refs/mobclean/* first; a worktree that changed since the scan is left)
   KEEP    in use, running, locked or still needed; never removed
 
 Flags:
@@ -216,6 +217,11 @@ func main() {
 		signal.Ignore(syscall.SIGPIPE)
 	}
 	repos := scan.ResolveRepos(opts)
+	for _, r := range opts.Repos {
+		if len(scan.ResolveRepos(scan.Options{Repos: []string{r}})) == 0 {
+			fmt.Fprintf(os.Stderr, "note: --repo %s is not a git repository: it is not scanned\n", r)
+		}
+	}
 	items, problems := scan.All(repos, opts)
 	for _, p := range problems {
 		fmt.Fprintln(os.Stderr, "note:", p.Message)

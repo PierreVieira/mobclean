@@ -219,6 +219,9 @@ func keepRecreated(items []*Item, recs []HistoryRecord) {
 		m, ok := marks[it.ID]
 		switch {
 		case !ok:
+		case m.event == EventRecreated && (it.Category == CatAVD || it.Category == CatSimulator) && it.ReasonCode == CodeDeviceRunning:
+			// Why: a recreated device can go when named (clean --id), but never while it
+			// runs: it keeps that reason, like a worktree in use.
 		case m.event == EventRecreated && (it.Category == CatAVD || it.Category == CatSimulator):
 			it.Verdict = Keep
 			it.recreated = true

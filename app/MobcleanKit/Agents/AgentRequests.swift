@@ -154,9 +154,13 @@ public final class AgentRequests {
         change(id) { if !$0.isOpen { $0.isDismissed = true } }
     }
 
-    /// The agent was disconnected: what it asked and isn't approved yet is canceled.
+    /// The agent was disconnected: what it asked and isn't approved yet is canceled. What
+    /// is going without asking was approved by nobody either: it ends with the item being
+    /// removed, and is canceled then.
     func cancel(agent: String) {
-        for r in requests where r.agent.id == agent { close(r.id, as: .canceled) }
+        for r in requests where r.agent.id == agent {
+            if r.isWithoutAsking, case .removing = r.state { stopAfterCurrentItem(r.id) } else { close(r.id, as: .canceled) }
+        }
     }
 
     // MARK: What agents ask

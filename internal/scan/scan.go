@@ -62,6 +62,9 @@ type Options struct {
 	// BranchIdle lists a branch with no PR for review once untouched this
 	// long; 0 never does.
 	BranchIdle time.Duration
+	// tasksUnread says why the tasks of a prefixed device can't be told, "" when they
+	// can. All sets it.
+	tasksUnread string
 	// AlwaysKeep are the patterns of branches never to suggest.
 	AlwaysKeep []string
 	NoFetch    bool
@@ -165,6 +168,8 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 		}
 	}
 	devices := withBranches(CatWorktree, CatAVD, CatSimulator)
+	// prsUnread: some repository's pull requests were not read.
+	prsUnread := false
 	if len(repos) > 0 && !gitx.HasCommand("gh") {
 		probs.add(Problem{Code: ProblemGHMissing, Categories: devices,
 			Message: "no pull requests read: gh is not installed (brew install gh, then gh auth login); squash-merged worktrees and branches show as REVIEW"})
@@ -176,6 +181,7 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 		end := rep.Phase(PhasePullRequests, repo, nil)
 		prs := loadPRs(opts.Context, repo, opts.PRLimit)
 		end(0)
+		prsUnread = prsUnread || !prs.ok
 		switch {
 		case prs.missing:
 			// Said once above, for the whole Mac.
@@ -209,6 +215,11 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 			return wtItems
 		})
 		step(PhaseLeftovers, repo, func() []*Item { return scanLeftovers(repo, worktreeDirs) })
+	}
+	if len(repos) == 0 {
+		opts.tasksUnread = "no repository was scanned"
+	} else if prsUnread {
+		opts.tasksUnread = "the pull requests could not be read"
 	}
 	step(PhaseEmulators, "", func() []*Item { return scanAVDs(tasks, procs, opts) })
 	now := time.Now()
