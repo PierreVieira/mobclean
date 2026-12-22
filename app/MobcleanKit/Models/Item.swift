@@ -47,6 +47,8 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
     public private(set) var facts: ItemDetails
     /// Where clean saved a worktree's uncommitted work.
     public var backupRef: String?
+    /// A cache in use day to day, which only picking it removes (`by_id_only`).
+    public var byIDOnly = false
 
     public init(
         id: String, category: String, name: String, path: String, bytes: Int64, verdict: Verdict,
@@ -69,6 +71,7 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         case id, category, name, path, bytes, verdict, reason, details
         case reasonCode = "reason_code"
         case backupRef = "backup_ref"
+        case byIDOnly = "by_id_only"
     }
 
     public init(from decoder: Decoder) throws {
@@ -85,6 +88,7 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         details = try? c.decodeIfPresent([String: JSONValue].self, forKey: .details)
         facts = ItemDetails(details)
         backupRef = try c.decodeIfPresent(String.self, forKey: .backupRef)
+        byIDOnly = try c.decodeIfPresent(Bool.self, forKey: .byIDOnly) ?? false
     }
 
     /// The section of the app this item is listed in.

@@ -107,6 +107,7 @@ Each item:
 | `downgrade` | string | *omitempty.* Set when a safety check lowered a REMOVE decision to REVIEW; `reason_code` still names the decision. See [downgrades](#downgrades). |
 | `details` | object | The facts behind the verdict; always present, `{}` when there are none. See [details](#details). |
 | `verdict` | string | `REMOVE`, `REVIEW` or `KEEP`. |
+| `by_id_only` | bool | *omitempty.* `true` on a cache in use day to day (build caches, DerivedData of a live project or shared by all, DeviceSupport of a device's newest system): only `--id` removes it, `--include-review` leaves it. |
 | `backup_ref` | string | *omitempty.* Not set by a scan. |
 
 Verdicts:
@@ -114,8 +115,8 @@ Verdicts:
 | Verdict | Meaning | Removed by `clean` |
 | --- | --- | --- |
 | `REMOVE` | The work is merged, pushed or rebuilt on demand. | Yes; a branch only when named by `--id` |
-| `REVIEW` | Removing it may lose something. | With `--include-review`, or when named by `--id`; a branch only by `--id` |
-| `KEEP` | In use, running, locked, or still needed. Devices not tied to a task, recreated devices whose task is gone, DerivedData, and branches checked out in a linked worktree are listed only with `--all`; other KEEP items always are. | Never (except a recreated device, or a restored worktree or branch, named by `--id`) |
+| `REVIEW` | Removing it may lose something. | With `--include-review`, or when named by `--id`; a branch, or an item with `by_id_only`, only by `--id` |
+| `KEEP` | In use, running, locked, or still needed. Devices not tied to a task, recreated devices whose task is gone, and branches checked out in a linked worktree are listed only with `--all`; other KEEP items always are. | Never (except a recreated device, or a restored worktree or branch, named by `--id`) |
 
 ### details
 
@@ -143,8 +144,8 @@ not give is missing, and the worktree is `git_unreadable`).
 | `uncommitted` | int | Git worktrees | Changed and untracked files. |
 | `commits_after_merge` | int | Git worktrees and branches whose PR merged | Commits on neither the merged PR's head nor a remote: work that would be lost. For a branch, commits in neither the PR nor the default branch, pushed or not; missing when the PR's last commit is not in this repository. |
 | `last_active` | string | Git worktrees, Git branches | Last commit, checkout or staging in it; for a branch, its last commit or the last time it moved (its reflog), whichever is later. |
-| `last_used` | string | Android emulators, iOS simulators, Xcode DerivedData, Gradle versions | When it was last used: an emulator's newest file change, a simulator's `lastUsedAt` (Xcode 15+), DerivedData's last access, a Gradle version's newest cache or daemon change. |
-| `version` | string | Old toolchain versions, Xcode leftovers | Android Studio, app, Gradle, runtime or DeviceSupport version; a system image's API level (`android-36`). Missing for archives. |
+| `last_used` | string | Android emulators, iOS simulators, Xcode DerivedData, Gradle versions, Gradle and Kotlin/Native caches | When it was last used: an emulator's newest file change, a simulator's `lastUsedAt` (Xcode 15+), DerivedData's last access, a Gradle version's newest cache or daemon change. |
+| `version` | string | Old toolchain versions, Xcode leftovers, Build caches | Android Studio, app, Gradle, runtime or DeviceSupport version; a system image's API level (`android-36`). Missing for archives. |
 | `project` | string | Xcode DerivedData | The Xcode project or workspace it was built from. |
 | `linked` | array of string | Any item of a task | Ids of the other items of the same task: a worktree (its folder there or gone), the emulators and simulators named after it, and the DerivedData built from inside it (symlinks resolved). An emulator and a simulator of a task that left no worktree link to each other. An id can name an item `--match` filtered out, or one listed only with `--all`. |
 
@@ -202,9 +203,12 @@ comes with the verdict in its row, except when a [downgrade](#downgrades) lowere
 | `no_usage_info` | KEEP | iOS simulators | This Xcode does not report when simulators were used (listed with `--all`). |
 | `last_use_unreadable` | KEEP | iOS simulators | Its last-use date can't be read (listed with `--all`). |
 | `project_gone` | REMOVE | Xcode DerivedData | The project it was built from no longer exists. |
-| `project_exists` | KEEP | Xcode DerivedData | Its project still exists (listed with `--all`). |
+| `project_exists` | KEEP | Xcode DerivedData | Not given anymore: a live project is `deriveddata_live`, or `cache_in_use` while something uses its folder. |
+| `deriveddata_live` | REVIEW | Xcode DerivedData | Build output of a project that still exists. |
+| `deriveddata_shared` | REVIEW | Xcode DerivedData | A cache all projects share (`*.noindex`). |
 | `runtime_unused` | REVIEW | Xcode leftovers | A simulator runtime no simulator uses. |
 | `devicesupport_old` | REVIEW | Xcode leftovers | DeviceSupport of an older system version of a device model. |
+| `devicesupport_newest` | REVIEW | Xcode leftovers | DeviceSupport of the newest system version of a device model. |
 | `archive_old` | REVIEW | Xcode leftovers | An archive over 90 days old; it holds that build's dSYMs. |
 | `older_app_copy` | REVIEW | Old toolchain versions | A copy of Xcode or Android Studio older than another one installed. |
 | `app_running` | KEEP | Old toolchain versions | That older copy is running. |
@@ -218,6 +222,19 @@ comes with the verdict in its row, except when a [downgrade](#downgrades) lowere
 | `gradle_processes_unknown` | REVIEW | Old toolchain versions | No known project uses it, but running processes could not be listed. |
 | `agent_recording` | REVIEW | Agent data | Antigravity's browser recordings. |
 | `agent_backup` | REVIEW | Agent data | An old Antigravity backup. |
+| `gradle_build_cache` | REVIEW | Build caches | Gradle's `caches/build-cache-1`. |
+| `gradle_version_cache` | REVIEW | Build caches | `caches/<v>` of a Gradle version that is not listed as unused. |
+| `gradle_dependencies` | REVIEW | Build caches | Gradle's `caches/modules-2`. |
+| `gradle_jdks` | REVIEW | Build caches | The JDKs Gradle downloaded (`jdks`). |
+| `konan_toolchain` | REVIEW | Build caches | One Kotlin/Native compiler in `~/.konan`. |
+| `konan_dependencies` | REVIEW | Build caches | `~/.konan/dependencies` (LLVM and others). |
+| `ide_cache` | REVIEW | Build caches | Caches of a JetBrains IDE, or of the Android Studio version in use; its `LocalHistory` is left. |
+| `go_build_cache` | REVIEW | Build caches | Go's build cache. |
+| `npm_cache` | REVIEW | Build caches | npm's `_cacache` or `_npx`. |
+| `playwright_browser` | REVIEW | Build caches | A browser Playwright downloaded. |
+| `swiftpm_cache` | REVIEW | Build caches | `~/Library/Caches/org.swift.swiftpm`. |
+| `cache_in_use` | KEEP | Build caches, Xcode DerivedData, Xcode leftovers | The tool it belongs to is running, or a process uses it. |
+| `cache_processes_unknown` | REVIEW | Build caches, Xcode DerivedData, Xcode leftovers | Running processes could not be listed. |
 
 ### Downgrades
 
@@ -244,6 +261,7 @@ The values are fixed; the app may translate them.
 | `Xcode DerivedData` | Folders of `~/Library/Developer/Xcode/DerivedData`. |
 | `Xcode leftovers` | Unused simulator runtimes, old DeviceSupport, archives over 90 days old. |
 | `Old toolchain versions` | Android Studio folders of versions you upgraded from, older Xcode and Android Studio apps, unused system images, Gradle versions no project uses. |
+| `Build caches` | What developer tools rebuild or download again: Gradle, Kotlin/Native, JetBrains and Android Studio, Go, npm, Playwright and SwiftPM. |
 | `Agent data` | Large agent leftovers, such as Antigravity's browser recordings. |
 
 ### Branches
@@ -364,7 +382,7 @@ item the user approved, so the history says 1 of 1.
     }
   ],
   "failed": [{"id": "1cee96f1c153", "name": "bump-compose", "error": "git worktree remove ...: ..."}],
-  "skipped": [{"id": "71290d3c29ca", "name": "iosApp-abc", "reason": "kept: project still exists", "reason_code": "kept", "item_reason_code": "project_exists"}],
+  "skipped": [{"id": "71290d3c29ca", "name": "iosApp-abc", "reason": "kept: xcodebuild is running", "reason_code": "kept", "item_reason_code": "cache_in_use"}],
   "stopped": false,
   "not_reached": [],
   "freed_bytes": 1932735283,
@@ -841,6 +859,7 @@ once per repository, with `repo`; `fetch` is skipped with `--no-fetch`):
 | `deriveddata` | scan, clean | Xcode DerivedData. |
 | `xcode` | scan, clean | Runtimes, DeviceSupport, archives, older Xcode copies. |
 | `toolchain` | scan, clean | Android Studio, system images, Gradle (Spotlight). |
+| `build_caches` | scan, clean | Developer caches. |
 | `agent_data` | scan, clean | Agent leftovers. |
 | `history` | scan, clean | Gives items their ids, keeps devices you recreated, links each task's items. |
 | `measure` | scan, clean | Sizes the items whose size is not known yet (`clean --id`: only the named ones); branches have none. Simulators and runtimes are sized by `simctl` and get no `measured` event, so `total` can be less than the number of items. |

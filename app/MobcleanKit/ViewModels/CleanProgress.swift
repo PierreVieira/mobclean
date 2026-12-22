@@ -125,6 +125,7 @@ public struct CleanProgress: Hashable, Sendable {
         case "emulators": kitString("Reading Android emulators")
         case "simulators": kitString("Reading iOS simulators")
         case "deriveddata", "xcode": kitString("Reading Xcode data")
+        case "build_caches": kitString("Reading build caches")
         case "measure": kitString("Measuring sizes")
         default: kitString("Checking everything again")
         }

@@ -58,17 +58,23 @@ It looks at:
   Android emulators    AVDs named after a task (MyApp_<task>) whose task is done
   iOS simulators       simulators named after a finished task, whose runtime is gone,
                        or not booted for --sim-idle
-  Xcode DerivedData    folders whose project no longer exists
+  Xcode DerivedData    folders whose project no longer exists; those of projects still
+                       there, for review
   Xcode leftovers      simulator runtimes no simulator uses, DeviceSupport of system
-                       versions your devices moved past, archives over 90 days old
+                       versions your devices moved past (the newest one for review),
+                       archives over 90 days old
   Old toolchains       Android Studio versions you upgraded from, older copies of
                        Xcode and Android Studio, system images no emulator uses,
                        Gradle versions no project on the Mac uses (found with Spotlight)
+  Build caches         Gradle, Kotlin/Native, JetBrains and Android Studio, Go, npm,
+                       Playwright and SwiftPM caches, always for review and kept
+                       while their tool runs
   Agent data           large agent leftovers, such as Antigravity's browser recordings
 
 Verdicts:
   REMOVE  safe: the work is merged, pushed or can be rebuilt
   REVIEW  may lose something; removed only with --include-review, or when named by --id
+          (caches in use day to day, such as build caches, only by --id)
           (uncommitted work, and small files git ignores such as .env, are saved
           to refs/mobclean/* first; a worktree that changed since the scan is left)
   KEEP    in use, running, locked or still needed; never removed
@@ -141,7 +147,7 @@ func main() {
 	fs.DurationVar(&opts.SimIdle, "sim-idle", defaults.SimIdle, "list a simulator not tied to a task for review when unused this long (0 turns it off)")
 	fs.DurationVar(&opts.FetchTimeout, "fetch-timeout", defaults.FetchTimeout, "skip a repository's git fetch when it takes longer than this (0: no limit)")
 	fs.IntVar(&opts.PRLimit, "pr-limit", defaults.PRLimit, "how many recent pull requests to look up per repository")
-	fs.BoolVar(&opts.All, "all", false, "also list devices and DerivedData that are kept")
+	fs.BoolVar(&opts.All, "all", false, "also list devices that are kept")
 	fs.BoolVar(&includeReview, "include-review", false, "clean: also remove REVIEW items")
 	fs.BoolVar(&opts.KeepBranches, "keep-branches", false, "clean: keep the local branch of a removed merged worktree")
 	fs.BoolVar(&opts.NoBranches, "no-branches", false, "do not look at branches with no worktree")
@@ -198,7 +204,7 @@ func main() {
 	case len(ids) > 0 && match != "":
 		usageError(wantsJSON, "--id and --match can't be combined: the ids already name the items")
 	case len(ids) > 0:
-		// Why: an id may name an item only --all lists (a kept DerivedData, an
+		// Why: an id may name an item only --all lists (a device in use, an
 		// idle simulator); listing every item lets Select say why it is kept.
 		opts.All = true
 	case cmd == "clean":

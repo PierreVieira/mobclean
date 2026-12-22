@@ -293,8 +293,8 @@ struct AppModelTests {
         #expect(model.menuBarState == .scanning)
         try await eventually { model.scanSectionsReached.count == 2 }
         let steps = model.scanSteps
-        #expect(steps.map(\.section) == [.worktrees, .android, .ios, .xcode, .gradle])
-        #expect(steps.map(\.status) == [.done, .waiting, .running, .waiting, .waiting])
+        #expect(steps.map(\.section) == [.worktrees, .android, .ios, .xcode, .gradle, .caches])
+        #expect(steps.map(\.status) == [.done, .waiting, .running, .waiting, .waiting, .waiting])
         #expect(steps[2].done == 14 && steps[2].total == 23)
         model.startScan() // ignored while one runs
         try await eventually { await stub.isHolding }

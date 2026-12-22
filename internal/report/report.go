@@ -35,6 +35,9 @@ func Totals(items []*scan.Item) (remove, review int64) {
 			rm = append(rm, it)
 			all = append(all, it)
 		case scan.Review:
+			if it.ByIDOnly {
+				continue
+			}
 			all = append(all, it)
 		}
 	}

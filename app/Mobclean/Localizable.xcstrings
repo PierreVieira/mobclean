@@ -21130,6 +21130,646 @@
           }
         }
       }
+    },
+    "Processes couldn’t be read": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron leer los procesos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler os processos"
+          }
+        }
+      }
+    },
+    "The running processes couldn’t be listed, so check nothing is using it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron listar los procesos en ejecución: comprueba que nada lo esté usando."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível listar os processos em execução: verifique se nada está usando."
+          }
+        }
+      }
+    },
+    "Gradle’s build cache": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caché de compilación de Gradle"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de build do Gradle"
+          }
+        }
+      }
+    },
+    "Gradle’s build cache. The next builds are slower without it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La caché de compilación de Gradle. Sin ella, las próximas compilaciones son más lentas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O cache de build do Gradle. Sem ele, os próximos builds são mais lentos."
+          }
+        }
+      }
+    },
+    "Caches of a Gradle version": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cachés de una versión de Gradle"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches de uma versão do Gradle"
+          }
+        }
+      }
+    },
+    "Caches of a Gradle version. The next build with it is slow.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cachés de una versión de Gradle. La próxima compilación con ella será lenta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches de uma versão do Gradle. O próximo build com ela será lento."
+          }
+        }
+      }
+    },
+    "Dependencies Gradle downloaded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dependencias que Gradle descargó"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dependências que o Gradle baixou"
+          }
+        }
+      }
+    },
+    "Dependencies Gradle downloaded. It downloads them again; one since deleted from its repository does not come back.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dependencias que Gradle descargó. Las vuelve a descargar; una que se haya borrado de su repositorio no vuelve."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dependências que o Gradle baixou. Ele baixa de novo; uma que tenha sido apagada do repositório dela não volta."
+          }
+        }
+      }
+    },
+    "JDKs Gradle downloaded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JDK que Gradle descargó"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JDKs que o Gradle baixou"
+          }
+        }
+      }
+    },
+    "JDKs Gradle downloaded. It downloads them again when a build asks for one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JDK que Gradle descargó. Los vuelve a descargar cuando una compilación pide uno."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JDKs que o Gradle baixou. Ele baixa de novo quando um build pede um."
+          }
+        }
+      }
+    },
+    "A Kotlin/Native compiler": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un compilador de Kotlin/Native"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um compilador do Kotlin/Native"
+          }
+        }
+      }
+    },
+    "A Kotlin/Native compiler and its caches. A project of that version downloads it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un compilador de Kotlin/Native y sus cachés. Un proyecto de esa versión lo vuelve a descargar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um compilador do Kotlin/Native e seus caches. Um projeto dessa versão o baixa de novo."
+          }
+        }
+      }
+    },
+    "Tools Kotlin/Native downloaded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herramientas que Kotlin/Native descargó"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferramentas que o Kotlin/Native baixou"
+          }
+        }
+      }
+    },
+    "LLVM and other tools Kotlin/Native downloaded. The next native build downloads them again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LLVM y otras herramientas que Kotlin/Native descargó. La próxima compilación nativa las vuelve a descargar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LLVM e outras ferramentas que o Kotlin/Native baixou. O próximo build nativo as baixa de novo."
+          }
+        }
+      }
+    },
+    "Build output of a project": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado de compilación de un proyecto"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saída de build de um projeto"
+          }
+        }
+      }
+    },
+    "Build output of a project that still exists. Xcode builds and indexes it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado de compilación de un proyecto que todavía existe. Xcode lo compila e indexa de nuevo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saída de build de um projeto que ainda existe. O Xcode compila e indexa de novo."
+          }
+        }
+      }
+    },
+    "A cache all Xcode projects share": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una caché que comparten todos los proyectos de Xcode"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um cache que todos os projetos do Xcode compartilham"
+          }
+        }
+      }
+    },
+    "A cache all Xcode projects share. The next builds are slower without it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una caché que comparten todos los proyectos de Xcode. Sin ella, las próximas compilaciones son más lentas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um cache que todos os projetos do Xcode compartilham. Sem ele, os próximos builds são mais lentos."
+          }
+        }
+      }
+    },
+    "Symbols of a device’s system": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Símbolos del sistema de un dispositivo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Símbolos do sistema de um aparelho"
+          }
+        }
+      }
+    },
+    "Symbols of a device’s system. Xcode copies them again when the device connects.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Símbolos del sistema de un dispositivo. Xcode los copia de nuevo cuando el dispositivo se conecta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Símbolos do sistema de um aparelho. O Xcode copia de novo quando o aparelho se conecta."
+          }
+        }
+      }
+    },
+    "Indexes and caches of an IDE": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Índices y cachés de un IDE"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Índices e caches de uma IDE"
+          }
+        }
+      }
+    },
+    "Indexes and caches of an IDE. It indexes again; its local history is kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Índices y cachés de un IDE. Vuelve a indexar; su historial local se conserva."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Índices e caches de uma IDE. Ela indexa de novo; o histórico local fica."
+          }
+        }
+      }
+    },
+    "Go’s build cache": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caché de compilación de Go"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache de build do Go"
+          }
+        }
+      }
+    },
+    "Go’s build cache. The next builds are slower without it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La caché de compilación de Go. Sin ella, las próximas compilaciones son más lentas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O cache de build do Go. Sem ele, os próximos builds são mais lentos."
+          }
+        }
+      }
+    },
+    "Packages npm downloaded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquetes que npm descargó"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pacotes que o npm baixou"
+          }
+        }
+      }
+    },
+    "Packages npm and npx downloaded. They are downloaded again when needed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquetes que npm y npx descargaron. Se vuelven a descargar cuando hacen falta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pacotes que o npm e o npx baixaram. São baixados de novo quando necessário."
+          }
+        }
+      }
+    },
+    "A browser Playwright downloaded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un navegador que Playwright descargó"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um navegador que o Playwright baixou"
+          }
+        }
+      }
+    },
+    "A browser Playwright downloaded. Run playwright install to get it back.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un navegador que Playwright descargó. Ejecuta playwright install para recuperarlo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um navegador que o Playwright baixou. Execute playwright install para tê-lo de volta."
+          }
+        }
+      }
+    },
+    "Swift packages downloaded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquetes Swift descargados"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pacotes Swift baixados"
+          }
+        }
+      }
+    },
+    "Swift packages downloaded. The next build downloads them again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquetes Swift descargados. La próxima compilación los vuelve a descargar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pacotes Swift baixados. O próximo build os baixa de novo."
+          }
+        }
+      }
+    },
+    "Build caches": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cachés de compilación"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caches de build"
+          }
+        }
+      }
+    },
+    "build cache": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "caché de compilación"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cache de build"
+          }
+        }
+      }
+    },
+    "build caches": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cachés de compilación"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "caches de build"
+          }
+        }
+      }
+    },
+    "%lld build caches": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld build cache"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld build caches"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld caché de compilación"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cachés de compilación"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cache de build"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld caches de build"
+                }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld caches de build"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Reading build caches": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo las cachés de compilación"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lendo os caches de compilação"
+          }
+        }
+      }
+    },
+    "Something is using it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo lo está usando"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo está usando isto"
+          }
+        }
+      }
+    },
+    "Its tool, or a program that runs from it, is still running, so it is kept. Quit it and scan again; ./gradlew --stop ends a Gradle daemon.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su herramienta, o un programa que se ejecuta desde ahí, sigue abierto, así que se conserva. Ciérralo y vuelve a analizar; ./gradlew --stop detiene un daemon de Gradle."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ferramenta dele, ou um programa que roda a partir dele, ainda está aberto, por isso ele é mantido. Feche e analise de novo; ./gradlew --stop encerra um daemon do Gradle."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

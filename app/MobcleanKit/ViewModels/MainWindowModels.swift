@@ -13,7 +13,7 @@ public enum KeptGroup: String, CaseIterable, Sendable, Identifiable {
     public init(reasonCode: String?) {
         switch reasonCode {
         // In use, or locked: a locked worktree is one git is told to keep.
-        case "in_use", "device_running", "app_running", "gradle_running", "locked":
+        case "in_use", "device_running", "app_running", "gradle_running", "cache_in_use", "locked":
             self = .inUse
         case "pr_open", "task_open", "task_pr_open", "task_branch", "no_commits_active":
             self = .taskOpen

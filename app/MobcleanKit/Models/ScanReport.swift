@@ -131,8 +131,9 @@ public struct ScanReport: Hashable, Sendable {
         return (remove, review)
     }
 
-    /// Nothing to clean: no REMOVE and no REVIEW items. Branches don't count: they take no space.
-    public var isClean: Bool { !items.contains { $0.verdict != .keep && !$0.isBranch } }
+    /// Nothing to clean: no REMOVE and no REVIEW items. Branches don't count, since they take
+    /// no space, nor do the caches in use day to day: a Mac in use always has some.
+    public var isClean: Bool { !items.contains { $0.verdict != .keep && !$0.isBranch && !$0.byIDOnly } }
 }
 
 /// One element of a list that is dropped, not fatal, when it can't be decoded.

@@ -35,7 +35,7 @@ type ScanInput struct {
 	Repos          []string `json:"repos,omitempty" jsonschema:"git repositories to scan, as absolute paths (~/ works)"`
 	ScanDirs       []string `json:"scan_dirs,omitempty" jsonschema:"folders whose git repositories are all scanned, at any depth, as absolute paths (~/ works)"`
 	DevicePrefixes []string `json:"device_prefixes,omitempty" jsonschema:"emulators and simulators named <prefix><task> belong to a task, e.g. MyApp_; the first prefix a name matches counts. Pass it only together with the folders of the projects those tasks are in"`
-	All            bool     `json:"all,omitempty" jsonschema:"also list what is kept and normally left out: devices tied to no task, DerivedData of existing projects, branches checked out in a worktree"`
+	All            bool     `json:"all,omitempty" jsonschema:"also list what is kept and normally left out: devices tied to no task, branches checked out in a worktree"`
 }
 
 // request checks what the agent asked and finds the repositories. Without any
@@ -211,7 +211,7 @@ func (s *server) addTools(srv *mcp.Server) {
 		return &mcp.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: &no, OpenWorldHint: &online}
 	}
 	mcp.AddTool(srv, &mcp.Tool{Name: "scan", Title: "Scan this Mac", Annotations: reads(true),
-		Description: "Find what mobclean could remove from this Mac, and why: git worktrees, finished branches, Android emulators, iOS simulators, DerivedData, Xcode leftovers, old toolchains and agent data. Removes nothing. " +
+		Description: "Find what mobclean could remove from this Mac, and why: git worktrees, finished branches, Android emulators, iOS simulators, DerivedData, Xcode leftovers, old toolchains, build caches and agent data. Removes nothing. " +
 			"Pass the project folders; without repos or scan_dirs it scans the ones set in the mobclean app or, without the app, the repository of the folder the server was started in. It reads pull requests from GitHub with gh, but runs no git fetch, as that would change the repositories: branches are compared with what was last fetched. " +
 			"A long scan returns status \"running\" and a scan_id to pass to scan_status." + untrustedInItems}, s.scan)
 	mcp.AddTool(srv, &mcp.Tool{Name: "scan_status", Title: "Check a scan", Annotations: reads(false),

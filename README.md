@@ -43,9 +43,11 @@ REMOVE frees 33.7G. REVIEW holds 4.8G more (--include-review).
   goes too.
 - **Mobile toolchains.** DerivedData of projects that no longer exist, simulators nobody booted
   for a month, simulator runtimes no simulator uses, DeviceSupport of iOS versions your devices
-  moved past, old Xcode archives, older copies of Xcode and Android Studio, Android Studio versions
-  you upgraded from, system images no emulator uses, and Gradle versions no project on the Mac uses. It never
-  wipes the live caches of what you use: that only buys a slow next build.
+  moved past (and, for review, the newest one), old Xcode archives, older copies of Xcode and Android Studio, Android Studio versions
+  you upgraded from, system images no emulator uses, and Gradle versions no project on the Mac uses.
+- **The big caches, only when you say so.** Gradle, Kotlin/Native, DerivedData of your live
+  projects, JetBrains and Android Studio, Go, npm, Playwright and SwiftPM caches are listed with
+  what removing each costs. They are never REMOVE, and are kept while their tool runs.
 - **Never removes what is in use**: a worktree with a process working in it, or an app still
   running from its build, a locked worktree, a running emulator, a booted simulator.
 - **Nothing is lost by accident.** Uncommitted work in a worktree is saved as a commit under
@@ -99,7 +101,7 @@ export PATH="$PATH:$HOME/go/bin"
 mobclean                                   # scan the repository you are in (changes nothing)
 mobclean scan --scan-dir ~/StudioProjects  # every repository in a folder
 mobclean clean                             # remove the REMOVE items, after a confirmation
-mobclean clean --include-review            # also the REVIEW items
+mobclean clean --include-review            # also the REVIEW items, but the caches in use day to day
 mobclean clean --match watch-page --yes    # only matching items, no prompt
 mobclean scan --json                       # for scripts and agents: each item has an id
 mobclean clean --id 56dfee93291d           # exactly this item, REVIEW ones too
@@ -119,7 +121,7 @@ mobclean clean --id 76e3f6c8e293@b0edce0  # a branch, only if it is still at tha
 | `--no-branches` | Leave out the branches with no worktree. |
 | `--branch-idle 2160h` | List a branch with no PR for review once untouched this long (90 days); `0`: never. |
 | `--always-keep P` | Branches never to suggest (repeatable; `*` is any text). Replaces the default: `main`, `develop`, `release/*`. |
-| `--all` | Also list devices and DerivedData that are kept, and branches checked out in a worktree. |
+| `--all` | Also list devices that are kept, and branches checked out in a worktree. |
 | `--id ID` | `clean`: remove exactly this item, by the `id` a scan printed (repeatable, or comma-separated). The only way to delete a branch; `ID@COMMIT` skips it if it has a new commit. `ID=VERDICT:REASON_CODE` skips the item if its verdict or reason changed since you saw it. See [Scripts and apps](#scripts-and-apps). |
 | `--agent NAME` | `clean`: record in the history which AI agent asked. Every `--id` must then say what was approved, as `ID=VERDICT:REASON_CODE`. |
 | `--fetch-timeout 60s` | Stop a repository's `git fetch` when it takes longer than this, and go on with the last fetch. Repositories are fetched four at a time. With a limit, the fetch can't ask for a password on the terminal: use an ssh agent or a credential helper. `0`: no limit. |
@@ -203,7 +205,7 @@ launch, during a scan or during a clean; `--offline` skips that too. See [`docs/
 | Verdict | Meaning | `clean` |
 | --- | --- | --- |
 | REMOVE | The work is merged, pushed or rebuilt on demand. | Removed |
-| REVIEW | Removing may lose something: uncommitted changes, unpushed commits, settings, a download. | Only with `--include-review` |
+| REVIEW | Removing may lose something: uncommitted changes, unpushed commits, settings, a download. | With `--include-review`; a build cache only by `--id` |
 | KEEP | In use, running, locked, or its task is still open. | Never |
 
 ### What it looks at
@@ -215,14 +217,15 @@ launch, during a scan or during a clean; `--offline` skips that too. See [`docs/
 | Leftover folders in `.claude/worktrees`, `.worktrees` | empty shells git no longer tracks | folders with files that are not worktrees |
 | Android emulators (AVDs) | the task's PR merged or closed, or its worktree is being removed | the task left nothing but its name |
 | iOS simulators | same as emulators | the simulator's runtime is unavailable; any other simulator not booted for `--sim-idle` |
-| Xcode DerivedData | its project folder no longer exists | |
+| Xcode DerivedData | its project folder no longer exists | of a project that still exists, and the caches projects share (kept while Xcode runs) |
 | Simulator runtimes | | no simulator is built on them (Xcode downloads them again when needed) |
-| Xcode DeviceSupport | | versions older than the newest one of the same device model |
+| Xcode DeviceSupport | | every version; the newest of each device model is kept while Xcode runs |
 | Xcode archives | | older than 90 days: they hold the only copy of that build's dSYMs |
 | Xcode and Android Studio apps | | a copy older than another one installed (never the one `xcode-select` points to, nor a running one) |
 | Android Studio | caches and logs of versions you upgraded from | settings and plugins of those versions |
 | Android SDK system images | | no AVD uses them (AVDs are looked for in `ANDROID_AVD_HOME`, `$ANDROID_USER_HOME/avd` and `~/.android/avd`; when none is found, no image is listed) |
 | Gradle | `caches/<v>`, `daemon/<v>`, `wrapper/dists/gradle-<v>` of versions no project on the Mac uses | those versions ran in the last three days (two weeks without Spotlight) |
+| Build caches | | Gradle (`build-cache-1`, `modules-2`, `jdks`, `caches/<v>` of versions in use), Kotlin/Native (`~/.konan`), JetBrains and Android Studio caches (their local history stays), Go build cache, npm (`_cacache`, `_npx`), Playwright browsers, SwiftPM; kept while their tool runs |
 | Agent data | | Antigravity browser recordings and backups |
 
 Restoring a worktree mobclean removed, with the uncommitted work it saved (and the small files git

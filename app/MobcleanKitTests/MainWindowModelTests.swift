@@ -47,6 +47,7 @@ struct MainWindowModelTests {
         #expect(groups[0].items.map(\.name) == ["Pixel_9", "Gradle 9.9.3"])
         #expect(groups[0].bytes == 13_300_000_000)
         #expect(KeptGroup(reasonCode: "project_exists") == .projectNeedsIt)
+        #expect(KeptGroup(reasonCode: "cache_in_use") == .inUse)
         #expect(KeptGroup(reasonCode: "something_new") == .yours)
         #expect(KeptGroup.inUse.id == "inUse")
     }
@@ -55,7 +56,7 @@ struct MainWindowModelTests {
         #expect(ScanPhase.step(of: "pull_requests") == .pullRequests)
         #expect(ScanPhase.step(of: "emulators") == .worktrees)
         #expect(ScanPhase.section(of: "emulators") == .android)
-        #expect(ScanPhase.step(of: "agent_data") == .gradle)
+        #expect(ScanPhase.step(of: "agent_data") == .caches)
         #expect(ScanPhase.step(of: "measure") == .sizes)
         #expect(ScanPhase.step(of: "deriveddata") == .xcode)
         #expect(ScanPhase.step(of: "clean") == nil)
@@ -67,10 +68,10 @@ struct MainWindowModelTests {
         #expect(model.scanStepStatuses.allSatisfy { $0.status == .waiting })
         model.startScan()
         try await eventually { model.scanSectionsReached == [.ios] }
-        #expect(model.scanStepStatuses.map(\.status) == [.done, .done, .done, .running, .waiting, .waiting, .waiting])
+        #expect(model.scanStepStatuses.map(\.status) == [.done, .done, .done, .running, .waiting, .waiting, .waiting, .waiting])
         // A phase of the next repository doesn't take the steps back.
         model.receive(ScanProgress(phase: "fetch", repo: "/r2"), generation: model.scanGeneration)
-        #expect(model.scanStepStatuses.map(\.status) == [.done, .done, .done, .running, .waiting, .waiting, .waiting])
+        #expect(model.scanStepStatuses.map(\.status) == [.done, .done, .done, .running, .waiting, .waiting, .waiting, .waiting])
         try await eventually { await stub.isHolding }
         await stub.release()
     }

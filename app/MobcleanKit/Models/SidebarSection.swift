@@ -10,13 +10,14 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
     case ios
     case xcode
     case gradle
+    case caches
     case agent
     case history
 
     public var id: String { rawValue }
 
     /// The sections that list items, in sidebar order.
-    public static let categories: [SidebarSection] = [.worktrees, .branches, .android, .ios, .xcode, .gradle, .agent]
+    public static let categories: [SidebarSection] = [.worktrees, .branches, .android, .ios, .xcode, .gradle, .caches, .agent]
 
     /// The ones whose items take space: branches are about tidiness, so they are in no
     /// size, no total and no "Clean everything safe".
@@ -28,7 +29,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
     public var group: Group? {
         switch self {
         case .worktrees, .branches, .android, .ios: .agentTasks
-        case .xcode, .gradle, .agent: .toolchains
+        case .xcode, .gradle, .caches, .agent: .toolchains
         case .overview, .history: nil
         }
     }
@@ -43,6 +44,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
         case Self.branchCategory: self = .branches
         case "Android emulators": self = .android
         case "iOS simulators": self = .ios
+        case "Build caches": self = .caches
         case "Xcode DerivedData", "Xcode leftovers": self = .xcode
         case "Old toolchain versions":
             if (path as NSString).lastPathComponent.hasPrefix("Xcode") {
@@ -72,6 +74,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
         case .ios: "apple.logo"
         case .xcode: "hammer"
         case .gradle: "shippingbox"
+        case .caches: "cylinder.split.1x2"
         case .agent: "sparkles"
         case .history: "clock.arrow.circlepath"
         }
@@ -84,7 +87,7 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
         case .android: "AndroidMark"
         case .xcode: "XcodeMark"
         case .gradle: "GradleMark"
-        case .overview, .branches, .ios, .agent, .history: nil
+        case .overview, .branches, .ios, .caches, .agent, .history: nil
         }
     }
 }

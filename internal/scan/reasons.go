@@ -86,6 +86,26 @@ const (
 	CodeAgentBackup       ReasonCode = "agent_backup"
 )
 
+// Developer caches (and live DerivedData and DeviceSupport).
+const (
+	CodeCacheInUse          ReasonCode = "cache_in_use"
+	CodeCacheProcsUnread    ReasonCode = "cache_processes_unknown"
+	CodeGradleBuildCache    ReasonCode = "gradle_build_cache"
+	CodeGradleVersionCache  ReasonCode = "gradle_version_cache"
+	CodeGradleDependencies  ReasonCode = "gradle_dependencies"
+	CodeGradleJDKs          ReasonCode = "gradle_jdks"
+	CodeKonanToolchain      ReasonCode = "konan_toolchain"
+	CodeKonanDependencies   ReasonCode = "konan_dependencies"
+	CodeDerivedDataLive     ReasonCode = "deriveddata_live"
+	CodeDerivedDataShared   ReasonCode = "deriveddata_shared"
+	CodeDeviceSupportNewest ReasonCode = "devicesupport_newest"
+	CodeIDECache            ReasonCode = "ide_cache"
+	CodeGoBuildCache        ReasonCode = "go_build_cache"
+	CodeNPMCache            ReasonCode = "npm_cache"
+	CodePlaywrightBrowser   ReasonCode = "playwright_browser"
+	CodeSwiftPMCache        ReasonCode = "swiftpm_cache"
+)
+
 // Why a verdict was lowered from REMOVE to REVIEW, in Item.Downgrade: the
 // item keeps the ReasonCode of its decision.
 const (
@@ -131,6 +151,11 @@ var codeVerdicts = []struct {
 	{CodeImageUnused, Review}, {CodeGradleUnused, Remove}, {CodeGradleRecentRun, Review},
 	{CodeGradleRunning, Keep}, {CodeGradleProcsUnread, Review}, {CodeAgentRecording, Review},
 	{CodeAgentBackup, Review},
+	{CodeCacheInUse, Keep}, {CodeCacheProcsUnread, Review}, {CodeGradleBuildCache, Review},
+	{CodeGradleVersionCache, Review}, {CodeGradleDependencies, Review}, {CodeGradleJDKs, Review},
+	{CodeKonanToolchain, Review}, {CodeKonanDependencies, Review}, {CodeDerivedDataLive, Review},
+	{CodeDerivedDataShared, Review}, {CodeDeviceSupportNewest, Review}, {CodeIDECache, Review},
+	{CodeGoBuildCache, Review}, {CodeNPMCache, Review}, {CodePlaywrightBrowser, Review}, {CodeSwiftPMCache, Review},
 }
 
 // ReasonCodes lists every code of an item, for the docs.

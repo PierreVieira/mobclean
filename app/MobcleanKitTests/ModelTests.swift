@@ -11,6 +11,7 @@ struct ModelTests {
         ("Android emulators", "", .android),
         ("iOS simulators", "", .ios),
         ("Xcode DerivedData", "", .xcode),
+        ("Build caches", "/Users/me/.gradle/caches/build-cache-1", .caches),
         ("Xcode leftovers", "", .xcode),
         ("Old toolchain versions", "/Applications/Xcode-26.4.app", .xcode),
         ("Old toolchain versions", "/Users/me/Library/Android/sdk/system-images/android-34/google_apis/arm64-v8a", .android),
@@ -40,7 +41,7 @@ struct ModelTests {
 
     @Test func sectionGroupsAndSymbols() {
         #expect(SidebarSection.categories.filter { $0.group == .agentTasks } == [.worktrees, .branches, .android, .ios])
-        #expect(SidebarSection.categories.filter { $0.group == .toolchains } == [.xcode, .gradle, .agent])
+        #expect(SidebarSection.categories.filter { $0.group == .toolchains } == [.xcode, .gradle, .caches, .agent])
         #expect(SidebarSection.overview.group == nil && SidebarSection.history.group == nil)
         #expect(Set(SidebarSection.allCases.map(\.symbol)).count == SidebarSection.allCases.count)
         #expect(SidebarSection.allCases.filter { $0.brandMark != nil } == [.worktrees, .android, .xcode, .gradle])
@@ -63,6 +64,12 @@ struct ModelTests {
         #expect(report.totals().remove > wt.remove)
         #expect(!report.isClean)
         #expect(try ScanReport.decode(Fixtures.data("empty", "scan.json")).isClean)
+    }
+
+    @Test func cachesInUseDayToDayLeaveTheMacClean() throws {
+        let report = try ScanReport.decode(Fixtures.data("caches", "scan.json"))
+        #expect(!report.items.contains { !$0.byIDOnly })
+        #expect(report.isClean)
     }
 
     @Test func verdictOrder() {

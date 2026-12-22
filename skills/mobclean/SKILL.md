@@ -1,6 +1,6 @@
 ---
 name: mobclean
-description: Free disk space on a mobile developer's Mac with the mobclean CLI - worktrees whose PR merged, task emulators and simulators, DerivedData, Xcode leftovers, old Gradle and Android Studio versions - and delete finished git branches. Use when the user asks to clean up disk space, worktrees, branches, emulators, simulators, DerivedData or Gradle caches, or says the disk is full.
+description: Free disk space on a mobile developer's Mac with the mobclean CLI - worktrees whose PR merged, task emulators and simulators, DerivedData, Xcode leftovers, old Gradle and Android Studio versions, developer build caches - and delete finished git branches. Use when the user asks to clean up disk space, worktrees, branches, emulators, simulators, DerivedData or Gradle caches, or says the disk is full.
 ---
 
 # mobclean
@@ -8,6 +8,9 @@ description: Free disk space on a mobile developer's Mac with the mobclean CLI -
 mobclean finds what AI coding agents and mobile toolchains leave on a Mac and decides, item by item,
 whether it can go: `REMOVE` (safe), `REVIEW` (may lose something) or `KEEP` (in use or needed).
 It removes nothing without being asked.
+
+Caches in use day to day (`by_id_only` in the JSON: build caches, DerivedData of live projects, the
+newest DeviceSupport) are removed only by `--id`; `--include-review` leaves them.
 
 ## With the MCP tools
 

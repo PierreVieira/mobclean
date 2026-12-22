@@ -268,6 +268,7 @@ extension SidebarSection {
         case .ios: "iOS simulators"
         case .xcode: "Xcode"
         case .gradle: "Gradle & Android Studio"
+        case .caches: "Build caches"
         case .agent: "Agent data"
         case .history: "History"
         }

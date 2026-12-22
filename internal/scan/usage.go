@@ -103,15 +103,23 @@ func freedTogether(sets ...*usage) int64 {
 	return total
 }
 
-// measureUsage walks a folder (or file) without following links, until ctx is done.
-func measureUsage(ctx context.Context, root string) *usage {
+// measureUsage walks a folder (or file) without following links, until ctx is
+// done. spare, when not "", is a folder of root left out of the count.
+func measureUsage(ctx context.Context, root, spare string) *usage {
 	u := newUsage()
+	skip := ""
+	if spare != "" {
+		skip = filepath.Join(root, spare)
+	}
 	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
 			return fs.SkipAll
 		}
 		if err != nil {
 			return nil
+		}
+		if d.IsDir() && path == skip {
+			return fs.SkipDir
 		}
 		var st syscall.Stat_t
 		if syscall.Lstat(path, &st) != nil {
