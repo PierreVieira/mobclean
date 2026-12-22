@@ -31,11 +31,11 @@ final class MainWindowTests: XCTestCase {
 
     @MainActor
     func testARunningCleanSaysWhatItRemoves() {
-        let app = AppHarness.launch(fixture: "standard", delayMs: 600)
+        let app = AppHarness.launch(fixture: "standard", delayMs: 3000)
         defer { app.terminate() }
         el(app, "overview.clean").waitToAppear(timeout: 60).click()
         el(app, "sheet.remove").waitToAppear().click()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value BEGINSWITH 'Removing 1 of '")).firstMatch
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value MATCHES 'Removing [0-9]+ of [0-9]+: .+'")).firstMatch
             .waitForExistence(timeout: 30))
     }
 
