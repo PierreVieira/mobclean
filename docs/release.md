@@ -62,7 +62,7 @@ Before the first one, the app has to start Sparkle's updater and run the CLI it 
 2. Refresh the copy of the privacy policy and the terms, if the site's changed
    ([legal.md](legal.md#refreshing-the-copy)).
    If `go.mod` changed, `THIRD_PARTY_LICENSES.md` goes with it, in the CLI's tarball and in the
-   app's `Contents/Resources`: `go test -run TestThirdPartyLicenses -update ./cmd/mobclean` writes it, and
+   app's `Contents/Resources`: `go test ./cmd/mobclean -run TestThirdPartyLicenses -update` writes it, and
    the tests fail when it is out of date.
 3. Actions → **release** → Run workflow, with the version and **publish off**. It tests, builds,
    signs, notarizes, staples and checks everything, then keeps the zip, appcast, CLI tarballs,

@@ -38,7 +38,7 @@ Look for what the change makes wrong, and fix it in the same pull request:
 | MCP tools, or how an agent asks | `docs/mcp.md`, `docs/agent-socket.md`, `skills/mobclean/SKILL.md` (the skill users install) |
 | The app's layout, scripts or tests | `app/README.md` |
 | A string of the app | Portuguese and Spanish in the String Catalogs |
-| A Go or Swift dependency | `THIRD_PARTY_LICENSES.md` (`go test -run TestThirdPartyLicenses -update ./cmd/mobclean` writes the Go ones) |
+| A Go or Swift dependency | `THIRD_PARTY_LICENSES.md` (`go test ./cmd/mobclean -run TestThirdPartyLicenses -update` writes the Go ones) |
 | The release or a cask | `docs/release.md`, `docs/distribution.md` |
 
 - `internal/legal/texts` is a copy of the site's files: never edit it here (`docs/legal.md`).
@@ -78,7 +78,7 @@ Then tell the user what was fixed, and what wasn't and why, and update the descr
 Skip it when only Markdown outside `internal/` and images changed. Otherwise run the checks of each area the branch
 touches. Never push with one failing.
 
-**The command** (`cmd/`, `go.mod`, `internal/`), from the root. `gofmt` must list nothing:
+**The command** (`*.go`, `cmd/`, `go.mod`, `go.sum`, `internal/`), from the root. `gofmt` must list nothing:
 
 ```bash
 gofmt -l .

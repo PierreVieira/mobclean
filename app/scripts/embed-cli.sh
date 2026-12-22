@@ -35,7 +35,7 @@ fi
 identity="${EXPANDED_CODE_SIGN_IDENTITY:--}"
 # The app looks for this identifier in the signature of who uses its socket (docs/agent-socket.md).
 identifier="io.github.pierrevieira.mobclean.cli"
-stamp="$( (cd "$repo" && find . -path ./app -prune -o -path ./spikes -prune -o \( -name '*.go' -o -name go.mod -o -name go.sum -o -path './internal/legal/texts/*.md' \) -print \
+stamp="$( (cd "$repo" && find go.mod go.sum cmd internal \( -name '*.go' -o -name go.mod -o -name go.sum -o -path 'internal/legal/texts/*.md' \) -print \
   | LC_ALL=C sort | xargs shasum; echo "$MARKETING_VERSION $identity $identifier $CONFIGURATION") | shasum | cut -d' ' -f1)"
 if [ -x "$dest/mobclean" ] && [ "$(cat "$work/stamp" 2>/dev/null)" = "$stamp" ]; then
   echo "mobclean CLI unchanged, kept"
