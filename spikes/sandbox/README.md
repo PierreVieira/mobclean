@@ -16,7 +16,7 @@ $B probe > results/granted.json
 ./clean.sh            # remove whatever fixtures are left
 ./outside.sh > results/outside.txt          # the same checks outside the sandbox
 $B exec mobclean scan --all --scan-dir ~/StudioProjects > results/helper-scan.txt 2>&1
-(cd ../.. && go run . scan --all --scan-dir ~/StudioProjects) > results/outside-scan.txt 2>&1
+(cd ../.. && go run ./cmd/mobclean scan --all --scan-dir ~/StudioProjects) > results/outside-scan.txt 2>&1
 ```
 
 `build.sh` signs ad-hoc; the sandbox is enforced the same way. Set `SIGN_ID` to sign with a

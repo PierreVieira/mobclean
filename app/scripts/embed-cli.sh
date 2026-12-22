@@ -1,5 +1,5 @@
 #!/bin/bash
-# Xcode build phase: compiles the Go CLI at the repository root as a universal binary
+# Xcode build phase: compiles the Go CLI (cmd/mobclean) as a universal binary
 # (arm64 + x86_64) into mobclean.app/Contents/Helpers/mobclean, stamped with the app's
 # version, and signs it like the app (hardened runtime, timestamp outside Debug).
 #
@@ -45,7 +45,7 @@ fi
 export CGO_ENABLED=0 GOOS=darwin GOFLAGS=-trimpath
 ldflags="-s -w -X main.version=${MARKETING_VERSION}"
 for arch in arm64 amd64; do
-  (cd "$repo" && GOARCH="$arch" go build -ldflags "$ldflags" -o "$work/mobclean-$arch" .)
+  (cd "$repo" && GOARCH="$arch" go build -ldflags "$ldflags" -o "$work/mobclean-$arch" ./cmd/mobclean)
 done
 lipo -create -output "$dest/mobclean" "$work/mobclean-arm64" "$work/mobclean-amd64"
 
