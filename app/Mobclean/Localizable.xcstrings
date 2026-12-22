@@ -3971,18 +3971,18 @@
         }
       }
     },
-    "By continuing, you agree to the Terms of Use and the Privacy Policy. mobclean shares usage data, such as how many scans and cleans you run, never names, paths or code. You can turn it off in Settings > General.": {
+    "By continuing, you accept:": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Al continuar, aceptas los Términos de uso y la Política de privacidad. mobclean comparte datos de uso, como cuántos análisis y limpiezas haces, nunca nombres, rutas ni código. Puedes desactivarlo en Ajustes > General."
+            "value": "Al continuar, aceptas:"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ao continuar, você concorda com os Termos de uso e a Política de privacidade. O mobclean compartilha dados de uso, como quantas análises e limpezas você faz, nunca nomes, caminhos ou código. Você pode desativar isso em Ajustes > Geral."
+            "value": "Ao continuar, você aceita:"
           }
         }
       }
@@ -4596,18 +4596,18 @@
         }
       }
     },
-    "Counts of scans, cleans and features used, sent to Google Analytics. Never names, paths, branches or code.": {
+    "Counts, such as how many cleans you run, and technical details if the app crashes. We never send your files, your code or your GitHub account, and don't collect the names of your projects and branches.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recuentos de análisis, limpiezas y funciones usadas, enviados a Google Analytics. Nunca nombres, rutas, ramas ni código."
+            "value": "Recuentos, como cuántas limpiezas haces, y detalles técnicos si la app se cierra sola. Nunca enviamos tus archivos, tu código ni tu cuenta de GitHub, y no recopilamos los nombres de tus proyectos y ramas."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contagens de análises, limpezas e recursos usados, enviadas ao Google Analytics. Nunca nomes, caminhos, branches ou código."
+            "value": "Contagens, como quantas limpezas você faz, e detalhes técnicos se o app fechar sozinho. Nunca enviamos seus arquivos, seu código nem a sua conta do GitHub, e não coletamos os nomes dos seus projetos e branches."
           }
         }
       }
@@ -10462,18 +10462,18 @@
         }
       }
     },
-    "Share usage data": {
+    "Share usage data and crash reports": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compartir datos de uso"
+            "value": "Compartir datos de uso e informes de fallos"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compartilhar dados de uso"
+            "value": "Compartilhar dados de uso e relatórios de falha"
           }
         }
       }

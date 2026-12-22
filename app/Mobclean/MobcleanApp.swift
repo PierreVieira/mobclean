@@ -81,6 +81,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.runModal()
     }
 
+    /// Runs once the app finished launching. What the app is made of is put together before
+    /// that, and Crashlytics started then keeps the app from opening.
+    @MainActor static var whenLaunched: @MainActor () -> Void = {}
+
+    func applicationDidFinishLaunching(_ notification: Notification) { Self.whenLaunched() }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     /// Runs as mobclean quits.
@@ -241,10 +247,12 @@ final class AppEnvironment {
         // Only release builds count: a developer's own launches aren't usage.
         #if DEBUG
         let sink: (any UsageSink)? = nil
+        let crashes: (any CrashReporter)? = nil
         #else
         let sink: (any UsageSink)? = quiet ? nil : UsageHelper.bundled()
+        let crashes: (any CrashReporter)? = quiet ? nil : CrashReports.bundled()
         #endif
-        let usage = UsageTracker(preferences: preferences, sink: sink)
+        let usage = UsageTracker(preferences: preferences, sink: sink, crashes: crashes)
         self.usage = usage
         model.usage = usage
         onboarding.usage = usage
@@ -295,7 +303,7 @@ final class AppEnvironment {
         applyAppearance()
         trackChoices()
         model.onScanFinished = { [weak self] report in Task { await self?.notifyFoundSpaceIfAsked(report) } }
-        usage.launched(openedForAgent: openedForAgent)
+        AppDelegate.whenLaunched = { [usage, openedForAgent] in usage.launched(openedForAgent: openedForAgent) }
         agents?.start()
         // For the app's life, not a window's: closing the window must not stop it.
         Task { await run() }

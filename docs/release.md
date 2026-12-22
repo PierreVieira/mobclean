@@ -48,6 +48,7 @@ maintainer does it; nothing in the repository holds a secret.
    | `HOMEBREW_TAP_GITHUB_TOKEN` | secret | already set: Contents write on `homebrew-tap` |
    | `APPLE_TEAM_ID` | variable | the team ID shown on the certificate |
    | `FIREBASE_PLIST_BASE64` | variable | `base64 -i GoogleService-Info.plist`, of the Firebase app `io.github.pierrevieira.mobclean.usage` ([analytics.md](analytics.md)); its ids aren't secret |
+   | `FIREBASE_CRASH_PLIST_BASE64` | variable | The same, of the Firebase app `io.github.pierrevieira.mobclean`, for crash reports |
    | `SPARKLE_PUBLIC_ED_KEY` | variable | the public key `generate_keys` printed |
 
 ## Release

@@ -12,7 +12,7 @@ remove on its own.
 | `MobcleanKit/` | Everything that is not a view: the `ScannerClient` protocol and its CLI and fixture implementations, decoding, formatting, view models. Covered by the coverage gate. |
 | `MobcleanKit/Agents/` | What AI agents ask: the socket (`docs/agent-socket.md`), who may use it, and the requests with their approval. |
 | `Mobclean/` | The app: SwiftUI views and assets. |
-| `MobcleanUsage/` | The sandboxed program inside the app that has Google's Firebase SDK and sends usage data (`docs/analytics.md`). |
+| `MobcleanUsage/` | The sandboxed program inside the app that has Google Analytics and sends usage data (`docs/analytics.md`). |
 | `MobcleanKitTests/` | Unit tests, with Swift Testing. |
 | `MobcleanUITests/` | End-to-end tests, with XCUITest, on fixtures. |
 | `MobcleanViewTests/` | Tests hosted in the app: plural strings, the app delegate, the logos in the asset catalog, the About panel's credits, and off-screen renders of the screens to PNG files, to compare them with the design canvas. |

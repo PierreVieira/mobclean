@@ -190,8 +190,8 @@ mobclean terms --lang pt-BR   # the terms of use; also en and es
 ```
 
 Both are in the app too, in Settings and in the Help menu. The command sends no usage data. The app
-shares some, such as how many scans and cleans you run, never names or paths; turn it off in Settings >
-General ([`docs/analytics.md`](docs/analytics.md)). mobclean comes with
+shares some, such as how many scans and cleans you run, and reports its crashes; turn both off in onboarding or in
+Settings > General ([`docs/analytics.md`](docs/analytics.md)). mobclean comes with
 a copy of the texts and asks mobclean.app for the current one only when you open a text, never at
 launch, during a scan or during a clean; `--offline` skips that too. See [`docs/legal.md`](docs/legal.md).
 

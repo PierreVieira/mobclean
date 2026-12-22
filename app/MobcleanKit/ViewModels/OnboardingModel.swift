@@ -251,6 +251,6 @@ public final class OnboardingModel {
         // It can be open again later, which is no new user.
         let first = !preferences.onboarded
         preferences.onboarded = true
-        if first { usage?.track(.onboardingFinished(gitHub: preferences.gitHub, folders: preferences.projectFolders.count)) }
+        if first { usage?.onboarded() }
     }
 }

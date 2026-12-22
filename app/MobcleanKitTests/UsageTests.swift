@@ -13,6 +13,13 @@ final class RecordingUsage: UsageSink, @unchecked Sendable {
 }
 
 @MainActor
+private final class RecordingCrashes: CrashReporter {
+    var calls: [String] = []
+    func start() { calls.append("start") }
+    func stop() { calls.append("stop") }
+}
+
+@MainActor
 @Suite("Usage data")
 struct UsageTests {
     private func tracker(onboarded: Bool = true) -> (Preferences, RecordingUsage, UsageTracker) {
@@ -53,6 +60,47 @@ struct UsageTests {
         usage.launched(openedForAgent: true)
         #expect(sink.names == ["app_launched"] && sink.timesForgotten == 1)
         #expect(sink.events.first?.params["opened_for_agent"] == .text("yes"))
+    }
+
+    @Test func crashesAreReportedOnlyWhileShared() {
+        let p = Preferences(defaults: freshDefaults())
+        let crashes = RecordingCrashes(), sink = RecordingUsage()
+        let usage = UsageTracker(preferences: p, sink: sink, crashes: crashes)
+        // Before onboarding ends nothing starts. Turned off, what an earlier installation left goes.
+        p.shareUsageData = false
+        p.shareUsageData = true
+        #expect(crashes.calls == ["stop", "stop"] && sink.timesForgotten == 1)
+        crashes.calls = []
+        let onboarding = OnboardingModel(preferences: p, scanner: StubScanner(), deviceFlow: nil, tokens: MemoryTokenStore())
+        onboarding.usage = usage
+        onboarding.finish()
+        #expect(crashes.calls == ["start"])
+        p.shareUsageData = false
+        p.shareUsageData = true
+        #expect(crashes.calls == ["start", "stop", "start"])
+    }
+
+    @Test func aLaunchWithSharingOffErasesCrashesInsteadOfReportingThem() {
+        for (shares, onboarded, call) in [(true, true, "start"), (false, true, "stop"), (true, false, "stop")] {
+            let p = Preferences(defaults: freshDefaults())
+            p.onboarded = onboarded
+            p.shareUsageData = shares
+            let crashes = RecordingCrashes()
+            UsageTracker(preferences: p, sink: nil, crashes: crashes).launched(openedForAgent: false)
+            #expect(crashes.calls == [call])
+        }
+    }
+
+    @Test func turnedOffInOnboardingNothingIsEverSent() {
+        let p = Preferences(defaults: freshDefaults())
+        let crashes = RecordingCrashes(), sink = RecordingUsage()
+        let usage = UsageTracker(preferences: p, sink: sink, crashes: crashes)
+        let onboarding = OnboardingModel(preferences: p, scanner: StubScanner(), deviceFlow: nil, tokens: MemoryTokenStore())
+        onboarding.usage = usage
+        p.shareUsageData = false
+        onboarding.finish()
+        usage.launched(openedForAgent: false)
+        #expect(sink.events.isEmpty && !crashes.calls.contains("start"))
     }
 
     @Test func scansAndCleansAreCountedWithoutNames() async throws {

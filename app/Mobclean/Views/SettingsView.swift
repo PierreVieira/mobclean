@@ -82,8 +82,8 @@ private struct GeneralPane: View {
             }
             Section {
                 Toggle(isOn: $prefs.shareUsageData) {
-                    Text("Share usage data")
-                    Text("Counts of scans, cleans and features used, sent to Google Analytics. Never names, paths, branches or code.")
+                    Text(SharingText.title)
+                    Text(SharingText.detail)
                 }
                 .accessibilityIdentifier("settings.usageData")
                 let open = OpenLegalText(model: app.legal, openWindow: openWindow)

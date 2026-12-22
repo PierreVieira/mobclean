@@ -84,11 +84,12 @@ private struct WelcomeStep: View {
 
     var body: some View {
         @Bindable var prefs = onboarding.preferences
-        VStack(spacing: 14) {
-            AppMark(size: 88).padding(.top, 8)
+        VStack(spacing: 12) {
+            AppMark(size: 60)
             Text("Welcome to mobclean").font(.largeTitle.bold())
             Text("It finds what coding agents and mobile toolchains leave on your Mac: finished worktrees, task emulators and simulators, old Xcode and Gradle versions. It tells you why each one can go.")
-                .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 480)
+                .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 480)
             HStack(spacing: 12) {
                 Promise(title: "Nothing goes on its own", text: "You confirm every clean.")
                 Promise(title: "Work is never lost", text: "Unsaved changes are backed up first.")
@@ -107,7 +108,7 @@ private struct WelcomeStep: View {
             .fixedSize()
             .padding(.top, 10)
             .accessibilityIdentifier("onboarding.language")
-            AgreementNote().padding(.top, 6)
+            SharingChoice(prefs: prefs).padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         .containerID("onboarding.welcome")
@@ -129,27 +130,48 @@ private struct WelcomeStep: View {
     }
 }
 
-/// What going on means: the texts it accepts, and the usage data mobclean sends from then on.
-struct AgreementNote: View {
+/// What the switch that shares usage data and crash reports says, here and in Settings. Change it
+/// together with the privacy policy.
+enum SharingText {
+    static var title: LocalizedStringKey { "Share usage data and crash reports" }
+    static var detail: LocalizedStringKey { "Counts, such as how many cleans you run, and technical details if the app crashes. We never send your files, your code or your GitHub account, and don't collect the names of your projects and branches." }
+}
+
+/// Whether usage data and crash reports are shared, on until the user says otherwise, and the
+/// texts that going on accepts. Nothing is sent before onboarding ends.
+struct SharingChoice: View {
+    @Bindable var prefs: Preferences
     @Environment(LegalModel.self) private var legal
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         let open = OpenLegalText(model: legal, openWindow: openWindow)
-        VStack(spacing: 6) {
-            Text("By continuing, you agree to the Terms of Use and the Privacy Policy. mobclean shares usage data, such as how many scans and cleans you run, never names, paths or code. You can turn it off in Settings > General.")
-                .foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("onboarding.agreement")
-            HStack(spacing: 16) {
+        VStack(spacing: 10) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(SharingText.title).fontWeight(.semibold)
+                    Text(SharingText.detail)
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Toggle(SharingText.title, isOn: $prefs.shareUsageData)
+                    .toggleStyle(.switch).labelsHidden()
+                    .accessibilityIdentifier("onboarding.usageData")
+            }
+            .padding(14)
+            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
+            HStack(spacing: 10) {
+                Text("By continuing, you accept:").foregroundStyle(.secondary)
+                    .accessibilityIdentifier("onboarding.agreement")
                 ForEach([LegalText.terms, .privacy]) { text in
                     Button(text.title) { open(text) }.buttonStyle(.link)
                         .accessibilityIdentifier("onboarding.legal.\(text.rawValue)")
                 }
             }
+            .font(.caption)
         }
-        .font(.caption)
-        .frame(maxWidth: 560)
+        .frame(maxWidth: 620)
     }
 }
 

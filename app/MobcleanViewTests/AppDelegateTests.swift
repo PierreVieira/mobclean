@@ -37,4 +37,14 @@ struct AppDelegateTests {
         #expect(NotificationClicks.request(notification: "agent-removed.req-1", action: UNNotificationDefaultActionIdentifier) == "req-1")
         #expect(NotificationClicks.request(notification: "low-space", action: UNNotificationDefaultActionIdentifier) == nil)
     }
+
+    /// Usage data and crash reports start here.
+    @Test func whatWaitsForTheLaunchRunsWhenItEnds() {
+        let before = AppDelegate.whenLaunched
+        defer { AppDelegate.whenLaunched = before }
+        var runs = 0
+        AppDelegate.whenLaunched = { runs += 1 }
+        AppDelegate().applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+        #expect(runs == 1)
+    }
 }
