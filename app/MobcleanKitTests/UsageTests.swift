@@ -66,10 +66,11 @@ struct UsageTests {
         let p = Preferences(defaults: freshDefaults())
         let crashes = RecordingCrashes(), sink = RecordingUsage()
         let usage = UsageTracker(preferences: p, sink: sink, crashes: crashes)
-        // Before onboarding ends the switch changes nothing outside the app.
+        // Before onboarding ends nothing starts. Turned off, what an earlier installation left goes.
         p.shareUsageData = false
         p.shareUsageData = true
-        #expect(crashes.calls.isEmpty && sink.timesForgotten == 0)
+        #expect(crashes.calls == ["stop", "stop"] && sink.timesForgotten == 1)
+        crashes.calls = []
         let onboarding = OnboardingModel(preferences: p, scanner: StubScanner(), deviceFlow: nil, tokens: MemoryTokenStore())
         onboarding.usage = usage
         onboarding.finish()

@@ -10,33 +10,47 @@ import MobcleanKit
 final class CrashReports: CrashReporter {
     /// Nil in a build without the Firebase project's settings.
     static func bundled(in bundle: Bundle = .main) -> CrashReports? {
+        let files = FileManager.default
         guard bundle.path(forResource: "GoogleService-Info", ofType: "plist") != nil,
               let id = bundle.bundleIdentifier,
-              let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
-        return CrashReports(folder: caches.appendingPathComponent("com.crashlytics.data").appendingPathComponent(id))
+              let caches = files.urls(for: .cachesDirectory, in: .userDomainMask).first,
+              let support = files.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        return CrashReports(
+            reports: caches.appendingPathComponent("com.crashlytics.data").appendingPathComponent(id),
+            identity: support.appendingPathComponent(id).appendingPathComponent("com.crashlytics")
+        )
     }
 
     /// Where the SDK keeps this app's reports.
-    private let folder: URL
+    private let reports: URL
+    /// Where it keeps the random id of this installation.
+    private let identity: URL
 
-    private init(folder: URL) { self.folder = folder }
+    private init(reports: URL, identity: URL) {
+        self.reports = reports
+        self.identity = identity
+    }
 
     func start() {
-        if FirebaseApp.app() == nil {
-            // AppKit hides exceptions otherwise, and Crashlytics never sees them.
-            UserDefaults.standard.register(defaults: ["NSApplicationCrashOnExceptions": true])
-            FirebaseApp.configure()
-        }
+        // AppKit hides exceptions otherwise: Crashlytics never sees them, and the app goes on in an
+        // unknown state, which isn't safe for one that removes files.
+        UserDefaults.standard.register(defaults: [Self.crashOnExceptions: true])
+        if FirebaseApp.app() == nil { FirebaseApp.configure() }
         Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(true)
     }
 
     func stop() {
-        guard FirebaseApp.app() != nil else {
+        UserDefaults.standard.register(defaults: [Self.crashOnExceptions: false])
+        if FirebaseApp.app() == nil {
             // The SDK isn't started just to erase.
-            try? FileManager.default.removeItem(at: folder)
-            return
+            try? FileManager.default.removeItem(at: reports)
+        } else {
+            Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(false)
+            Crashlytics.crashlytics().deleteUnsentReports()
         }
-        Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(false)
-        Crashlytics.crashlytics().deleteUnsentReports()
+        // A running SDK still has the id in memory: the new one comes with the next launch.
+        try? FileManager.default.removeItem(at: identity)
     }
+
+    private static let crashOnExceptions = "NSApplicationCrashOnExceptions"
 }

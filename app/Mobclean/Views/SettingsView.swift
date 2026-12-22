@@ -82,8 +82,8 @@ private struct GeneralPane: View {
             }
             Section {
                 Toggle(isOn: $prefs.shareUsageData) {
-                    Text("Share usage data and crash reports")
-                    Text("Counts, such as how many cleans you run, and what failed if the app crashes. We never send your files, your code, the names of your projects and branches, or your GitHub account.")
+                    Text(SharingText.title)
+                    Text(SharingText.detail)
                 }
                 .accessibilityIdentifier("settings.usageData")
                 let open = OpenLegalText(model: app.legal, openWindow: openWindow)

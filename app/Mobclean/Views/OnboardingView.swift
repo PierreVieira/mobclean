@@ -130,6 +130,13 @@ private struct WelcomeStep: View {
     }
 }
 
+/// What the switch that shares usage data and crash reports says, here and in Settings. Change it
+/// together with the privacy policy.
+enum SharingText {
+    static var title: LocalizedStringKey { "Share usage data and crash reports" }
+    static var detail: LocalizedStringKey { "Counts, such as how many cleans you run, and technical details if the app crashes. We never send your files, your code or your GitHub account, and don't collect the names of your projects and branches." }
+}
+
 /// Whether usage data and crash reports are shared, on until the user says otherwise, and the
 /// texts that going on accepts. Nothing is sent before onboarding ends.
 struct SharingChoice: View {
@@ -142,13 +149,13 @@ struct SharingChoice: View {
         VStack(spacing: 10) {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Share usage data and crash reports").fontWeight(.semibold)
-                    Text("Counts, such as how many cleans you run, and what failed if the app crashes. We never send your files, your code, the names of your projects and branches, or your GitHub account.")
+                    Text(SharingText.title).fontWeight(.semibold)
+                    Text(SharingText.detail)
                         .font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Toggle("Share usage data and crash reports", isOn: $prefs.shareUsageData)
+                Toggle(SharingText.title, isOn: $prefs.shareUsageData)
                     .toggleStyle(.switch).labelsHidden()
                     .accessibilityIdentifier("onboarding.usageData")
             }

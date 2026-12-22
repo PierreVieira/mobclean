@@ -4596,18 +4596,18 @@
         }
       }
     },
-    "Counts, such as how many cleans you run, and what failed if the app crashes. We never send your files, your code, the names of your projects and branches, or your GitHub account.": {
+    "Counts, such as how many cleans you run, and technical details if the app crashes. We never send your files, your code or your GitHub account, and don't collect the names of your projects and branches.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recuentos, como cuántas limpiezas haces, y qué falló si la app se cierra sola. Nunca enviamos tus archivos, tu código, los nombres de tus proyectos y ramas ni tu cuenta de GitHub."
+            "value": "Recuentos, como cuántas limpiezas haces, y detalles técnicos si la app se cierra sola. Nunca enviamos tus archivos, tu código ni tu cuenta de GitHub, y no recopilamos los nombres de tus proyectos y ramas."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contagens, como quantas limpezas você faz, e o que falhou se o app fechar sozinho. Nunca enviamos seus arquivos, seu código, os nomes dos seus projetos e branches nem a sua conta do GitHub."
+            "value": "Contagens, como quantas limpezas você faz, e detalhes técnicos se o app fechar sozinho. Nunca enviamos seus arquivos, seu código nem a sua conta do GitHub, e não coletamos os nomes dos seus projetos e branches."
           }
         }
       }

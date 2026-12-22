@@ -12,8 +12,9 @@ The privacy policy (`#usage`) describes exactly this. Change both together.
 - Never before onboarding ends, so not before its first screen offered the switch.
 - Never in debug builds, tests, previews or on fixtures, nor in a build without the Firebase project's
   `GoogleService-Info.plist`. Each of the two programs has its own, git-ignored; the release workflow writes them.
-- Turning it off stops it at once, drops what was still to be sent and forgets the installation's id.
-  Turning it on again starts with a new id.
+- Turning it off stops it at once, drops what was still to be sent and forgets the installation's ids. Turning it
+  on again starts with new ones, for crash reports from the next launch on, since a running Crashlytics keeps its own
+  in memory. A crash report already handed to Google's upload queue, while offline, can still go.
 - A crash while it is off is erased at the next launch, so turning it on later doesn't send it.
 
 ## A program of its own
@@ -47,11 +48,15 @@ can be: its code is open source, and it keeps its reports in a folder of this ap
 - It has a Firebase app of its own in the same project, `io.github.pierrevieira.mobclean`.
 - **It starts after the app finished launching** (`AppDelegate.whenLaunched`). Started in an `init`, before AppKit, the app
   never opens. So a crash before that isn't reported.
+- The random id of the installation is in
+  `~/Library/Application Support/io.github.pierrevieira.mobclean/com.crashlytics`.
 - A report has the stack, the error's message, the Mac's model, memory and disk space, the versions, the language and the
   paths of the app's own binaries. So never put a name or a path in a `fatalError` or `precondition` message, and don't
   use `log`, `setCustomValue`, `setUserID` or `record(error:)`, which can carry them.
+  The message of an error of macOS isn't ours, and could name a file: the policy says so.
 - Sent reports pass through `~/Library/Caches/google-sdks-events`, a queue that apps with Google's SDKs share.
-- `NSApplicationCrashOnExceptions` is on while it runs: AppKit hides Objective-C exceptions otherwise.
+- `NSApplicationCrashOnExceptions` is on while it runs: AppKit hides Objective-C exceptions otherwise, and the app would
+  go on in an unknown state, which isn't safe for one that removes files.
 - The Keychain error above also happens here, so reports arrive and "crash-free users" doesn't.
 - The release workflow uploads the symbols that turn addresses into functions and lines.
 

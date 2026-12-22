@@ -14,7 +14,13 @@ resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 mkdir -p "$dest" "$work" "$resources"
 
 # The licenses of the Go modules inside the CLI go with it.
-cp "$repo/THIRD_PARTY_LICENSES.md" "$resources/"
+# The command's libraries, then the ones of Google that the app has too.
+{
+  cat "$repo/THIRD_PARTY_LICENSES.md"
+  printf '\n## Google Analytics and Crashlytics\n\n```text\n'
+  cat "$repo/app/MobcleanUsage/THIRD_PARTY_LICENSES.txt"
+  printf '\n```\n'
+} > "$resources/THIRD_PARTY_LICENSES.md"
 
 # An app started from Xcode gets a short PATH; look where Go usually is.
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/usr/local/go/bin"

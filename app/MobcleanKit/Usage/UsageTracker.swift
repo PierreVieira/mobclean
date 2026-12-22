@@ -12,7 +12,7 @@ public protocol UsageSink: Sendable {
 public protocol CrashReporter {
     /// Reports crashes from now on, and sends the one the app had the last time.
     func start()
-    /// Stops, and erases what wasn't sent. Also asked for at launch while sharing is off, for
+    /// Stops, and erases what wasn't sent and the installation's id. Also asked for at launch while sharing is off, for
     /// a crash since: turning sharing on later must not send it.
     func stop()
 }
@@ -44,24 +44,23 @@ public final class UsageTracker {
 
     /// The app finished launching. Not sooner: AppKit fails when Crashlytics starts before it.
     public func launched(openedForAgent: Bool) {
-        if shares { crashes?.start() } else { crashes?.stop() }
+        reportCrashesIfShared()
         track(.appLaunched(openedForAgent: openedForAgent, scans: preferences.scanFrequency))
     }
 
     /// Onboarding ended for the first time.
     func onboarded() {
-        if shares { crashes?.start() }
+        reportCrashesIfShared()
         track(.onboardingFinished(gitHub: preferences.gitHub, folders: preferences.projectFolders.count))
     }
 
+    private func reportCrashesIfShared() {
+        if shares { crashes?.start() } else { crashes?.stop() }
+    }
+
     private func sharingChanged(_ on: Bool) {
-        // Before onboarding ends nothing was sent or kept.
-        guard preferences.onboarded else { return }
-        if on {
-            crashes?.start()
-        } else {
-            sink?.forget()
-            crashes?.stop()
-        }
+        // Also before onboarding ends: an earlier installation can have left something.
+        if !on { sink?.forget() }
+        reportCrashesIfShared()
     }
 }

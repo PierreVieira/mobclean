@@ -167,6 +167,8 @@ jobs:
       # Without them, crash reports have addresses instead of functions and lines.
       - name: Send the symbols to Crashlytics
         if: inputs.publish
+        # No reason to stop a release that is already notarized.
+        continue-on-error: true
         working-directory: app
         run: |
           build/packages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols \
