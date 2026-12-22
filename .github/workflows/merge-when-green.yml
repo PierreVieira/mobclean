@@ -97,7 +97,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')) ||
+      github.event.workflow_run.conclusion != 'skipped') ||
       (needs.sweep.result == 'success' && needs.sweep.outputs.branches != '' &&
       needs.sweep.outputs.branches != '[]'))
     # One branch on an event, every labeled one on a sweep. toJSON quotes the event's branch name.
@@ -222,8 +222,8 @@ jobs:
           running=$(GH_TOKEN="$GITHUB_TOKEN" HEAD="$head" gh api --method GET "repos/$GH_REPO/actions/runs" \
             -f branch="$HEAD_BRANCH" -f event=pull_request -f per_page=100 \
             --jq '.workflow_runs[] | select(.status != "completed" and .id != (env.TRIGGER_RUN_ID | tonumber))
-              | select(.path != ".github/workflows/merge-when-green.yml")
-              | select(.head_sha == env.HEAD or .path == ".github/workflows/ai-review.yml")
+              | select(.name != "merge-when-green")
+              | select(.head_sha == env.HEAD or .name == "ai-review")
               | "\(.name) (\(.head_sha[:7]))"')
           if [ -n "$running" ]; then
             echo "#$pr still has workflows running:"
@@ -278,12 +278,24 @@ jobs:
           HEAD_SHA: ${{ steps.green.outputs.head }}
         run: |
           for attempt in 1 2 3; do
+            # Someone may have taken the label off to hold the pull request while its checks were read.
+            # A read that fails is no answer: it is tried again, without merging.
+            answer=
+            labeled="$(gh pr view "$PR_NUMBER" --json labels \
+              --jq 'any(.labels[]; .name == "merge-when-green")')" || labeled=unknown
+            if [ "$labeled" = false ]; then
+              echo "#$PR_NUMBER lost its label meanwhile: not merged."
+              exit 0
+            fi
+
             # Only gh's first line is kept, "gh: <GitHub's message> (HTTP <status>)": the answer's JSON
             # goes, and so does a hint about scopes gh may add after it.
-            if answer="$(gh api --method PUT "repos/$GH_REPO/pulls/$PR_NUMBER/merge" \
+            if [ "$labeled" = true ] && answer="$(gh api --method PUT "repos/$GH_REPO/pulls/$PR_NUMBER/merge" \
               -f merge_method=squash -f sha="$HEAD_SHA" 2>&1 > /dev/null)"; then
-              # The label only means "merge this once it is green", so it goes once that is done.
-              gh api --method DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/merge-when-green" > /dev/null
+              # The label only means "merge this once it is green", so it goes once that is done. Someone
+              # may have taken it off already.
+              gh api --method DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/merge-when-green" > /dev/null \
+                || echo "::warning::Merged, but the merge-when-green label couldn't be taken off."
               exit 0
             fi
             echo "$answer"
@@ -305,7 +317,7 @@ jobs:
             # moved under the merge, or GitHub still working out whether the branch merges, which it
             # answers with the same words as a conflict.
             case "$reason" in
-              '' | 'Base branch was modified'* | *'(HTTP 5'[0-9][0-9]')' | *'rate limit'*) ;;
+              '' | 'Base branch was modified'* | *'already in progress'* | *'(HTTP 5'[0-9][0-9]')' | *'rate limit'*) ;;
               'Pull Request is not mergeable'*)
                 if [ "${now##* }" = CONFLICTING ]; then break; fi
                 ;;

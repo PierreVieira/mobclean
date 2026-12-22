@@ -68,10 +68,10 @@ ai-review --provider antigravity --fallback claude --effort high --base origin/m
 ```
 
 Both come from [Quartel-Enterprise/ai-review](https://github.com/Quartel-Enterprise/ai-review), installed on the
-maintainer's Mac. Without them, use the `code-review` skill, which Claude Code has built in. Fix every finding, small ones included, after checking it
-against the code: one that is wrong stays as it is. A bug gets its regression test. Look twice at anything that decides
-what is removed or approved: mobclean must never delete what the user didn't choose. Then tell the user what was fixed,
-and what wasn't and why, and update the description if the behavior changed.
+maintainer's Mac. Without them, use the `code-review` skill, which Claude Code has built in. Fix every finding, small
+ones included, after checking it against the code: one that is wrong stays as it is. A bug gets its regression test.
+Look twice at anything that decides what is removed or approved: mobclean must never delete what the user didn't choose.
+Then tell the user what was fixed, and what wasn't and why, and update the description if the behavior changed.
 
 ### 5. Run the checks
 
