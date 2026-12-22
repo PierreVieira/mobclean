@@ -33,6 +33,7 @@ mobclean saves:
 - **GitHub:** mobclean asks for the state of your repositories' pull requests, through the GitHub CLI you are signed in to or the token you gave it. The app's own sign-in only asks to read pull requests.
 - **Your git remotes:** before a scan it runs `git fetch`, as you would, on the repositories you chose.
 - **Updates:** the app downloads its list of versions, and new versions, from GitHub. You turn the automatic check off in Settings.
+- **Usage data:** the app sends counts to Google Analytics, as [The app's usage data](/privacy#usage) says.
 - **These texts:** when you open this policy or the terms in the app or the command, it asks mobclean.app for the current version. Offline, it shows the last version it downloaded, or the one it came with.
 
 GitHub handles those requests under its own privacy statement, and each git host under its own. We don't see them. mobclean.app sees only what any website sees in a request, described in [This website](/privacy#site).
@@ -47,7 +48,7 @@ To know what people use and what to improve, the app counts what is done with it
 - **Kept away from your files:** Google's library isn't open source. It runs in a program of its own inside the app, in the macOS sandbox, which can't read your files or mobclean's history. It gets only what the app hands it.
 - **How to turn it off:** in Settings > General, at any time. Nothing else in the app changes.
 
-We use it only for statistics, not for advertising, and don't sell it. We rely on legitimate interest (LGPD, art. 7, IX), and you can object by turning it off. Google may process this data outside Brazil, mostly in the United States, under the safeguards of article 33 of the LGPD, and keeps the data of each event for 14 months at most.
+We use it only for statistics, not for advertising, and don't sell it. We rely on legitimate interest (LGPD, art. 7, IX), and you can object by turning it off. Google may process this data outside Brazil, mostly in the United States, under the safeguards of article 33 of the LGPD, and keeps the data of each event for 14 months at most. Reports keep only totals after that.
 
 ## AI agents you connect {#agents}
 
@@ -78,7 +79,7 @@ We rely on legitimate interest (LGPD, art. 7, IX) and, for requests about your d
 
 ## How to erase it {#erase}
 
-Disconnect your agents in Settings > Agents first, so the app takes its lines out of their settings. If you set one up by hand, take them out yourself. Then deleting the app and the folder `~/Library/Application Support/mobclean` erases the history, the list of agents and the copies of their settings. To erase only a part:
+Disconnect your agents in Settings > Agents first, so the app takes its lines out of their settings. If you set one up by hand, take them out yourself. Then deleting the app and the folders `~/Library/Application Support/mobclean` and `~/Library/Containers/io.github.pierrevieira.mobclean.usage` erases the history, the list of agents, the copies of their settings and the usage data kept on your Mac. To erase only a part:
 
 - **History:** delete `history.jsonl` in that folder. The agents' requests go with it, and mobclean can no longer restore or recreate what it removed before.
 - **Copies of agents' settings:** delete `agent-settings-copies` in that folder, after you disconnect your agents. Disconnecting one doesn't delete its copies, and it saves one more.
@@ -90,7 +91,7 @@ The app's settings let you stop using the GitHub sign-in, and you can revoke it 
 
 ## Your rights {#rights}
 
-Under the LGPD (art. 18), you can ask whether we handle your data, see it, correct it, have it deleted, object to its use, and complain to Brazil's National Data Protection Authority (ANPD). Unless you wrote to us, we keep nothing that says who you are, so we may not be able to find data about you.
+Under the LGPD (art. 18), you can ask whether we handle your data, see it, correct it, have it deleted, object to its use, and complain to Brazil's National Data Protection Authority (ANPD). Unless you wrote to us, we keep nothing that says who you are, so we may not be able to find data about you. That includes the usage data already sent: it carries only the random number of an installation, so we can't tell which is yours. Turning it off stops it, and what was sent goes after the time said above.
 
 ## Changes and contact {#contact}
 

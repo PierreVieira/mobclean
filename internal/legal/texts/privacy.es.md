@@ -33,6 +33,7 @@ mobclean guarda:
 - **GitHub:** mobclean consulta el estado de los pull requests de tus repositorios, con el GitHub CLI en el que ya iniciaste sesión o con el token que le diste. El acceso de la propia app solo pide leer pull requests.
 - **Tus remotos de git:** antes de un análisis ejecuta `git fetch`, como harías tú, en los repositorios que elegiste.
 - **Actualizaciones:** la app descarga de GitHub la lista de versiones y las versiones nuevas. Puedes desactivar la búsqueda automática en Ajustes.
+- **Datos de uso:** la app envía recuentos a Google Analytics, como dice la sección [Datos de uso de la app](/privacy#usage).
 - **Estos textos:** cuando abres esta política o los términos en la app o en el comando, pide la versión actual a mobclean.app. Sin conexión, muestra la última versión que descargó o la que trae.
 
 GitHub trata esas solicitudes según su propia política, y cada servidor de git según la suya. Nosotros no las vemos. mobclean.app solo ve lo que cualquier sitio ve en una visita, descrito en [Este sitio](/privacy#site).
@@ -47,7 +48,7 @@ Para saber qué usa la gente y qué mejorar, la app cuenta lo que se hace en ell
 - **Lejos de tus archivos:** la biblioteca de Google no es de código abierto. Se ejecuta en un programa aparte dentro de la app, en el sandbox de macOS, que no puede leer tus archivos ni el historial de mobclean. Solo recibe lo que la app le entrega.
 - **Cómo desactivarlo:** en Ajustes > General, cuando quieras. Nada más cambia en la app.
 
-Lo usamos solo para estadísticas, no para publicidad, y no lo vendemos. La base es el interés legítimo (LGPD, art. 7, IX), y puedes oponerte desactivándolo. Google puede tratar estos datos fuera de Brasil, sobre todo en Estados Unidos, con las garantías del artículo 33 de la LGPD, y guarda los datos de cada evento 14 meses como máximo.
+Lo usamos solo para estadísticas, no para publicidad, y no lo vendemos. La base es el interés legítimo (LGPD, art. 7, IX), y puedes oponerte desactivándolo. Google puede tratar estos datos fuera de Brasil, sobre todo en Estados Unidos, con las garantías del artículo 33 de la LGPD, y guarda los datos de cada evento 14 meses como máximo. Después, los informes guardan solo totales.
 
 ## Agentes de IA que conectas {#agents}
 
@@ -78,7 +79,7 @@ La base es el interés legítimo (LGPD, art. 7, IX) y, en las solicitudes sobre 
 
 ## Cómo borrarlo {#erase}
 
-Antes, desconecta tus agentes en Ajustes > Agentes, para que la app quite sus líneas de los ajustes de ellos. Si configuraste alguno a mano, quita las líneas tú. Después, borrar la app y la carpeta `~/Library/Application Support/mobclean` borra el historial, la lista de agentes y las copias de sus ajustes. Para borrar solo una parte:
+Antes, desconecta tus agentes en Ajustes > Agentes, para que la app quite sus líneas de los ajustes de ellos. Si configuraste alguno a mano, quita las líneas tú. Después, borrar la app y las carpetas `~/Library/Application Support/mobclean` y `~/Library/Containers/io.github.pierrevieira.mobclean.usage` borra el historial, la lista de agentes, las copias de sus ajustes y los datos de uso guardados en tu Mac. Para borrar solo una parte:
 
 - **Historial:** borra `history.jsonl` en esa carpeta. Las solicitudes de los agentes se van con él, y mobclean ya no puede restaurar ni recrear lo que quitó antes.
 - **Copias de los ajustes de los agentes:** borra `agent-settings-copies` en esa carpeta, después de desconectar tus agentes. Desconectar uno no borra sus copias, y guarda una más.
@@ -90,7 +91,7 @@ En los ajustes de la app puedes dejar de usar el acceso a GitHub, y puedes revoc
 
 ## Tus derechos {#rights}
 
-Según la LGPD (art. 18), puedes preguntar si tratamos datos tuyos, verlos, corregirlos, pedir que se borren, oponerte a su uso y reclamar ante la Autoridad Nacional de Protección de Datos de Brasil (ANPD). Salvo que nos hayas escrito, no guardamos nada que diga quién eres, así que es posible que no podamos encontrar datos tuyos.
+Según la LGPD (art. 18), puedes preguntar si tratamos datos tuyos, verlos, corregirlos, pedir que se borren, oponerte a su uso y reclamar ante la Autoridad Nacional de Protección de Datos de Brasil (ANPD). Salvo que nos hayas escrito, no guardamos nada que diga quién eres, así que es posible que no podamos encontrar datos tuyos. Eso incluye los datos de uso ya enviados: llevan solo el número aleatorio de una instalación, y no podemos saber cuáles son los tuyos. Desactivarlos detiene el envío, y lo enviado desaparece tras el plazo indicado arriba.
 
 ## Cambios y contacto {#contact}
 
