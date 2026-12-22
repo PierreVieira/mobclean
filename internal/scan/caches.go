@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -281,6 +282,37 @@ var ideExecutables = map[string]string{
 	"PhpStorm": "phpstorm", "RubyMine": "rubymine", "Rider": "rider", "DataGrip": "datagrip", "RustRover": "rustrover", "DataSpell": "dataspell", "Aqua": "aqua", "Writerside": "writerside",
 }
 
+// ide tells whether an IDE with this executable runs that uses the cache folder.
+// Several versions can be installed, so each running one is asked which folder
+// is its own; one that can't say keeps them all.
+func (p ProcessIndex) ide(exe, folder string) processState {
+	for _, e := range p.exes {
+		if e.name != exe {
+			continue
+		}
+		if own := ideDataDir(e.cwd); own == "" || own == folder {
+			return processState{exe + " is running", true}
+		}
+	}
+	return processState{known: p.exesOK}
+}
+
+// ideDataDir reads, from the app of an IDE's executable (X.app/Contents/MacOS/idea),
+// the name of its folders in Library: "IntelliJIdea2026.2". "" when it can't.
+func ideDataDir(exe string) string {
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(exe), "..", "Resources", "product-info.json"))
+	if err != nil {
+		return ""
+	}
+	var info struct {
+		DataDirectoryName string `json:"dataDirectoryName"`
+	}
+	if json.Unmarshal(data, &info) != nil {
+		return ""
+	}
+	return info.DataDirectoryName
+}
+
 // localHistory is where an IDE keeps the earlier contents of the files edited
 // in it, which may be the only copy of work never committed.
 const localHistory = "LocalHistory"
@@ -300,7 +332,7 @@ func ideCaches(procs ProcessIndex) []cache {
 		if exe == "" {
 			return
 		}
-		res = append(res, cache{path: dir, code: CodeIDECache, busy: []processState{procs.running(exe)},
+		res = append(res, cache{path: dir, code: CodeIDECache, busy: []processState{procs.ide(exe, filepath.Base(dir))},
 			version: version, spare: localHistory,
 			cost: "indexes and caches of " + product + " " + version + " (it indexes again; its local history is kept)"})
 	}

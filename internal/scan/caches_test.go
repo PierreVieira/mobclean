@@ -311,3 +311,30 @@ func TestOldDeviceSupportWithNoModelIsNotListed(t *testing.T) {
 		t.Fatalf("listed %s", items[0].Name)
 	}
 }
+
+func TestOnlyTheRunningIDEVersionKeepsItsCache(t *testing.T) {
+	const caches, app = "Library/Caches/JetBrains/", "Applications/IDEA.app/Contents/"
+	h := cacheHome(t, caches+"IntelliJIdea2025.1/a", caches+"IntelliJIdea2026.2/a", app+"MacOS/idea", app+"Resources/product-info.json")
+	info := filepath.Join(h, app, "Resources", "product-info.json")
+	procs := idleProcs()
+	procs.exes = []procCwd{{pid: "1", name: "idea", cwd: filepath.Join(h, app, "MacOS", "idea")}}
+	verdicts := func() (old, current Verdict) {
+		got := byName(t, scanBuildCaches(procs, nil))
+		return got[caches+"IntelliJIdea2025.1"].Verdict, got[caches+"IntelliJIdea2026.2"].Verdict
+	}
+	// Until the app says which folder is its own, both are kept.
+	if old, current := verdicts(); old != Keep || current != Keep {
+		t.Fatal(old, current)
+	}
+	if err := os.WriteFile(info, []byte(`{"dataDirectoryName":"IntelliJIdea2026.2"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if old, current := verdicts(); old != Review || current != Keep {
+		t.Fatal(old, current)
+	}
+	// A second one that can't be asked keeps them all again.
+	procs.exes = append(procs.exes, procCwd{pid: "2", name: "idea", cwd: "/gone/IDEA.app/Contents/MacOS/idea"})
+	if old, _ := verdicts(); old != Keep {
+		t.Fatal(old)
+	}
+}
