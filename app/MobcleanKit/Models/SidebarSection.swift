@@ -76,4 +76,15 @@ public enum SidebarSection: String, CaseIterable, Identifiable, Hashable, Sendab
         case .history: "clock.arrow.circlepath"
         }
     }
+
+    /// The logo of what the section is about, in the app's asset catalog. The others show `symbol`.
+    public var brandMark: String? {
+        switch self {
+        case .worktrees: "GitMark"
+        case .android: "AndroidMark"
+        case .xcode: "XcodeMark"
+        case .gradle: "GradleMark"
+        case .overview, .branches, .ios, .agent, .history: nil
+        }
+    }
 }

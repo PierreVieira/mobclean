@@ -155,9 +155,12 @@ private struct GroupRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).fontWeight(group.backups.isEmpty && group.devices.isEmpty && !group.isBranches && group.agent == nil ? .regular : .semibold)
                     if let agent = group.agent {
-                        Text(verbatim: AgentHistoryText.approval(group.request, count: group.removed.count, agent: AgentHistoryText.name(agent, app?.agents?.store)))
-                            .font(.caption).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("history.agent.\(agent)")
+                        HStack(spacing: 4) {
+                            if let logo = AgentConnection(id: agent, name: "").logo { BrandMark(name: logo, size: 11) }
+                            Text(verbatim: AgentHistoryText.approval(group.request, count: group.removed.count, agent: AgentHistoryText.name(agent, app?.agents?.store)))
+                                .accessibilityIdentifier("history.agent.\(agent)")
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()

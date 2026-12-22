@@ -23,11 +23,28 @@ struct ModelTests {
         #expect(SidebarSection(category: category, path: path) == expected)
     }
 
+    @MainActor @Test func agentLogos() {
+        #expect(SupportedAgent.claudeCode.logo == SupportedAgent.claudeDesktop.logo)
+        #expect(Set(SupportedAgent.allCases.map(\.logo)) == ["ClaudeMark", "OpenAIMark", "AntigravityMark"])
+        for agent in SupportedAgent.allCases {
+            #expect(AgentConnection(id: agent.id, name: "").logo == agent.logo)
+        }
+        // Grok is set up by hand, with the id mobclean suggests for its name.
+        #expect(AgentConnection(id: "grok", name: "").logo == "GrokMark")
+        #expect(AgentConnection(id: AgentConnector.suggestedID("Grok Build"), name: "").logo == "GrokMark")
+        // Any other set up by hand has none, whatever its name says.
+        for id in ["my-agent", "claude", "grokking"] {
+            #expect(AgentConnection(id: id, name: "Claude Code").logo == nil)
+        }
+    }
+
     @Test func sectionGroupsAndSymbols() {
         #expect(SidebarSection.categories.filter { $0.group == .agentTasks } == [.worktrees, .branches, .android, .ios])
         #expect(SidebarSection.categories.filter { $0.group == .toolchains } == [.xcode, .gradle, .agent])
         #expect(SidebarSection.overview.group == nil && SidebarSection.history.group == nil)
         #expect(Set(SidebarSection.allCases.map(\.symbol)).count == SidebarSection.allCases.count)
+        #expect(SidebarSection.allCases.filter { $0.brandMark != nil } == [.worktrees, .android, .xcode, .gradle])
+        #expect(Set(SidebarSection.allCases.compactMap(\.brandMark)).count == 4)
         #expect(SidebarSection.worktrees.id == "worktrees")
     }
 

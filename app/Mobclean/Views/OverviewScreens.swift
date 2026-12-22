@@ -51,7 +51,7 @@ struct OverviewScreen: View {
 
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
-                Label { card.section.title } icon: { Image(systemName: card.section.symbol).foregroundStyle(Color.accentColor) }
+                Label { card.section.title } icon: { SectionIcon(section: card.section).foregroundStyle(Color.accentColor) }
                     .fontWeight(.semibold)
                 HStack(spacing: 14) {
                     VStack(alignment: .leading) {

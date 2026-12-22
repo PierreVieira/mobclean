@@ -126,7 +126,7 @@ struct BranchScreen: View {
                 + Text(verbatim: " ") + Text("A squash-merged branch looks the same as unmerged work, so those are left for you to review.")
             Spacer()
             if gap == .notConnected {
-                OpenSettingsButton(pane: .gitHub) { Text("Connect GitHub…") }.buttonStyle(.glassProminent)
+                OpenSettingsButton(pane: .gitHub) { GitHubLabel(title: "Connect GitHub…") }.buttonStyle(.glassProminent)
                     .accessibilityIdentifier("branches.connectGitHub")
             }
         }
