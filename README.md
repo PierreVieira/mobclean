@@ -98,7 +98,7 @@ export PATH="$PATH:$HOME/go/bin"
 mobclean                                   # scan the repository you are in (changes nothing)
 mobclean scan --scan-dir ~/StudioProjects  # every repository in a folder
 mobclean clean                             # remove the REMOVE items, after a confirmation
-mobclean clean --include-review            # also the REVIEW items
+mobclean clean --include-review            # also the REVIEW items, but the caches in use day to day
 mobclean clean --match watch-page --yes    # only matching items, no prompt
 mobclean scan --json                       # for scripts and agents: each item has an id
 mobclean clean --id 56dfee93291d           # exactly this item, REVIEW ones too
@@ -202,7 +202,7 @@ launch, during a scan or during a clean; `--offline` skips that too. See [`docs/
 | Verdict | Meaning | `clean` |
 | --- | --- | --- |
 | REMOVE | The work is merged, pushed or rebuilt on demand. | Removed |
-| REVIEW | Removing may lose something: uncommitted changes, unpushed commits, settings, a download. | Only with `--include-review` |
+| REVIEW | Removing may lose something: uncommitted changes, unpushed commits, settings, a download. | With `--include-review`; a build cache only by `--id` |
 | KEEP | In use, running, locked, or its task is still open. | Never |
 
 ### What it looks at

@@ -3,6 +3,7 @@ package scan
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -19,10 +20,14 @@ func cacheHome(t *testing.T, files ...string) string {
 	}
 	for _, f := range files {
 		p := filepath.Join(h, f)
+		content := "x"
+		if strings.HasSuffix(f, "go-build/README") {
+			content = "This directory holds cached build artifacts from the Go build system."
+		}
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -164,6 +169,7 @@ func TestRemovingIDECachesKeepsTheLocalHistory(t *testing.T) {
 }
 
 func TestLiveDerivedData(t *testing.T) {
+	needsPlutil(t)
 	const dd = "Library/Developer/Xcode/DerivedData/"
 	h := cacheHome(t, "p/App.xcodeproj", dd+"ModuleCache.noindex/a", dd+"Other/a")
 	plist := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>WorkspacePath</key><string>` +
@@ -240,5 +246,68 @@ func TestNewestDeviceSupportIsForReview(t *testing.T) {
 	if got["iOS DeviceSupport/iPhone15,4 27.2 (24B1)"].ReasonCode != CodeDeviceSupportNewest ||
 		got["iOS DeviceSupport/iPhone15,4 27.1 (24A1)"].ReasonCode != CodeDeviceSupportOld {
 		t.Fatalf("got %v", got)
+	}
+}
+
+// needsPlutil skips what reads an info.plist where there is no plutil: Linux CI.
+func needsPlutil(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("plutil"); err != nil {
+		t.Skip("plutil is macOS only")
+	}
+}
+
+func TestIncludeReviewLeavesTheCaches(t *testing.T) {
+	cacheHome(t, everyCache...)
+	items := scanBuildCaches(idleProcs(), nil)
+	if targets, _ := Select(items, nil, true); len(targets) != 0 {
+		t.Fatalf("--include-review takes %s", targets[0].Name)
+	}
+	items[0].ID = "a"
+	if targets, _ := Select(items, []Target{{ID: "a"}}, false); len(targets) != 1 {
+		t.Fatal("naming it must remove it")
+	}
+}
+
+func TestAGoneProjectsBuildAnAppRunsFromIsKept(t *testing.T) {
+	needsPlutil(t)
+	const dd = "Library/Developer/Xcode/DerivedData/App-abc/"
+	h := cacheHome(t, dd+"a")
+	plist := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>WorkspacePath</key><string>` +
+		filepath.Join(h, "gone", "App.xcodeproj") + `</string></dict></plist>`
+	if err := os.WriteFile(filepath.Join(h, dd, "info.plist"), []byte(plist), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if it := byName(t, scanDerivedData(idleProcs()))["App-abc"]; it.Verdict != Remove || it.ByIDOnly {
+		t.Fatalf("%s %v", it.Verdict, it.ByIDOnly)
+	}
+	procs := idleProcs()
+	procs.exes = []procCwd{{pid: "1", name: "App", cwd: filepath.Join(h, dd, "Build", "App")}}
+	if it := byName(t, scanDerivedData(procs))["App-abc"]; it.Verdict != Keep || it.ReasonCode != CodeCacheInUse {
+		t.Fatalf("%s %s", it.Verdict, it.ReasonCode)
+	}
+}
+
+func TestPlaywrightRunningKeepsItsBrowsers(t *testing.T) {
+	cacheHome(t, "Library/Caches/ms-playwright/chromium-1200/a")
+	procs := idleProcs()
+	procs.commands = []string{"npm exec @playwright/mcp@latest"}
+	if items := scanBuildCaches(procs, nil); len(items) != 1 || items[0].Verdict != Keep {
+		t.Fatal("its browser must be kept")
+	}
+}
+
+func TestAReadmeDoesNotMakeAGoCache(t *testing.T) {
+	h := cacheHome(t, "work/README")
+	t.Setenv("GOCACHE", filepath.Join(h, "work"))
+	if items := scanBuildCaches(idleProcs(), nil); len(items) != 0 {
+		t.Fatalf("listed %s", items[0].Name)
+	}
+}
+
+func TestOldDeviceSupportWithNoModelIsNotListed(t *testing.T) {
+	h := cacheHome(t, "Library/Developer/Xcode/iOS DeviceSupport/17.2 (21C62)/a")
+	if items := scanDeviceSupport(filepath.Join(h, "Library", "Developer", "Xcode"), idleProcs()); len(items) != 0 {
+		t.Fatalf("listed %s", items[0].Name)
 	}
 }

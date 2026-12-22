@@ -130,7 +130,7 @@ public struct ScanProgress: Hashable, Sendable, Decodable {
 
 /// The steps the scanning screen lists, in the order the CLI runs them.
 public enum ScanStep: String, CaseIterable, Sendable, Identifiable {
-    case fetch, pullRequests, worktrees, simulators, xcode, gradle, sizes
+    case fetch, pullRequests, worktrees, simulators, xcode, gradle, caches, sizes
 
     public var id: String { rawValue }
 }
@@ -150,8 +150,8 @@ public enum ScanPhase {
         "deriveddata": (.xcode, .xcode),
         "xcode": (.xcode, .xcode),
         "toolchain": (.gradle, .gradle),
-        "build_caches": (.gradle, .caches),
-        "agent_data": (.gradle, .agent),
+        "build_caches": (.caches, .caches),
+        "agent_data": (.caches, .agent),
         "history": (.sizes, nil),
         "measure": (.sizes, nil),
     ]

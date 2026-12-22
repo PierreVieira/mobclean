@@ -21131,38 +21131,6 @@
         }
       }
     },
-    "Its tool is running": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Su herramienta está en ejecución"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A ferramenta dele está em execução"
-          }
-        }
-      }
-    },
-    "The tool it belongs to is running, so it is kept. Quit it and scan again.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La herramienta a la que pertenece está en ejecución, así que se conserva. Ciérrala y vuelve a analizar."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A ferramenta à qual pertence está em execução, por isso fica. Encerre-a e escaneie de novo."
-          }
-        }
-      }
-    },
     "Processes couldn’t be read": {
       "localizations": {
         "es": {
@@ -21751,6 +21719,54 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Reading build caches": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo las cachés de compilación"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lendo os caches de compilação"
+          }
+        }
+      }
+    },
+    "Something is using it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo lo está usando"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo está usando isto"
+          }
+        }
+      }
+    },
+    "Its tool, or a program that runs from it, is still running, so it is kept. Quit it and scan again; ./gradlew --stop ends a Gradle daemon.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su herramienta, o un programa que se ejecuta desde ahí, sigue abierto, así que se conserva. Ciérralo y vuelve a analizar; ./gradlew --stop detiene un daemon de Gradle."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ferramenta dele, ou um programa que roda a partir dele, ainda está aberto, por isso ele é mantido. Feche e analise de novo; ./gradlew --stop encerra um daemon do Gradle."
           }
         }
       }

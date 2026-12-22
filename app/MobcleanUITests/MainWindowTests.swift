@@ -73,6 +73,16 @@ final class MainWindowTests: XCTestCase {
     }
 
     @MainActor
+    func testBuildCachesSayWhyOneIsKept() {
+        let app = AppHarness.launch(fixture: "caches")
+        defer { app.terminate() }
+        el(app, "sidebar.caches").waitToAppear(timeout: 20).click()
+        el(app, "row.cache-npm").waitToAppear()
+        el(app, "row.cache-gradle").waitToAppear().click()
+        XCTAssertTrue(text(app, beginsWith: "Its tool, or a program that runs from it").waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testScanWithProblems() {
         let app = AppHarness.launch(fixture: "problems")
         defer { app.terminate() }

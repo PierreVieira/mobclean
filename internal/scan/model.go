@@ -6,7 +6,8 @@ type Verdict int
 const (
 	// Keep means the item is in use or still needed; it is never removed.
 	Keep Verdict = iota
-	// Review means removing it may lose something; only removed with --include-review.
+	// Review means removing it may lose something; only removed with --include-review or
+	// by its ID (ByIDOnly ones only by ID).
 	Review
 	// Remove means everything in it is safe somewhere else (merged, pushed or regenerable).
 	Remove
@@ -56,6 +57,9 @@ type Item struct {
 	ReasonCode ReasonCode `json:"reason_code"`
 	// Downgrade says why a REMOVE decision was lowered to REVIEW; empty when it was not.
 	Downgrade ReasonCode `json:"downgrade,omitempty"`
+	// ByIDOnly marks a REVIEW item --include-review leaves: a cache in use day to
+	// day, which only naming it removes.
+	ByIDOnly bool `json:"by_id_only,omitempty"`
 	// BackupRef is where clean saved a worktree's uncommitted work, or a
 	// deleted branch's commit.
 	BackupRef string `json:"backup_ref,omitempty"`

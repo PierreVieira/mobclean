@@ -65,13 +65,13 @@ type Skip struct {
 // Select picks what clean removes. With no IDs: the REMOVE items, and the
 // REVIEW ones when includeReview. With IDs: exactly those items, REVIEW ones
 // included, since naming an item is the decision; KEEP items never go.
-// Branches go only by id. ID@COMMIT names a branch as it was when the caller
+// Branches and ByIDOnly items go only by id. ID@COMMIT names a branch as it was when the caller
 // saw it: at another commit, it is skipped. ID=VERDICT:REASON_CODE states the
 // decision that was approved: an item decided otherwise by now is skipped.
 func Select(items []*Item, ids []Target, includeReview bool) (targets []*Item, skipped []Skip) {
 	if len(ids) == 0 {
 		for _, it := range items {
-			if it.Category != CatBranch && it.CanRemove() && (it.Verdict == Remove || (includeReview && it.Verdict == Review)) {
+			if it.Category != CatBranch && it.CanRemove() && (it.Verdict == Remove || (includeReview && it.Verdict == Review && !it.ByIDOnly)) {
 				targets = append(targets, it)
 			}
 		}

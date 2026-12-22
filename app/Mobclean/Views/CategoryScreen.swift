@@ -324,7 +324,7 @@ enum ReasonText {
         case "gradle_processes_unknown": return appString("No known project uses it; processes couldn’t be read")
         case "agent_recording": return appString("Browser recordings of an agent")
         case "agent_backup": return appString("An old backup of an agent")
-        case "cache_in_use": return appString("Its tool is running")
+        case "cache_in_use": return appString("Something is using it")
         case "cache_processes_unknown": return appString("Processes couldn’t be read")
         case "gradle_build_cache": return appString("Gradle’s build cache")
         case "gradle_version_cache": return appString("Caches of a Gradle version")
@@ -372,7 +372,7 @@ enum ReasonText {
         case "project_gone":
             if let p = f.project { return appString("Its project, \(p), no longer exists. Xcode rebuilds DerivedData when needed.") }
             return appString("Its project no longer exists. Xcode rebuilds DerivedData when needed.")
-        case "cache_in_use": return appString("The tool it belongs to is running, so it is kept. Quit it and scan again.")
+        case "cache_in_use": return appString("Its tool, or a program that runs from it, is still running, so it is kept. Quit it and scan again; ./gradlew --stop ends a Gradle daemon.")
         case "cache_processes_unknown": return appString("The running processes couldn’t be listed, so check nothing is using it.")
         case "gradle_build_cache": return appString("Gradle’s build cache. The next builds are slower without it.")
         case "gradle_version_cache": return appString("Caches of a Gradle version. The next build with it is slow.")

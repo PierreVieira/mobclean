@@ -193,18 +193,22 @@ func scanDeviceSupport(xcodeDir string, procs ProcessIndex) []*Item {
 		for _, n := range staleDeviceSupport(names) {
 			stale[n] = true
 		}
+		busy := procs.xcodeBusy()
 		for _, n := range names {
 			version := supportVersion.FindString(n)
-			if version == "" {
+			// Why: the old "17.2 (21C62)" format names no device, so which one is
+			// the newest of it can't be told.
+			if version == "" || strings.HasPrefix(n, version) {
 				continue
 			}
 			path := filepath.Join(p, n)
 			verdict, code, reason := Review, CodeDeviceSupportOld, "symbols of an older system version of this device model (another device of it may still run that version; Xcode copies them again when it connects)"
-			if !stale[n] {
-				verdict, code, reason = decideCache(CodeDeviceSupportNewest, "symbols of a device's system (Xcode copies them again when it connects)", procs.xcodeBusy())
+			byIDOnly := !stale[n]
+			if byIDOnly {
+				verdict, code, reason = decideCache(CodeDeviceSupportNewest, "symbols of a device's system (Xcode copies them again when it connects)", busy)
 			}
 			items = append(items, &Item{
-				Category: CatXcode, Name: filepath.Base(p) + "/" + n, Path: path, Verdict: verdict, ReasonCode: code,
+				Category: CatXcode, Name: filepath.Base(p) + "/" + n, Path: path, Verdict: verdict, ReasonCode: code, ByIDOnly: byIDOnly,
 				Details: Details{Version: version},
 				Reason:  reason,
 				remove:  func() error { return os.RemoveAll(path) },

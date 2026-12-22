@@ -9,6 +9,9 @@ mobclean finds what AI coding agents and mobile toolchains leave on a Mac and de
 whether it can go: `REMOVE` (safe), `REVIEW` (may lose something) or `KEEP` (in use or needed).
 It removes nothing without being asked.
 
+Caches in use day to day (`by_id_only` in the JSON: build caches, DerivedData of live projects, the
+newest DeviceSupport) are removed only by `--id`; `--include-review` leaves them.
+
 ## With the MCP tools
 
 When you have mobclean's MCP tools, use them and not the command. Which ones you have says what you can do:

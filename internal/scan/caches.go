@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -71,6 +72,23 @@ func (p ProcessIndex) npmBusy() processState {
 	return processState{known: p.psOK}
 }
 
+// playwrightMarkers are in the command line of what launches Playwright's
+// browsers: its test runner and its MCP server, running before any browser is.
+var playwrightMarkers = []string{"@playwright/", "playwright-mcp", "/playwright/cli.js", "/.bin/playwright",
+	"playwright test", "-m playwright", "/playwright/driver/"}
+
+// playwrightBusy tells whether something that launches Playwright's browsers runs.
+func (p ProcessIndex) playwrightBusy() processState {
+	for _, cmd := range p.commands {
+		for _, m := range playwrightMarkers {
+			if strings.Contains(cmd, m) {
+				return processState{"Playwright is running", p.psOK}
+			}
+		}
+	}
+	return processState{known: p.psOK}
+}
+
 // using names a process that runs from dir, works in it or names a file of it.
 func (p ProcessIndex) using(dir string) processState {
 	if by := p.inside(dir); by != "" {
@@ -119,9 +137,10 @@ func (c cache) item(procs ProcessIndex) *Item {
 	return &Item{
 		Category: CatBuildCache, Name: strings.TrimPrefix(path, home()+"/"), Path: path,
 		Verdict: verdict, ReasonCode: code, Reason: reason,
-		Details: Details{Version: c.version, LastUsed: timePtr(c.lastUsed)},
-		spare:   spare,
-		remove:  func() error { return removeSparing(path, spare) },
+		Details:  Details{Version: c.version, LastUsed: timePtr(c.lastUsed)},
+		spare:    spare,
+		ByIDOnly: true,
+		remove:   func() error { return removeSparing(path, spare) },
 	}
 }
 
@@ -172,7 +191,7 @@ func scanBuildCaches(procs ProcessIndex, taken []*Item) []*Item {
 	caches = append(caches, ideCaches(procs)...)
 	caches = append(caches, goCache(procs)...)
 	caches = append(caches, npmCaches(procs)...)
-	caches = append(caches, playwrightBrowsers()...)
+	caches = append(caches, playwrightBrowsers(procs)...)
 	caches = append(caches, swiftPMCache(procs)...)
 	var items []*Item
 	for _, c := range caches {
@@ -185,8 +204,11 @@ func scanBuildCaches(procs ProcessIndex, taken []*Item) []*Item {
 
 var gradleVersionDir = regexp.MustCompile(`^\d+\.\d+`)
 
+// gradleHome is Gradle's folder, for every scanner that reads it.
+func gradleHome() string { return envDir("GRADLE_USER_HOME", filepath.Join(home(), ".gradle")) }
+
 func gradleCaches(procs ProcessIndex) []cache {
-	root := envDir("GRADLE_USER_HOME", filepath.Join(home(), ".gradle"))
+	root := gradleHome()
 	busy := []processState{procs.gradleBusy()}
 	res := []cache{
 		{path: filepath.Join(root, "caches", "build-cache-1"), code: CodeGradleBuildCache, busy: busy,
@@ -307,12 +329,26 @@ func ideCaches(procs ProcessIndex) []cache {
 
 func goCache(procs ProcessIndex) []cache {
 	dir := envDir("GOCACHE", filepath.Join(home(), "Library", "Caches", "go-build"))
-	// Why: GOCACHE can name any folder; go writes this file into its cache.
-	if !fileExists(filepath.Join(dir, "README")) {
+	// Why: GOCACHE can name any folder, and any folder can hold a README.
+	if !isGoCache(dir) {
 		return nil
 	}
 	return []cache{{path: dir, code: CodeGoBuildCache, busy: []processState{procs.running("go")},
 		cost: "Go's build cache (the next builds are slower)"}}
+}
+
+// goCacheMark is in the README go writes into its build cache.
+const goCacheMark = "cached build artifacts from the Go build system"
+
+func isGoCache(dir string) bool {
+	f, err := os.Open(filepath.Join(dir, "README"))
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head := make([]byte, 512)
+	n, _ := io.ReadFull(f, head)
+	return strings.Contains(string(head[:n]), goCacheMark)
 }
 
 func npmCaches(procs ProcessIndex) []cache {
@@ -328,13 +364,14 @@ func npmCaches(procs ProcessIndex) []cache {
 
 var playwrightDir = regexp.MustCompile(`^(chromium|chromium_headless_shell|firefox|webkit|ffmpeg)-(\d+)$`)
 
-func playwrightBrowsers() []cache {
+func playwrightBrowsers(procs ProcessIndex) []cache {
 	root := envDir("PLAYWRIGHT_BROWSERS_PATH", filepath.Join(home(), "Library", "Caches", "ms-playwright"))
 	entries, _ := os.ReadDir(root)
 	var res []cache
 	for _, e := range entries {
 		if m := playwrightDir.FindStringSubmatch(e.Name()); m != nil {
 			res = append(res, cache{path: filepath.Join(root, e.Name()), code: CodePlaywrightBrowser, version: m[2],
+				busy: []processState{procs.playwrightBusy()},
 				cost: "a browser Playwright downloaded (run playwright install to get it back)"})
 		}
 	}

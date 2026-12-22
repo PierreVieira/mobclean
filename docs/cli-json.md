@@ -107,6 +107,7 @@ Each item:
 | `downgrade` | string | *omitempty.* Set when a safety check lowered a REMOVE decision to REVIEW; `reason_code` still names the decision. See [downgrades](#downgrades). |
 | `details` | object | The facts behind the verdict; always present, `{}` when there are none. See [details](#details). |
 | `verdict` | string | `REMOVE`, `REVIEW` or `KEEP`. |
+| `by_id_only` | bool | *omitempty.* `true` on a cache in use day to day (build caches, DerivedData of a live project or shared by all, DeviceSupport of a device's newest system): only `--id` removes it, `--include-review` leaves it. |
 | `backup_ref` | string | *omitempty.* Not set by a scan. |
 
 Verdicts:
@@ -114,7 +115,7 @@ Verdicts:
 | Verdict | Meaning | Removed by `clean` |
 | --- | --- | --- |
 | `REMOVE` | The work is merged, pushed or rebuilt on demand. | Yes; a branch only when named by `--id` |
-| `REVIEW` | Removing it may lose something. | With `--include-review`, or when named by `--id`; a branch only by `--id` |
+| `REVIEW` | Removing it may lose something. | With `--include-review`, or when named by `--id`; a branch, or an item with `by_id_only`, only by `--id` |
 | `KEEP` | In use, running, locked, or still needed. Devices not tied to a task, recreated devices whose task is gone, and branches checked out in a linked worktree are listed only with `--all`; other KEEP items always are. | Never (except a recreated device, or a restored worktree or branch, named by `--id`) |
 
 ### details

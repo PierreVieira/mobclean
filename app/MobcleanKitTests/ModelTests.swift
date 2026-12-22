@@ -66,6 +66,12 @@ struct ModelTests {
         #expect(try ScanReport.decode(Fixtures.data("empty", "scan.json")).isClean)
     }
 
+    @Test func cachesInUseDayToDayLeaveTheMacClean() throws {
+        let report = try ScanReport.decode(Fixtures.data("caches", "scan.json"))
+        #expect(!report.items.contains { !$0.byIDOnly })
+        #expect(report.isClean)
+    }
+
     @Test func verdictOrder() {
         #expect(Verdict.allCases.sorted() == [.remove, .review, .keep])
         #expect(Item(id: "k", category: "", name: "", path: "", bytes: 0, verdict: .keep, reason: "").isSelectable == false)

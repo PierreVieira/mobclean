@@ -14,7 +14,7 @@ import (
 
 // scanToolchain reports what Android Studio, the Android SDK and Gradle keep for
 // versions nothing uses anymore. Only provably unused versions are listed; the
-// live caches of the versions in use are never touched.
+// caches of the versions in use are build caches (scanBuildCaches).
 // note is told when Spotlight can't be asked for the projects on the Mac.
 func scanToolchain(repos []string, procs ProcessIndex, opts Options, now time.Time, note func(Problem)) []*Item {
 	var items []*Item
@@ -319,21 +319,17 @@ func gradleVersionsInUse(projects []string) map[string]bool {
 
 // scanGradleVersions reports per-version Gradle folders (caches/<v>, daemon/<v>,
 // wrapper/dists/gradle-<v>-*) of versions no project uses. Shared caches
-// (modules-2, build-cache-1, jars-9) are left alone. discover, when not nil,
+// are not listed here: see scanBuildCaches. discover, when not nil,
 // finds the projects beyond the scanned repositories; it only runs when a
 // version is not used by a scanned one.
 func scanGradleVersions(repos []string, discover func() []string, procs ProcessIndex, now time.Time) []*Item {
-	gh := os.Getenv("GRADLE_USER_HOME")
-	if gh == "" {
-		gh = filepath.Join(home(), ".gradle")
-	}
+	gh := gradleHome()
 	type folder struct{ path, version, what string }
 	var folders []folder
-	versionDir := regexp.MustCompile(`^\d+\.\d+`)
 	for _, sub := range []string{"caches", "daemon"} {
 		entries, _ := os.ReadDir(filepath.Join(gh, sub))
 		for _, e := range entries {
-			if e.IsDir() && versionDir.MatchString(e.Name()) {
+			if e.IsDir() && gradleVersionDir.MatchString(e.Name()) {
 				folders = append(folders, folder{filepath.Join(gh, sub, e.Name()), e.Name(), sub})
 			}
 		}

@@ -1,0 +1,30 @@
+{
+  "repos": [],
+  "items": [
+    {
+      "id": "cache-npm",
+      "category": "Build caches",
+      "name": ".npm/_cacache",
+      "path": "/Users/me/.npm/_cacache",
+      "bytes": 6200000000,
+      "verdict": "REVIEW",
+      "reason": "packages npm downloaded (downloaded again when installed)",
+      "reason_code": "npm_cache",
+      "by_id_only": true,
+      "details": {}
+    },
+    {
+      "id": "cache-gradle",
+      "category": "Build caches",
+      "name": ".gradle/caches/modules-2",
+      "path": "/Users/me/.gradle/caches/modules-2",
+      "bytes": 9100000000,
+      "verdict": "KEEP",
+      "reason": "a Gradle or Kotlin process is running (./gradlew --stop ends it)",
+      "reason_code": "cache_in_use",
+      "by_id_only": true,
+      "details": {}
+    }
+  ],
+  "problems": []
+}

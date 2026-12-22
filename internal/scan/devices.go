@@ -310,22 +310,28 @@ func scanDerivedData(procs ProcessIndex) []*Item {
 		var verdict Verdict
 		var code ReasonCode
 		var reason string
+		byIDOnly := true
 		// Why: an app or a tool can still run from a build with Xcode closed.
-		states := []processState{busy, procs.using(dir)}
+		used := func() processState { return procs.using(dir) }
 		switch {
 		case strings.HasSuffix(e.Name(), ".noindex"):
-			verdict, code, reason = decideCache(CodeDerivedDataShared, "a cache all projects share (the next builds are slower)", states...)
+			verdict, code, reason = decideCache(CodeDerivedDataShared, "a cache all projects share (the next builds are slower)", busy, used())
 		case err != nil || ws == "":
 			continue
 		default:
 			if _, err := os.Stat(ws); os.IsNotExist(err) {
+				byIDOnly = false
 				verdict, code, reason = Remove, CodeProjectGone, "its project is gone: "+ws
+				// Why: an app built in a worktree may still be open after its removal.
+				if s := used(); s.by != "" {
+					verdict, code, reason = Keep, CodeCacheInUse, s.by
+				}
 				break
 			}
-			verdict, code, reason = decideCache(CodeDerivedDataLive, "build output of a project that still exists (it is built and indexed again)", states...)
+			verdict, code, reason = decideCache(CodeDerivedDataLive, "build output of a project that still exists (it is built and indexed again)", busy, used())
 		}
 		items = append(items, &Item{
-			Category: CatDerivedData, Name: e.Name(), Path: dir, Verdict: verdict, ReasonCode: code, Reason: reason,
+			Category: CatDerivedData, Name: e.Name(), Path: dir, Verdict: verdict, ReasonCode: code, Reason: reason, ByIDOnly: byIDOnly,
 			Details: Details{Project: ws, LastUsed: parseTime(info["LastAccessedDate"])},
 			remove:  func() error { return os.RemoveAll(dir) },
 		})

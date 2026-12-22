@@ -69,6 +69,7 @@ extension ScanStep {
         case .simulators: Text("Listing simulators and runtimes")
         case .xcode: Text("Looking at Xcode: DerivedData, DeviceSupport, archives")
         case .gradle: Text("Finding Gradle projects with Spotlight")
+        case .caches: Text("Reading build caches")
         case .sizes: Text("Measuring real sizes (APFS clones counted once)")
         }
     }

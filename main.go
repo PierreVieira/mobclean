@@ -61,7 +61,8 @@ It looks at:
   Xcode DerivedData    folders whose project no longer exists; those of projects still
                        there, for review
   Xcode leftovers      simulator runtimes no simulator uses, DeviceSupport of system
-                       versions your devices moved past, archives over 90 days old
+                       versions your devices moved past (the newest one for review),
+                       archives over 90 days old
   Old toolchains       Android Studio versions you upgraded from, older copies of
                        Xcode and Android Studio, system images no emulator uses,
                        Gradle versions no project on the Mac uses (found with Spotlight)
@@ -73,6 +74,7 @@ It looks at:
 Verdicts:
   REMOVE  safe: the work is merged, pushed or can be rebuilt
   REVIEW  may lose something; removed only with --include-review, or when named by --id
+          (caches in use day to day, such as build caches, only by --id)
           (uncommitted work, and small files git ignores such as .env, are saved
           to refs/mobclean/* first; a worktree that changed since the scan is left)
   KEEP    in use, running, locked or still needed; never removed
