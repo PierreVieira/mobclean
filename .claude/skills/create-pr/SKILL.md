@@ -67,7 +67,8 @@ Run `git add -N` on the new files, so the diff has them. Then run the `pre-pr-re
 ai-review --provider antigravity --fallback claude --effort high --base origin/main
 ```
 
-Without the `ai-review` command, use the `code-review` skill. Fix every finding, small ones included, after checking it
+Both come from [Quartel-Enterprise/ai-review](https://github.com/Quartel-Enterprise/ai-review), installed on the
+maintainer's Mac. Without them, use the `code-review` skill, which Claude Code has built in. Fix every finding, small ones included, after checking it
 against the code: one that is wrong stays as it is. A bug gets its regression test. Look twice at anything that decides
 what is removed or approved: mobclean must never delete what the user didn't choose. Then tell the user what was fixed,
 and what wasn't and why, and update the description if the behavior changed.
@@ -148,8 +149,9 @@ conversation is resolved, the checks of the fix commit `ai-review` may push incl
 
 - **The label doesn't exist:** `gh label create merge-when-green --color 0e8a16 --description "Squash merge once every
   check passes and every conversation is resolved"`.
-- **`gh secret list` doesn't show `MERGE_WHEN_GREEN_TOKEN`:** the label would only fail the workflow. Leave it out, tell
-  the user the secret is missing (`docs/ci.md` says how to create it), and merge directly as below.
+- **`gh secret list` works and doesn't show `MERGE_WHEN_GREEN_TOKEN`:** the label would only fail the workflow. Leave it
+  out, tell the user the secret is missing (`docs/ci.md` says how to create it), and merge directly as below. When the
+  command itself fails (it needs admin rights), nothing is known: add the label, and outcome 2 shows a missing token.
 
 Then wait without blocking the turn, and tell the user the label and the wait are on:
 
@@ -197,8 +199,9 @@ put it all in the same push.
 - **2, a check failed or was cancelled:** read its log (`gh run view <run> --log-failed`).
   - The branch's fault: reproduce it, fix it. The label stays, so the green checks of the fix merge it.
   - The runner's or the network's: `gh run rerun <run> --failed`, once, and wait again.
-  - `merge-when-green` itself: a missing or expired token fails it before anything else. Take the label off, tell the
-    user, and merge directly as below.
+  - `merge-when-green` itself: only an error that names `MERGE_WHEN_GREEN_TOKEN` is a missing or expired token. Then take
+    the label off, tell the user, and merge directly as below. When GitHub refused the merge, the label is off and a
+    comment says why: outcome 3. Anything else: `gh run rerun <run> --failed`, once, and wait again.
   - Can't be reproduced, or the same check still fails after two fixes: report it and stop, with the label on.
 - **3, the label was removed:** the workflow says why in the last comment (`gh pr view <number> --comments`).
   - **Unresolved conversations**, usually `ai-review`'s findings. List them:
@@ -226,7 +229,8 @@ put it all in the same push.
       mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { isResolved } } }'
     ```
 
-    Show the user what was fixed and what was answered.
+    Show the user what was fixed and what was answered. One exception: a finding about what decides what is removed or
+    approved, answered instead of fixed, stays open until the user agrees with the reply.
   - **A conflict with `main`:** as below, then add the label again.
   - **GitHub refused the merge for another reason:** tell the user what the comment says and stop. When it names the
     `workflow` scope, the token lacks the Workflows permission, which only the user can give.

@@ -138,10 +138,8 @@ jobs:
             exit 1
           fi
 
-          # A label added, or a sweep run, right after a push gives the push's workflows time to
-          # register their runs; a completed run of the head commit (workflow_run) means they already
-          # have.
-          if [ "$GITHUB_EVENT_NAME" != workflow_run ]; then
+          # A label added right after a push gives the push's workflows time to register their runs.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             sleep 30
           fi
 
@@ -176,7 +174,10 @@ jobs:
               cat "$RUNNER_TEMP/checks.err"
               exit 1
             fi
-            checks='[]'
+            # ci and app run on every pull request, so none means GitHub hasn't registered them yet, or
+            # that it starts none because of a conflict with main.
+            echo "#$pr has no checks reported yet."
+            exit 0
           fi
           others=$(jq '[.[] | select(.workflow != "merge-when-green")]' <<< "$checks")
 
@@ -221,7 +222,7 @@ jobs:
           running=$(GH_TOKEN="$GITHUB_TOKEN" HEAD="$head" gh api --method GET "repos/$GH_REPO/actions/runs" \
             -f branch="$HEAD_BRANCH" -f event=pull_request -f per_page=100 \
             --jq '.workflow_runs[] | select(.status != "completed" and .id != (env.TRIGGER_RUN_ID | tonumber))
-              | select(.path | test("^\\.github/workflows/merge-when-green\\.yml$") | not)
+              | select(.path != ".github/workflows/merge-when-green.yml")
               | select(.head_sha == env.HEAD or .path == ".github/workflows/ai-review.yml")
               | "\(.name) (\(.head_sha[:7]))"')
           if [ -n "$running" ]; then
@@ -246,20 +247,18 @@ jobs:
 
       # Every step after the threads lookup checks that it ran: a skipped step's output is null, which
       # an expression takes for 0, so a bare count == '0' would hold on a pull request still running.
-      - name: Remove the label for the unresolved conversations
+      - name: Hold for the unresolved conversations
+        id: hold
         if: steps.threads.outcome == 'success' && steps.threads.outputs.count != '0'
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ steps.green.outputs.pr }}
           UNRESOLVED: ${{ steps.threads.outputs.count }}
         run: |
           echo "#$PR_NUMBER is green but has $UNRESOLVED unresolved review conversation(s)."
-          body="Every check passed, but $UNRESOLVED review conversation(s) are still unresolved, so this"
-          body+=" was not merged. Fix each one, or reply with why it stays as it is, resolve them, then"
-          body+=" add the \`merge-when-green\` label again."
-          gh pr comment "$PR_NUMBER" --body "$body"
-          gh api --method DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/merge-when-green" > /dev/null
+          comment="Every check passed, but $UNRESOLVED review conversation(s) are still unresolved, so this"
+          comment+=" was not merged. Fix each one, or reply with why it stays as it is, resolve them, then"
+          comment+=" add the \`merge-when-green\` label again."
+          echo "comment=$comment" >> "$GITHUB_OUTPUT"
 
       # A merge made with GITHUB_TOKEN triggers no other workflow, so the push to main would run none
       # of the checks of main. The merge is made with a token of its own instead: a fine-grained
@@ -270,6 +269,7 @@ jobs:
       # why. The merge goes through the REST endpoint, whose answer names the reason: gh pr merge only
       # says "the base branch policy prohibits the merge".
       - name: Merge the pull request
+        id: merge
         if: steps.threads.outcome == 'success' && steps.threads.outputs.count == '0'
         env:
           GH_TOKEN: ${{ secrets.MERGE_WHEN_GREEN_TOKEN }}
@@ -277,32 +277,65 @@ jobs:
           PR_NUMBER: ${{ steps.green.outputs.pr }}
           HEAD_SHA: ${{ steps.green.outputs.head }}
         run: |
-          # Only gh's first line is kept, "gh: <GitHub's message> (HTTP <status>)": the answer's JSON
-          # goes, and so does a hint about scopes gh may add after it.
-          if ! answer="$(gh api --method PUT "repos/$GH_REPO/pulls/$PR_NUMBER/merge" \
-            -f merge_method=squash -f sha="$HEAD_SHA" 2>&1 > /dev/null)"; then
+          for attempt in 1 2 3; do
+            # Only gh's first line is kept, "gh: <GitHub's message> (HTTP <status>)": the answer's JSON
+            # goes, and so does a hint about scopes gh may add after it.
+            if answer="$(gh api --method PUT "repos/$GH_REPO/pulls/$PR_NUMBER/merge" \
+              -f merge_method=squash -f sha="$HEAD_SHA" 2>&1 > /dev/null)"; then
+              # The label only means "merge this once it is green", so it goes once that is done.
+              gh api --method DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/merge-when-green" > /dev/null
+              exit 0
+            fi
             echo "$answer"
             reason="$(printf '%s\n' "$answer" | sed -n 's/^gh: //p' | head -n 1)"
-            # Not a refusal: no answer at all, GitHub's own error, a rate limit, or main moved under the
-            # merge (another pull request merged first). The label stays, and the next run tries again.
-            case "$reason" in
-              '' | 'Base branch was modified'* | *'(HTTP 5'[0-9][0-9]')' | *'rate limit'*)
-                echo "::warning::The merge didn't go through (${reason:-no answer from GitHub}); the label stays for the next run."
-                exit 1
+
+            # Not a refusal: a pull request someone merged or closed meanwhile, or one that got a push,
+            # whose checks decide.
+            now="$(gh pr view "$PR_NUMBER" --json state,headRefOid,mergeable \
+              --jq '"\(.state) \(.headRefOid) \(.mergeable)"')" || now="OPEN $HEAD_SHA UNKNOWN"
+            case "$now" in
+              "OPEN $HEAD_SHA "*) ;;
+              *)
+                echo "#$PR_NUMBER changed meanwhile ($now): not merged by this run."
+                exit 0
                 ;;
             esac
-            # Nor is a pull request someone merged or closed meanwhile, or one that got a push: its
-            # checks decide.
-            if [ "$(gh pr view "$PR_NUMBER" --json state,headRefOid --jq '"\(.state) \(.headRefOid)"')" = "OPEN $HEAD_SHA" ]; then
-              body="Every check passed and every conversation is resolved, but GitHub refused the merge:"
-              body+=$'\n\n> '"$reason"$'\n\n'
-              body+="Fix what it reports (https://github.com/$GH_REPO/blob/main/docs/ci.md#merge-when-green), then"
-              body+=" add the \`merge-when-green\` label again."
-              gh pr comment "$PR_NUMBER" --body "$body"
-              gh api --method DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/merge-when-green" > /dev/null
-            fi
-            exit 1
-          fi
 
-          # The label only means "merge this once it is green", so it goes once that is done.
+            # Nor is what passes on its own: no answer at all, GitHub's own error, a rate limit, main
+            # moved under the merge, or GitHub still working out whether the branch merges, which it
+            # answers with the same words as a conflict.
+            case "$reason" in
+              '' | 'Base branch was modified'* | *'(HTTP 5'[0-9][0-9]')' | *'rate limit'*) ;;
+              'Pull Request is not mergeable'*)
+                if [ "${now##* }" = CONFLICTING ]; then break; fi
+                ;;
+              *) break ;;
+            esac
+            if [ "$attempt" = 3 ]; then
+              echo "::warning::The merge didn't go through (${reason:-no answer from GitHub}); the label stays for the next run."
+              exit 0
+            fi
+            sleep 20
+          done
+
+          {
+            echo 'comment<<END_OF_COMMENT'
+            echo "Every check passed and every conversation is resolved, but GitHub refused the merge:"
+            echo
+            echo "> $reason"
+            echo
+            echo "Fix what it reports (https://github.com/$GH_REPO/blob/main/docs/ci.md#merge-when-green), then add the \`merge-when-green\` label again."
+            echo 'END_OF_COMMENT'
+          } >> "$GITHUB_OUTPUT"
+          exit 1
+
+      - name: Take the label off and say why
+        if: always() && (steps.hold.outputs.comment != '' || steps.merge.outputs.comment != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.green.outputs.pr }}
+          COMMENT: ${{ steps.hold.outputs.comment || steps.merge.outputs.comment }}
+        run: |
+          gh pr comment "$PR_NUMBER" --body "$COMMENT"
           gh api --method DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/merge-when-green" > /dev/null
