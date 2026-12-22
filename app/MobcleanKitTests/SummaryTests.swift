@@ -19,7 +19,7 @@ struct SummaryTests {
 
     @Test(arguments: [
         ("worktrees", SidebarSection?.some(.worktrees)), ("leftovers", .worktrees), ("emulators", .android),
-        ("simulators", .ios), ("deriveddata", .xcode), ("xcode", .xcode), ("toolchain", .gradle), ("build_caches", .gradle),
+        ("simulators", .ios), ("deriveddata", .xcode), ("xcode", .xcode), ("toolchain", .gradle), ("build_caches", .caches),
         ("agent_data", .agent), ("fetch", nil), ("measure", nil),
     ])
     func phaseSection(phase: String, section: SidebarSection?) {
