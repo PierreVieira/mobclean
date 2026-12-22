@@ -137,8 +137,21 @@ func ResolveRepos(opts Options) []string {
 	}
 	home, _ := os.UserHomeDir()
 	home = filepath.Clean(home)
+	if real, err := filepath.EvalSymlinks(home); err == nil {
+		home = real
+	}
 	for _, d := range opts.ScanDirs {
-		findRepos(filepath.Clean(d), home, add)
+		// Why: "." and a symlinked home must still be seen as the home folder.
+		if abs, err := filepath.Abs(d); err == nil {
+			d = abs
+		}
+		if real, err := filepath.EvalSymlinks(d); err == nil {
+			d = real
+		}
+		// A folder that is itself a repository, such as a home folder under git,
+		// only has the repositories directly inside it looked for, as before.
+		_, err := os.Stat(filepath.Join(d, ".git"))
+		findRepos(d, home, err != nil, opts.stopped, add)
 	}
 	if len(opts.Repos) == 0 && len(opts.ScanDirs) == 0 {
 		add(".")
@@ -146,13 +159,21 @@ func ResolveRepos(opts Options) []string {
 	return repos
 }
 
-// findRepos calls add for every repository under dir, at any depth. It does not
-// look inside a repository, a linked worktree or a submodule (their .git is a
-// file), in hidden folders, in node_modules or in the home folder's Library. A symlink is followed only when it is a repository:
-// following the others could go round in circles.
-func findRepos(dir, home string, add func(string)) {
+// findRepos calls add for every repository under dir, at any depth, or only
+// directly inside it when deep is false. It does not look inside a repository,
+// a linked worktree or a submodule (their .git is a file), in hidden folders, in
+// node_modules, in app and photo library bundles or in the home folder's
+// Library. A symlink is followed only when it is a repository: following the
+// others could go round in circles. It gives up once stopped says so.
+func findRepos(dir, home string, deep bool, stopped func() bool, add func(string)) {
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
+		if stopped() {
+			return
+		}
+		if !e.IsDir() && e.Type()&os.ModeSymlink == 0 {
+			continue
+		}
 		p := filepath.Join(dir, e.Name())
 		if st, err := os.Stat(filepath.Join(p, ".git")); err == nil {
 			if st.IsDir() {
@@ -160,9 +181,11 @@ func findRepos(dir, home string, add func(string)) {
 			}
 			continue
 		}
-		skip := strings.HasPrefix(e.Name(), ".") || e.Name() == "node_modules" || (e.Name() == "Library" && dir == home)
-		if e.IsDir() && !skip {
-			findRepos(p, home, add)
+		name := e.Name()
+		skip := strings.HasPrefix(name, ".") || name == "node_modules" || strings.HasSuffix(name, ".app") ||
+			strings.HasSuffix(name, ".photoslibrary") || (name == "Library" && dir == home)
+		if deep && e.IsDir() && !skip {
+			findRepos(p, home, deep, stopped, add)
 		}
 	}
 }

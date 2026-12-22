@@ -54,6 +54,8 @@ public struct CleanProgress: Hashable, Sendable {
     public var isRemoving = false
     /// How many mobclean is removing: the picked items its re-check let through.
     public var removing: Int?
+    /// And what they hold.
+    public var removingBytes: Int64?
     public var freed: Int64 = 0
     /// Free space when the clean started, when known.
     public var freeBefore: Int64?
@@ -72,7 +74,7 @@ public struct CleanProgress: Hashable, Sendable {
             check = e
             return true
         case "clean_start":
-            (check, isRemoving, removing) = (nil, true, e.total)
+            (check, isRemoving, removing, removingBytes) = (nil, true, e.total, e.bytes)
             return true
         default: break
         }
@@ -133,8 +135,8 @@ public struct CleanProgress: Hashable, Sendable {
 
     /// 0…1 of the bytes to free that are freed.
     public var fraction: Double {
-        let total = totalBytes
-        return total > 0 ? min(1, Double(freed) / Double(total)) : Double(doneCount) / Double(max(1, items.count))
+        let total = removingBytes ?? totalBytes
+        return total > 0 ? min(1, Double(freed) / Double(total)) : min(1, Double(doneCount) / Double(max(1, removing ?? items.count)))
     }
 
     /// One line per section that has items in this clean, biggest first.

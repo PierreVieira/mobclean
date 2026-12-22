@@ -66,6 +66,12 @@ struct AgentConnectorTests {
         #expect(h.status("cursor") == .byHand)
     }
 
+    @Test func keepsAGrokSetUpByHand() throws {
+        let h = try Home([".grok/x": ""], connections: [AgentConnection(id: "grok-build", name: "My Grok")])
+        #expect(h.status("grok-build") == .byHand)
+        #expect(h.connector.rows.map(\.connection.name) == ["My Grok"])
+    }
+
     @Test(arguments: SupportedAgent.allCases)
     func connectsAndDisconnects(agent: SupportedAgent) throws {
         let before = agent == .codex || agent == .grokBuild ? "# mine\nmodel = \"x\"\n" : someSettings

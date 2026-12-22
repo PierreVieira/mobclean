@@ -112,7 +112,8 @@ private struct Sidebar: View {
                         .tag(SidebarSection.history)
                         .accessibilityIdentifier("sidebar.history")
                     // Not a tag: it opens the Settings window and leaves the selection as it is.
-                    Button { openSettings() } label: {
+                    // In front, even when Settings is already open behind this window.
+                    Button { NSApp.activate(); openSettings() } label: {
                         Label { Text("Settings") } icon: { Image(systemName: "gearshape") }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(.rect)

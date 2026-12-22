@@ -107,7 +107,7 @@ mobclean clean --id 76e3f6c8e293@b0edce0  # a branch, only if it is still at tha
 | Flag | Meaning |
 | --- | --- |
 | `--repo DIR` | Repository to scan (repeatable). Default: the one you are in. |
-| `--scan-dir DIR` | Scan every repository under DIR, at any depth (repeatable). Hidden folders, `node_modules` and the insides of a repository or linked worktree are not searched. |
+| `--scan-dir DIR` | Scan every repository under DIR, at any depth (repeatable). Not searched inside: repositories and linked worktrees, hidden folders (a hidden folder that is itself a repository is still scanned), `node_modules`, app and photo library bundles and the home folder's `Library`. A DIR that is a repository is only searched one level deep. |
 | `--device-prefix P` | Devices named `P<task>` are task devices, e.g. `MyApp_`. Without it, mobclean matches device names to task names on its own and leaves unmatched devices alone, except simulators idle for `--sim-idle`. |
 | `--worktree-dir DIR` | Extra folder, relative to a repo, where agents put worktrees. `.claude/worktrees` and `.worktrees` are always checked. |
 | `--min-idle 24h` | Keep a worktree with no commits yet if it was active this recently. |

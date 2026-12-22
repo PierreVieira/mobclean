@@ -2,6 +2,7 @@ package scan
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -34,7 +35,7 @@ func TestFindRepos(t *testing.T) {
 	}
 	found := func(dir string) []string {
 		var got []string
-		findRepos(dir, home, func(p string) {
+		findRepos(dir, home, true, func() bool { return false }, func(p string) {
 			rel, _ := filepath.Rel(home, p)
 			got = append(got, rel)
 		})
@@ -45,5 +46,21 @@ func TestFindRepos(t *testing.T) {
 	}
 	if got := found(filepath.Clean(home + "/")); slices.Contains(got, "Library/e") {
 		t.Errorf("under home it searched Library: %v", got)
+	}
+
+	// ResolveRepos makes a relative folder absolute, and does not go deep into a
+	// folder that is itself a repository.
+	for _, p := range []string{"mono/x", "mono/deep/y"} {
+		if out, err := exec.Command("git", "init", "-q", mk(p)).CombinedOutput(); err != nil {
+			t.Fatal(err, string(out))
+		}
+	}
+	if out, err := exec.Command("git", "init", "-q", filepath.Join(home, "mono")).CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	t.Chdir(filepath.Join(home, "mono"))
+	repos := ResolveRepos(Options{ScanDirs: []string{"."}})
+	if len(repos) != 1 || filepath.Base(repos[0]) != "x" {
+		t.Errorf("under a repository: %v, want only x", repos)
 	}
 }
