@@ -19,6 +19,7 @@ public final class OnboardingModel {
     }
 
     public let preferences: Preferences
+    @ObservationIgnored public var usage: UsageTracker?
     private let scanner: any ScannerClient
     private let deviceFlow: GitHubDeviceFlow?
     private let tokens: any TokenStore
@@ -248,5 +249,6 @@ public final class OnboardingModel {
     /// Onboarding is done: the first scan can start.
     public func finish() {
         preferences.onboarded = true
+        usage?.track(.onboardingFinished(gitHub: preferences.gitHub, folders: preferences.projectFolders.count))
     }
 }

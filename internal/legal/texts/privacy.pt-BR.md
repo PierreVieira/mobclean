@@ -1,15 +1,16 @@
 ---
 title: Política de privacidade
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 > **Em resumo**
 >
-> - O app e o comando trabalham no seu Mac. Eles não nos enviam nada: nem dados de uso, nem relatórios de falha, nem a lista do que você tem.
+> - O app e o comando trabalham no seu Mac. O que eles encontram fica nele: nomes, caminhos, branches e código não são enviados para nós.
+> - O app envia dados de uso ao Google Analytics, como quantas análises e limpezas você faz. Você pode desligar isso nos Ajustes. O comando não envia nenhum.
 > - Eles falam com o GitHub, com o seu próprio acesso, para saber quais pull requests foram mesclados e para procurar atualizações.
 > - Se você deixar um agente de IA usar o mobclean, ele pode ler o que o mobclean encontra e o que ele fez. Isso pode ir para a empresa que opera o modelo do agente.
 > - Este site conta as visitas sem usar cookies.
-> - O mobclean tem código aberto, então você pode conferir tudo isso no código.
+> - O mobclean tem código aberto, então você pode conferir no código o que ele envia. A única parte fechada é a biblioteca do Google, que o app mantém longe dos seus arquivos.
 
 ## Quem somos {#who}
 
@@ -34,11 +35,23 @@ O mobclean salva:
 - **Atualizações:** o app baixa do GitHub a lista de versões e as versões novas. Você desliga a busca automática nos Ajustes.
 - **Estes textos:** quando você abre esta política ou os termos no app ou no comando, ele pede a versão atual ao mobclean.app. Sem internet, mostra a última versão que baixou ou a que veio com ele.
 
-O GitHub trata esses pedidos conforme a política dele, e cada servidor git conforme a sua. Nós não os vemos. O mobclean.app só vê o que qualquer site vê em um acesso, descrito a seguir.
+O GitHub trata esses pedidos conforme a política dele, e cada servidor git conforme a sua. Nós não os vemos. O mobclean.app só vê o que qualquer site vê em um acesso, descrito em [Este site](/privacy#site).
+
+## Dados de uso do app {#usage}
+
+Para saber o que as pessoas usam e o que melhorar, o app conta o que é feito nele, pelo Google Analytics (Firebase). Isso vem ligado e só começa depois que você termina as primeiras telas, que avisam sobre isso. O comando `mobclean` e o `mobclean mcp` não fazem isso.
+
+- **O que é contado:** quando o app abre e quando você termina as primeiras telas; as análises, limpezas e restaurações, com quantos itens, quanto tempo uma análise levou, uma faixa de tamanho e se deram certo; quais tipos de agentes você conecta e desconecta; e os pedidos de agentes que foram negados ou expiraram. Algumas escolhas vão junto, como a frequência das análises e o jeito de acessar o GitHub.
+- **O que nunca vai:** nomes de projetos, itens, branches ou dispositivos, caminhos, código, tamanhos exatos, mensagens de erro e a sua conta do GitHub.
+- **O que a biblioteca do Google acrescenta:** a versão do app e do macOS, o modelo do Mac, o idioma, o lugar aproximado, calculado pelo endereço IP, e um número aleatório desta instalação, que distingue um Mac de outro, mas não diz quem você é.
+- **Longe dos seus arquivos:** a biblioteca do Google não tem código aberto. Ela roda em um programa separado dentro do app, no sandbox do macOS, que não consegue ler os seus arquivos nem o histórico do mobclean. Ela só recebe o que o app entrega.
+- **Como desligar:** em Ajustes > Geral, quando quiser. Nada mais muda no app.
+
+Usamos isso só para estatísticas, não para publicidade, e não vendemos. A base é o legítimo interesse (LGPD, art. 7º, IX), e você pode se opor desligando. O Google pode tratar esses dados fora do Brasil, principalmente nos Estados Unidos, com as garantias do artigo 33 da LGPD, e guarda os dados de cada evento por no máximo 14 meses.
 
 ## Agentes de IA que você conecta {#agents}
 
-Agentes de IA, como o Claude Code, podem usar o mobclean por um servidor que roda no seu Mac, o `mobclean mcp`. O mobclean não conecta nenhum por conta própria: quem faz isso é você, em Ajustes > Agentes, no app, ou nos ajustes do próprio agente. O servidor não abre nenhuma porta de rede, e o mobclean continua sem nos enviar nada.
+Agentes de IA, como o Claude Code, podem usar o mobclean por um servidor que roda no seu Mac, o `mobclean mcp`. O mobclean não conecta nenhum por conta própria: quem faz isso é você, em Ajustes > Agentes, no app, ou nos ajustes do próprio agente. O servidor não abre nenhuma porta de rede e não nos envia nada. O app conta os agentes conectados e os pedidos deles, como parte dos [dados de uso](/privacy#usage).
 
 - **O que um agente pode ler:** o resultado das análises que ele faz, com nomes, caminhos, branches, pull requests, tamanhos e motivos, e o histórico inteiro, com o que outros agentes pediram. O mobclean não pergunta a você a cada vez.
 - **Para onde isso pode ir:** para a empresa que opera o modelo do agente, conforme a política de privacidade dela. Nós não vemos nem controlamos isso. O mesmo vale para um agente que roda o comando `mobclean` por conta própria.
@@ -69,6 +82,7 @@ Antes, desconecte os seus agentes em Ajustes > Agentes, para o app tirar as linh
 
 - **Histórico:** apague `history.jsonl` nessa pasta. Os pedidos dos agentes vão junto, e o mobclean não consegue mais restaurar nem recriar o que removeu antes.
 - **Cópias dos ajustes dos agentes:** apague `agent-settings-copies` nessa pasta, depois de desconectar os seus agentes. Desconectar um deles não apaga as cópias dele, e salva mais uma.
+- **Dados de uso:** desligue em Ajustes > Geral. O app então apaga o que ainda não tinha enviado e esquece o número aleatório desta instalação. Para apagar também a pasta deles, encerre o app e apague `~/Library/Containers/io.github.pierrevieira.mobclean.usage`.
 - **Remover sem perguntar:** desligue em Ajustes > Agentes. Para apagar todos os ajustes do app, encerre-o e rode `defaults delete io.github.pierrevieira.mobclean` no Terminal.
 - **O que um agente já leu:** o mobclean não consegue apagar. Peça à empresa que opera o modelo do agente.
 

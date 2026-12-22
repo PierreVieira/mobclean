@@ -259,6 +259,7 @@ extension AppModel {
         do {
             let r = try await scanner.restore(id: record.restoreID, path: path, branch: branch)
             noteBack(record, id: r.id, branch: r.branch, repo: r.repo, warning: r.warning)
+            usage?.track(.broughtBack(.restore, by: .user, worked: true))
             if record.isBranch {
                 restoredBranch = r
                 historyAction = .idle
@@ -266,6 +267,7 @@ extension AppModel {
                 historyAction = .restored(record, r)
             }
         } catch {
+            usage?.track(.broughtBack(.restore, by: .user, worked: false))
             historyAction = .restoreFailed(record, RestoreFailure(error, path: path, branch: branch))
         }
         await refreshDiskAndHistory()
@@ -342,8 +344,10 @@ extension AppModel {
         historyAction = .recreating(record)
         do {
             let r = try await scanner.recreate(id: record.itemID)
+            usage?.track(.broughtBack(.recreate, by: .user, worked: true))
             historyAction = .recreated(record, r)
         } catch {
+            usage?.track(.broughtBack(.recreate, by: .user, worked: false))
             historyAction = .recreateFailed(record, message: Self.message(error))
         }
         await refreshDiskAndHistory()

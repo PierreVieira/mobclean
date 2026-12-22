@@ -3971,6 +3971,22 @@
         }
       }
     },
+    "By continuing, you agree to the Terms of Use and the Privacy Policy. mobclean shares usage data, such as how many scans and cleans you run, never names, paths or code. You can turn it off in Settings > General.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al continuar, aceptas los Términos de uso y la Política de privacidad. mobclean comparte datos de uso, como cuántos análisis y limpiezas haces, nunca nombres, rutas ni código. Puedes desactivarlo en Ajustes > General."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao continuar, você concorda com os Termos de uso e a Política de privacidade. O mobclean compartilha dados de uso, como quantas análises e limpezas você faz, nunca nomes, caminhos ou código. Você pode desativar isso em Ajustes > Geral."
+          }
+        }
+      }
+    },
     "By me": {
       "localizations": {
         "es": {
@@ -4576,6 +4592,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não foi possível restaurar %@"
+          }
+        }
+      }
+    },
+    "Counts of scans, cleans and features used, sent to Google Analytics. Never names, paths, branches or code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuentos de análisis, limpiezas y funciones usadas, enviados a Google Analytics. Nunca nombres, rutas, ramas ni código."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contagens de análises, limpezas e recursos usados, enviadas ao Google Analytics. Nunca nomes, caminhos, branches ou código."
           }
         }
       }
@@ -10426,6 +10458,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Configurar…"
+          }
+        }
+      }
+    },
+    "Share usage data": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir datos de uso"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar dados de uso"
           }
         }
       }

@@ -99,6 +99,8 @@ public final class AppModel {
 
     /// The user's choices; when set, scans take their options from them.
     public let preferences: Preferences?
+    /// Counts what happens, while the user shares usage data.
+    @ObservationIgnored public var usage: UsageTracker?
 
     public init(scanner: any ScannerClient, options: ScanOptions = ScanOptions(), preferences: Preferences? = nil) {
         self.scanner = scanner
@@ -177,11 +179,13 @@ public final class AppModel {
             lastScanDuration = .seconds(Date().timeIntervalSince(start))
             scanState = .finished(adjusted)
             scanJustFinished = true
+            if let summary { usage?.track(.scanFinished(summary, problems: adjusted.problems.count, seconds: Int(Date().timeIntervalSince(start)))) }
             onScanFinished?(adjusted)
             problemsDismissed = false
         } catch {
             guard !Task.isCancelled, isScanning, generation == scanGeneration else { return }
             scanFailedForMissingCLI = error as? ScannerError == .cliNotFound
+            usage?.track(.scanFailed(missingCommand: scanFailedForMissingCLI))
             scanState = .failed(message: Self.message(error), log: Self.log(error))
         }
         await refreshDiskAndHistory()
@@ -337,6 +341,7 @@ public final class AppModel {
             showsCleanSheet = true
         }
         cleanStop = nil
+        usage?.track(.cleanFinished(summary, by: .user))
         cleanState = .finished(summary)
         if rescan {
             await scan()

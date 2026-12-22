@@ -15,6 +15,11 @@ final class OnboardingTests: XCTestCase {
         defer { app.terminate() }
         el(app, "onboarding.welcome").waitToAppear()
         XCTAssertTrue(app.shows("Welcome to mobclean"))
+        // What going on means is said before anything is sent, with the texts one click away.
+        el(app, "onboarding.agreement").waitToAppear()
+        XCTAssertTrue(app.shows("mobclean shares usage data"))
+        el(app, "onboarding.legal.terms").waitToAppear()
+        el(app, "onboarding.legal.privacy").waitToAppear()
         el(app, "onboarding.next").click()
 
         // Folders: the usual folders found, and a device prefix as a chip.

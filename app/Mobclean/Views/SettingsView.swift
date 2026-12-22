@@ -81,6 +81,11 @@ private struct GeneralPane: View {
                 UpdatesSection()
             }
             Section {
+                Toggle(isOn: $prefs.shareUsageData) {
+                    Text("Share usage data")
+                    Text("Counts of scans, cleans and features used, sent to Google Analytics. Never names, paths, branches or code.")
+                }
+                .accessibilityIdentifier("settings.usageData")
                 let open = OpenLegalText(model: app.legal, openWindow: openWindow)
                 HStack(spacing: 16) {
                     ForEach(LegalText.allCases) { text in

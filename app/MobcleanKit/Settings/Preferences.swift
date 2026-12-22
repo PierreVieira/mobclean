@@ -124,6 +124,16 @@ public final class Preferences {
             if !agentsRemoveWithoutAsking { onAskAgain?() }
         }
     }
+    /// Usage events go to Google Analytics (docs/analytics.md). On by default: onboarding's
+    /// first screen says so, and Settings > General turns it off.
+    public var shareUsageData: Bool {
+        didSet {
+            defaults.set(shareUsageData, forKey: Key.shareUsageData)
+            if oldValue, !shareUsageData { onStopSharingUsage?() }
+        }
+    }
+    /// Told when the user stops sharing: what was kept to send is forgotten.
+    @ObservationIgnored var onStopSharingUsage: (() -> Void)?
     /// Told when the user wants to be asked again, which holds from that moment.
     @ObservationIgnored var onAskAgain: (() -> Void)?
     public var warnLowSpace: Bool { didSet { defaults.set(warnLowSpace, forKey: Key.warnLowSpace) } }
@@ -162,6 +172,7 @@ public final class Preferences {
         static let notifyFound = "notifyFoundSpace"
         static let notifyAgentRequests = "notifyAgentRequests"
         static let agentsRemoveWithoutAsking = "agentsRemoveWithoutAsking"
+        static let shareUsageData = "shareUsageData"
         static let warnLowSpace = "warnLowSpace"
         static let lowSpaceThreshold = "lowSpaceThreshold"
     }
@@ -202,6 +213,7 @@ public final class Preferences {
         notifyFoundSpace = defaults.object(forKey: Key.notifyFound) as? Bool ?? false
         notifyAgentRequests = defaults.object(forKey: Key.notifyAgentRequests) as? Bool ?? true
         agentsRemoveWithoutAsking = defaults.bool(forKey: Key.agentsRemoveWithoutAsking)
+        shareUsageData = defaults.object(forKey: Key.shareUsageData) as? Bool ?? true
         warnLowSpace = defaults.object(forKey: Key.warnLowSpace) as? Bool ?? true
         lowSpaceThreshold = defaults.object(forKey: Key.lowSpaceThreshold) as? Double ?? 0.15
     }

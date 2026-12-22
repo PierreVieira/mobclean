@@ -1,2 +1,4 @@
 /mobclean
 /dist/
+# The Firebase project of the Mac app: only release builds have it (docs/analytics.md).
+GoogleService-Info.plist

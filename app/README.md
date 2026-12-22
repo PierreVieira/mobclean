@@ -12,6 +12,7 @@ remove on its own.
 | `MobcleanKit/` | Everything that is not a view: the `ScannerClient` protocol and its CLI and fixture implementations, decoding, formatting, view models. Covered by the coverage gate. |
 | `MobcleanKit/Agents/` | What AI agents ask: the socket (`docs/agent-socket.md`), who may use it, and the requests with their approval. |
 | `Mobclean/` | The app: SwiftUI views and assets. |
+| `MobcleanUsage/` | The sandboxed program inside the app that has Google's Firebase SDK and sends usage data (`docs/analytics.md`). |
 | `MobcleanKitTests/` | Unit tests, with Swift Testing. |
 | `MobcleanUITests/` | End-to-end tests, with XCUITest, on fixtures. |
 | `MobcleanViewTests/` | Tests hosted in the app: plural strings, the app delegate, and off-screen renders of the screens to PNG files, to compare them with the design canvas. |
@@ -23,7 +24,7 @@ remove on its own.
 
 A plain YAML spec diffs and reviews well, there are no merge conflicts in a `project.pbxproj`, and
 it needs nothing but `brew install xcodegen`. Tuist would bring its own toolchain and cache for a
-project of four targets.
+project this small.
 
 ## Build and test
 
@@ -131,7 +132,7 @@ app contacts mobclean.app only when a text is opened.
 
 ## Distribution
 
-Developer ID, notarized, not sandboxed, updated with Sparkle: see `docs/distribution.md` and
+Developer ID, notarized, not sandboxed (but for `mobclean-usage.app` in it), updated with Sparkle: see `docs/distribution.md` and
 `docs/release.md`. The `Embed the mobclean CLI` build phase (`scripts/embed-cli.sh`, needs Go)
 compiles the CLI at the repository root as a universal binary into
 `mobclean.app/Contents/Helpers/mobclean`; the Homebrew cask links it onto `PATH`.
