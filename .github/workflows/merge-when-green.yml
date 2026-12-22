@@ -3,8 +3,8 @@ name: merge-when-green
 # Squash merges a pull request labeled merge-when-green once every check on its head commit has
 # passed and every review conversation is resolved, then removes the label. See docs/ci.md.
 #
-# main's ruleset requires the checks and the resolved conversations, so GitHub would refuse the merge
-# without them. This workflow reads both first, to say on the pull request what holds it.
+# main's ruleset requires the checks but not the resolved conversations, so this workflow is what
+# holds a pull request for those.
 #
 # It runs when the label is added (the checks may already be green) and whenever one of the pull
 # request workflows completes (the last one to finish is the one that finds everything green). A

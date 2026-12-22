@@ -8,9 +8,10 @@
 | `merge-when-green` | Merges a labeled pull request | With the label |
 | `release` | Builds and publishes a release ([release.md](release.md)) | Never: started by hand |
 
-`main` only takes squash merges of pull requests with those three checks green and every conversation resolved. A new or
-renamed workflow that runs on pull requests also goes in the `workflow_run` list of `merge-when-green.yml`: without it,
-its completion doesn't start the merge.
+`main` only takes squash merges of pull requests with those three checks green. It doesn't require resolved
+conversations: `merge-when-green` is what waits for them, and a merge by hand doesn't. A new or renamed workflow that
+runs on pull requests also goes in the `workflow_run` list of `merge-when-green.yml`: without it, its completion doesn't
+start the merge.
 
 ## Merge when green
 
