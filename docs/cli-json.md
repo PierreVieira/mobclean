@@ -202,7 +202,7 @@ comes with the verdict in its row, except when a [downgrade](#downgrades) lowere
 | `no_usage_info` | KEEP | iOS simulators | This Xcode does not report when simulators were used (listed with `--all`). |
 | `last_use_unreadable` | KEEP | iOS simulators | Its last-use date can't be read (listed with `--all`). |
 | `project_gone` | REMOVE | Xcode DerivedData | The project it was built from no longer exists. |
-| `project_exists` | KEEP | Xcode DerivedData | Its project still exists, and Xcode or a build of it is running. |
+| `project_exists` | KEEP | Xcode DerivedData | Not given anymore: a live project is `deriveddata_live`, or `cache_in_use` while something uses its folder. |
 | `deriveddata_live` | REVIEW | Xcode DerivedData | Build output of a project that still exists. |
 | `deriveddata_shared` | REVIEW | Xcode DerivedData | A cache all projects share (`*.noindex`). |
 | `runtime_unused` | REVIEW | Xcode leftovers | A simulator runtime no simulator uses. |
@@ -381,7 +381,7 @@ item the user approved, so the history says 1 of 1.
     }
   ],
   "failed": [{"id": "1cee96f1c153", "name": "bump-compose", "error": "git worktree remove ...: ..."}],
-  "skipped": [{"id": "71290d3c29ca", "name": "iosApp-abc", "reason": "kept: project still exists", "reason_code": "kept", "item_reason_code": "project_exists"}],
+  "skipped": [{"id": "71290d3c29ca", "name": "iosApp-abc", "reason": "kept: xcodebuild is running", "reason_code": "kept", "item_reason_code": "cache_in_use"}],
   "stopped": false,
   "not_reached": [],
   "freed_bytes": 1932735283,

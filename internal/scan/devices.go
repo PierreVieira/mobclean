@@ -310,9 +310,11 @@ func scanDerivedData(procs ProcessIndex) []*Item {
 		var verdict Verdict
 		var code ReasonCode
 		var reason string
+		// Why: an app or a tool can still run from a build with Xcode closed.
+		states := []processState{busy, procs.using(dir)}
 		switch {
 		case strings.HasSuffix(e.Name(), ".noindex"):
-			verdict, code, reason = decideCache(CodeDerivedDataShared, "a cache all projects share (the next builds are slower)", busy)
+			verdict, code, reason = decideCache(CodeDerivedDataShared, "a cache all projects share (the next builds are slower)", states...)
 		case err != nil || ws == "":
 			continue
 		default:
@@ -320,10 +322,7 @@ func scanDerivedData(procs ProcessIndex) []*Item {
 				verdict, code, reason = Remove, CodeProjectGone, "its project is gone: "+ws
 				break
 			}
-			verdict, code, reason = decideCache(CodeDerivedDataLive, "build output of a project that still exists (it is built and indexed again)", busy)
-			if verdict == Keep {
-				code, reason = CodeProjectExists, "project still exists, and "+busy.by
-			}
+			verdict, code, reason = decideCache(CodeDerivedDataLive, "build output of a project that still exists (it is built and indexed again)", states...)
 		}
 		items = append(items, &Item{
 			Category: CatDerivedData, Name: e.Name(), Path: dir, Verdict: verdict, ReasonCode: code, Reason: reason,

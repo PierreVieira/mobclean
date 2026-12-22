@@ -391,6 +391,22 @@
         }
       }
     },
+    "Reading build caches": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo cachés de compilación"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lendo caches de build"
+          }
+        }
+      }
+    },
     "Reading worktrees": {
       "localizations": {
         "es": {

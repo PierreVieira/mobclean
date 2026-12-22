@@ -187,6 +187,52 @@ func TestLiveDerivedData(t *testing.T) {
 	}
 }
 
+func TestDerivedDataAnAppRunsFromIsKept(t *testing.T) {
+	const dd = "Library/Developer/Xcode/DerivedData/"
+	h := cacheHome(t, dd+"ModuleCache.noindex/a")
+	procs := idleProcs()
+	procs.exes = []procCwd{{pid: "1", name: "tool", cwd: filepath.Join(h, dd, "ModuleCache.noindex", "tool")}}
+	got := byName(t, scanDerivedData(procs))
+	if it := got["ModuleCache.noindex"]; it.Verdict != Keep || it.ReasonCode != CodeCacheInUse {
+		t.Fatalf("%s %s", it.Verdict, it.ReasonCode)
+	}
+}
+
+func TestSwiftTestKeepsTheSwiftPMCache(t *testing.T) {
+	cacheHome(t, "Library/Caches/org.swift.swiftpm/a")
+	for _, exe := range []string{"swift-test", "swift-run"} {
+		procs := idleProcs()
+		procs.exes = []procCwd{{pid: "1", name: exe, cwd: "/usr/bin/" + exe}}
+		if items := scanBuildCaches(procs, nil); len(items) != 1 || items[0].Verdict != Keep {
+			t.Errorf("%s does not keep it", exe)
+		}
+	}
+}
+
+func TestAnUnknownIDEIsNotListed(t *testing.T) {
+	cacheHome(t, "Library/Caches/JetBrains/SomethingNew2026.2/index/a")
+	if items := scanBuildCaches(idleProcs(), nil); len(items) != 0 {
+		t.Fatalf("listed %s", items[0].Name)
+	}
+}
+
+func TestPreReleaseKonanVersion(t *testing.T) {
+	cacheHome(t, ".konan/kotlin-native-prebuilt-macos-aarch64-2.2.0-Beta1/a")
+	items := scanBuildCaches(idleProcs(), nil)
+	if len(items) != 1 || items[0].Details.Version != "2.2.0-Beta1" {
+		t.Fatalf("got %+v", items)
+	}
+}
+
+func TestTheHomeFolderIsNeverACache(t *testing.T) {
+	h := cacheHome(t)
+	t.Setenv("HOME", h+"/")
+	t.Setenv("GOCACHE", h)
+	if d := envDir("GOCACHE", "def"); d != "def" {
+		t.Fatal(d)
+	}
+}
+
 func TestNewestDeviceSupportIsForReview(t *testing.T) {
 	const dir = "Library/Developer/Xcode/iOS DeviceSupport/"
 	h := cacheHome(t, dir+"iPhone15,4 27.2 (24B1)/a", dir+"iPhone15,4 27.1 (24A1)/a")

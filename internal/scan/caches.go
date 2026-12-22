@@ -153,7 +153,7 @@ func isDir(path string) bool {
 // envDir is the folder the variable names when it is an absolute path other
 // than the home folder, else def.
 func envDir(env, def string) string {
-	if d := os.Getenv(env); filepath.IsAbs(d) && filepath.Clean(d) != home() && filepath.Clean(d) != "/" {
+	if d := os.Getenv(env); filepath.IsAbs(d) && filepath.Clean(d) != filepath.Clean(home()) && filepath.Clean(d) != "/" {
 		return filepath.Clean(d)
 	}
 	return def
@@ -208,6 +208,10 @@ func gradleCaches(procs ProcessIndex) []cache {
 	return res
 }
 
+// konanVersion matches what comes before the version in a compiler's folder name:
+// the system and the processor. A version can have a hyphen: "2.2.0-Beta1".
+var konanVersion = regexp.MustCompile(`^kotlin-native-prebuilt-[a-z]+-[a-z0-9_]+-`)
+
 func konanCaches(procs ProcessIndex) []cache {
 	root := envDir("KONAN_DATA_DIR", filepath.Join(home(), ".konan"))
 	busy := []processState{procs.gradleBusy()}
@@ -220,7 +224,7 @@ func konanCaches(procs ProcessIndex) []cache {
 	found, _ := filepath.Glob(filepath.Join(root, "kotlin-native-prebuilt-*"))
 	for _, dir := range found {
 		name := filepath.Base(dir)
-		version := name[strings.LastIndex(name, "-")+1:]
+		version := konanVersion.ReplaceAllString(name, "")
 		res = append(res, cache{path: dir, code: CodeKonanToolchain, busy: busy, version: version,
 			lastUsed: newestChange(dir, filepath.Join(dir, "klib", "cache")),
 			cost:     "Kotlin/Native " + version + " compiler and its caches (downloaded again by a project of that version)"})
@@ -252,7 +256,7 @@ var jetbrainsDir = regexp.MustCompile(`^([A-Za-z]+?)(\d{4}\.\d+(?:\.\d+)*)$`)
 var ideExecutables = map[string]string{
 	"IntelliJIdea": "idea", "IdeaIC": "idea", "AndroidStudio": "studio", "AndroidStudioPreview": "studio",
 	"PyCharm": "pycharm", "PyCharmCE": "pycharm", "WebStorm": "webstorm", "CLion": "clion", "GoLand": "goland",
-	"PhpStorm": "phpstorm", "RubyMine": "rubymine", "Rider": "rider", "DataGrip": "datagrip", "RustRover": "rustrover",
+	"PhpStorm": "phpstorm", "RubyMine": "rubymine", "Rider": "rider", "DataGrip": "datagrip", "RustRover": "rustrover", "DataSpell": "dataspell", "Aqua": "aqua", "Writerside": "writerside",
 }
 
 // localHistory is where an IDE keeps the earlier contents of the files edited
@@ -269,16 +273,12 @@ func ideCaches(procs ProcessIndex) []cache {
 		if err != nil || len(entries) == 0 || (len(entries) == 1 && entries[0].Name() == localHistory) {
 			return
 		}
-		// Why: an IDE this table does not know is kept while any of them runs.
-		var names []string
-		if exe := ideExecutables[product]; exe != "" {
-			names = []string{exe}
-		} else {
-			for _, n := range ideExecutables {
-				names = append(names, n)
-			}
+		// Why: an IDE this table does not know could be running unnoticed.
+		exe := ideExecutables[product]
+		if exe == "" {
+			return
 		}
-		res = append(res, cache{path: dir, code: CodeIDECache, busy: []processState{procs.running(names...)},
+		res = append(res, cache{path: dir, code: CodeIDECache, busy: []processState{procs.running(exe)},
 			version: version, spare: localHistory,
 			cost: "indexes and caches of " + product + " " + version + " (it indexes again; its local history is kept)"})
 	}
@@ -343,6 +343,6 @@ func playwrightBrowsers() []cache {
 
 func swiftPMCache(procs ProcessIndex) []cache {
 	return []cache{{path: filepath.Join(home(), "Library", "Caches", "org.swift.swiftpm"), code: CodeSwiftPMCache,
-		busy: []processState{procs.xcodeBusy(), procs.running("swift", "swift-build", "swift-package")},
+		busy: []processState{procs.xcodeBusy(), procs.running("swift", "swift-build", "swift-package", "swift-test", "swift-run")},
 		cost: "Swift packages downloaded (downloaded again by the next build)"}}
 }
