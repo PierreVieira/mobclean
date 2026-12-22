@@ -1,5 +1,5 @@
 #!/bin/bash
-# Xcode build phase: compiles the Go CLI at the repository root as a universal binary
+# Xcode build phase: compiles the Go CLI (cmd/mobclean) as a universal binary
 # (arm64 + x86_64) into mobclean.app/Contents/Helpers/mobclean, stamped with the app's
 # version, and signs it like the app (hardened runtime, timestamp outside Debug).
 #
@@ -35,7 +35,7 @@ fi
 identity="${EXPANDED_CODE_SIGN_IDENTITY:--}"
 # The app looks for this identifier in the signature of who uses its socket (docs/agent-socket.md).
 identifier="io.github.pierrevieira.mobclean.cli"
-stamp="$( (cd "$repo" && find . -path ./app -prune -o -path ./spikes -prune -o \( -name '*.go' -o -name go.mod -o -name go.sum -o -path './internal/legal/texts/*.md' \) -print \
+stamp="$( (cd "$repo" && find go.mod go.sum cmd internal \( -name '*.go' -o -name go.mod -o -name go.sum -o -path 'internal/legal/texts/*.md' \) -print \
   | LC_ALL=C sort | xargs shasum; echo "$MARKETING_VERSION $identity $identifier $CONFIGURATION") | shasum | cut -d' ' -f1)"
 if [ -x "$dest/mobclean" ] && [ "$(cat "$work/stamp" 2>/dev/null)" = "$stamp" ]; then
   echo "mobclean CLI unchanged, kept"
@@ -45,7 +45,7 @@ fi
 export CGO_ENABLED=0 GOOS=darwin GOFLAGS=-trimpath
 ldflags="-s -w -X main.version=${MARKETING_VERSION}"
 for arch in arm64 amd64; do
-  (cd "$repo" && GOARCH="$arch" go build -ldflags "$ldflags" -o "$work/mobclean-$arch" .)
+  (cd "$repo" && GOARCH="$arch" go build -ldflags "$ldflags" -o "$work/mobclean-$arch" ./cmd/mobclean)
 done
 lipo -create -output "$dest/mobclean" "$work/mobclean-arm64" "$work/mobclean-amd64"
 
