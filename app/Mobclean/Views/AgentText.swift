@@ -275,10 +275,27 @@ struct AgentMark: View {
     let agent: AgentConnection
 
     var body: some View {
-        Text(verbatim: initials).font(.caption.bold())
-            .frame(width: 30, height: 30)
-            .background(.quaternary, in: .rect(cornerRadius: 9))
-            .accessibilityHidden(true)
+        Group {
+            if let logo = Self.logo(id: agent.id) {
+                Image(logo).resizable().scaledToFit().frame(width: 18, height: 18)
+            } else {
+                Text(verbatim: initials).font(.caption.bold())
+            }
+        }
+        .frame(width: 30, height: 30)
+        .background(.quaternary, in: .rect(cornerRadius: 9))
+        .accessibilityHidden(true)
+    }
+
+    /// The maker's logo, for the agents mobclean sets up itself. One set up by hand keeps its
+    /// initials: its name is the user's, and a logo would vouch for it.
+    static func logo(id: String) -> String? {
+        switch SupportedAgent(rawValue: id) {
+        case .claudeCode, .claudeDesktop: "ClaudeMark"
+        case .codex: "OpenAIMark"
+        case .antigravity: "AntigravityMark"
+        case nil: nil
+        }
     }
 
     private var initials: String {
