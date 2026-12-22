@@ -90,8 +90,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.pierrevieira.mobclean.kit-tests
         GENERATE_INFOPLIST_FILE: YES
   # Tests hosted in the app, so running them opens it: the plural strings, the app delegate, the
-  # logos in the asset catalog, and off-screen renders of the views to PNG files (only when
-  # SCREENSHOT_DIR is set).
+  # logos in the asset catalog, the About panel's credits, and off-screen renders of the views to
+  # PNG files (only when SCREENSHOT_DIR is set).
   MobcleanViewTests:
     type: bundle.unit-test
     platform: macOS
