@@ -15,9 +15,12 @@ final class OnboardingTests: XCTestCase {
         defer { app.terminate() }
         el(app, "onboarding.welcome").waitToAppear()
         XCTAssertTrue(app.shows("Welcome to mobclean"))
-        // What going on means is said before anything is sent, with the texts one click away.
+        // Sharing is on until the user turns it off, and the texts are one click away.
+        let sharing = el(app, "onboarding.usageData").waitToAppear()
+        XCTAssertEqual(sharing.value as? Int, 1)
+        sharing.click()
+        XCTAssertEqual(sharing.value as? Int, 0)
         el(app, "onboarding.agreement").waitToAppear()
-        XCTAssertTrue(app.shows("mobclean shares usage data"))
         el(app, "onboarding.legal.terms").waitToAppear()
         el(app, "onboarding.legal.privacy").waitToAppear()
         el(app, "onboarding.next").click()

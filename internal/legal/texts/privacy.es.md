@@ -1,16 +1,16 @@
 ---
 title: Política de privacidad
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 > **En resumen**
 >
 > - La app y el comando trabajan en tu Mac. Lo que encuentran se queda ahí: no se nos envían nombres, rutas, ramas ni código.
-> - La app envía datos de uso a Google Analytics, como cuántos análisis y limpiezas haces. Puedes desactivarlo en Ajustes. El comando no envía ninguno.
+> - La app envía a Google datos de uso, como cuántos análisis y limpiezas haces, e informes de fallos. Puedes desactivar ambos al abrirla por primera vez y en Ajustes. El comando no envía nada de eso.
 > - Hablan con GitHub, con tu propio acceso, para saber qué pull requests se fusionaron y para buscar actualizaciones.
 > - Si dejas que un agente de IA use mobclean, puede leer lo que mobclean encuentra y lo que hizo. Eso puede llegar a la empresa que opera el modelo del agente.
 > - Este sitio cuenta las visitas sin usar cookies.
-> - mobclean es de código abierto, así que puedes comprobar en el código lo que envía. La única parte cerrada es la biblioteca de Google, que la app mantiene lejos de tus archivos.
+> - mobclean es de código abierto, así que puedes comprobar en el código lo que envía. La única parte cerrada es la biblioteca de Google Analytics, que la app mantiene lejos de tus archivos.
 
 ## Quiénes somos {#who}
 
@@ -33,22 +33,23 @@ mobclean guarda:
 - **GitHub:** mobclean consulta el estado de los pull requests de tus repositorios, con el GitHub CLI en el que ya iniciaste sesión o con el token que le diste. El acceso de la propia app solo pide leer pull requests.
 - **Tus remotos de git:** antes de un análisis ejecuta `git fetch`, como harías tú, en los repositorios que elegiste.
 - **Actualizaciones:** la app descarga de GitHub la lista de versiones y las versiones nuevas. Puedes desactivar la búsqueda automática en Ajustes.
-- **Datos de uso:** la app envía recuentos a Google Analytics, como dice la sección [Datos de uso de la app](/privacy#usage).
+- **Datos de uso e informes de fallos:** la app los envía a Google, como dice la sección [Datos de uso de la app](/privacy#usage).
 - **Estos textos:** cuando abres esta política o los términos en la app o en el comando, pide la versión actual a mobclean.app. Sin conexión, muestra la última versión que descargó o la que trae.
 
 GitHub trata esas solicitudes según su propia política, y cada servidor de git según la suya. Nosotros no las vemos. mobclean.app solo ve lo que cualquier sitio ve en una visita, descrito en [Este sitio](/privacy#site).
 
 ## Datos de uso de la app {#usage}
 
-Para saber qué usa la gente y qué mejorar, la app cuenta lo que se hace en ella, con Google Analytics (Firebase). Viene activado y solo empieza cuando terminas las primeras pantallas, que te avisan de ello. El comando `mobclean` y `mobclean mcp` no lo hacen.
+Para saber qué usa la gente y qué mejorar, la app cuenta lo que se hace en ella, con Google Analytics (Firebase). Cuando se cierra por un error, también informa de lo que falló. Ambos vienen activados y solo empiezan cuando terminas las primeras pantallas, donde puedes desactivarlos. El comando `mobclean` y `mobclean mcp` no lo hacen.
 
 - **Lo que se cuenta:** cuándo se abre la app y cuándo terminas las primeras pantallas; los análisis, limpiezas y restauraciones, con cuántos elementos, cuánto tardó un análisis, un rango de tamaño y si funcionaron; qué tipos de agentes conectas y desconectas; y las solicitudes de agentes que se rechazaron o caducaron. Algunas elecciones van incluidas, como la frecuencia de los análisis y la forma de acceder a GitHub.
-- **Lo que nunca se envía:** nombres de proyectos, elementos, ramas o dispositivos, rutas, código, tamaños exactos, mensajes de error y tu cuenta de GitHub.
-- **Lo que añade la biblioteca de Google:** la versión de la app y de macOS, el modelo del Mac, el idioma, el lugar aproximado, calculado a partir de la dirección IP, y un número aleatorio de esta instalación, que distingue un Mac de otro, pero no dice quién eres.
-- **Lejos de tus archivos:** la biblioteca de Google no es de código abierto. Se ejecuta en un programa aparte dentro de la app, en el sandbox de macOS, que no puede leer tus archivos ni el historial de mobclean. Solo recibe lo que la app le entrega.
-- **Cómo desactivarlo:** en Ajustes > General, cuando quieras. Nada más cambia en la app.
+- **Informes de fallos:** al abrirse de nuevo, la app envía lo que falló con Firebase Crashlytics: en qué punto del código de mobclean se detuvo, el mensaje técnico del error, la memoria y el espacio en disco del Mac y la carpeta donde está la app. Si esa carpeta está dentro de tu carpeta personal, su ruta tiene tu nombre de usuario. Si desactivas el envío, los fallos posteriores se borran y no se envían.
+- **Lo que nunca se envía:** tus archivos y código, los nombres y rutas de lo que mobclean encuentra, como proyectos, ramas y dispositivos, los tamaños exactos de los elementos y tu cuenta de GitHub.
+- **Lo que añaden las bibliotecas de Google:** la versión de la app y de macOS, el modelo del Mac, el idioma, el lugar aproximado, calculado a partir de la dirección IP, y un número aleatorio de esta instalación, que distingue un Mac de otro, pero no dice quién eres.
+- **Lejos de tus archivos:** la biblioteca de Google Analytics no es de código abierto. Se ejecuta en un programa aparte dentro de la app, en el sandbox de macOS, que no puede leer tus archivos ni el historial de mobclean. Solo recibe lo que la app le entrega. La biblioteca de los informes de fallos es de código abierto y se ejecuta en la propia app, el único lugar que ve cuándo falla.
+- **Cómo desactivarlos:** con el interruptor de la primera pantalla o en Ajustes > General, cuando quieras. Nada más cambia en la app.
 
-Lo usamos solo para estadísticas, no para publicidad, y no lo vendemos. La base es el interés legítimo (LGPD, art. 7, IX), y puedes oponerte desactivándolo. Google puede tratar estos datos fuera de Brasil, sobre todo en Estados Unidos, con las garantías del artículo 33 de la LGPD, y guarda los datos de cada evento 14 meses como máximo. Después, los informes guardan solo totales.
+Lo usamos solo para estadísticas y para corregir la app, no para publicidad, y no lo vendemos. La base es el interés legítimo (LGPD, art. 7, IX), y puedes oponerte desactivándolo. Google puede tratar estos datos fuera de Brasil, sobre todo en Estados Unidos, con las garantías del artículo 33 de la LGPD, y guarda los datos de cada evento 14 meses como máximo. Después, los informes de uso guardan solo totales. Los informes de fallos se guardan 90 días.
 
 ## Agentes de IA que conectas {#agents}
 
@@ -83,7 +84,7 @@ Antes, desconecta tus agentes en Ajustes > Agentes, para que la app quite sus l�
 
 - **Historial:** borra `history.jsonl` en esa carpeta. Las solicitudes de los agentes se van con él, y mobclean ya no puede restaurar ni recrear lo que quitó antes.
 - **Copias de los ajustes de los agentes:** borra `agent-settings-copies` en esa carpeta, después de desconectar tus agentes. Desconectar uno no borra sus copias, y guarda una más.
-- **Datos de uso:** desactívalos en Ajustes > General. La app borra entonces lo que no había enviado y olvida el número aleatorio de esta instalación. Para borrar también su carpeta, cierra la app y borra `~/Library/Containers/io.github.pierrevieira.mobclean.usage`.
+- **Datos de uso:** desactívalos en Ajustes > General. La app borra entonces lo que no había enviado y olvida el número aleatorio de esta instalación. Para borrar también su carpeta, cierra la app y borra `~/Library/Containers/io.github.pierrevieira.mobclean.usage` y `~/Library/Caches/com.crashlytics.data/io.github.pierrevieira.mobclean`.
 - **Quitar sin preguntar:** desactívalo en Ajustes > Agentes. Para borrar todos los ajustes de la app, ciérrala y ejecuta `defaults delete io.github.pierrevieira.mobclean` en Terminal.
 - **Lo que un agente ya leyó:** mobclean no puede borrarlo. Pídelo a la empresa que opera el modelo del agente.
 

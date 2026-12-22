@@ -7,6 +7,11 @@
 	<string>https://github.com/PierreVieira/mobclean/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>$(SPARKLE_PUBLIC_ED_KEY)</string>
+	<!-- Crashlytics: nothing before the app turns it on (CrashReports.swift). -->
+	<key>FirebaseCrashlyticsCollectionEnabled</key>
+	<false/>
+	<key>FirebaseDataCollectionDefaultEnabled</key>
+	<false/>
 	<key>SUVerifyUpdateBeforeExtraction</key>
 	<true/>
 </dict>

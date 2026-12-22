@@ -32,7 +32,9 @@ cask "mobclean" do
   binary "#{appdir}/mobclean.app/Contents/Helpers/mobclean"
 
   zap trash: [
+    "~/Library/Application Support/io.github.pierrevieira.mobclean",
     "~/Library/Application Support/mobclean",
+    "~/Library/Caches/com.crashlytics.data/io.github.pierrevieira.mobclean",
     "~/Library/Caches/io.github.pierrevieira.mobclean",
     "~/Library/Containers/io.github.pierrevieira.mobclean.usage",
     "~/Library/HTTPStorages/io.github.pierrevieira.mobclean",

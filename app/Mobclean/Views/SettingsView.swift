@@ -82,8 +82,8 @@ private struct GeneralPane: View {
             }
             Section {
                 Toggle(isOn: $prefs.shareUsageData) {
-                    Text("Share usage data")
-                    Text("Counts of scans, cleans and features used, sent to Google Analytics. Never names, paths, branches or code.")
+                    Text("Share usage data and crash reports")
+                    Text("Counts, such as how many cleans you run, and what failed if the app crashes. We never send your files, your code, the names of your projects and branches, or your GitHub account.")
                 }
                 .accessibilityIdentifier("settings.usageData")
                 let open = OpenLegalText(model: app.legal, openWindow: openWindow)

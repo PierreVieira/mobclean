@@ -1,18 +1,20 @@
-# Usage data
+# Usage data and crash reports
 
-The Mac app counts what people do with it, in Google Analytics (Firebase). It is on by default:
-onboarding's first screen says so, and Settings > General > **Share usage data** turns it off. The
+The Mac app counts what people do with it, in Google Analytics, and reports its crashes, in Crashlytics (both
+Firebase). One switch, on by default, turns off both: **Share usage data and crash reports**, on onboarding's
+first screen and in Settings > General. The
 `mobclean` command and `mobclean mcp` send nothing.
 
 The privacy policy (`#usage`) describes exactly this. Change both together.
 
 ## When it sends
 
-- Never before onboarding ends, so not before its first screen said it.
+- Never before onboarding ends, so not before its first screen offered the switch.
 - Never in debug builds, tests, previews or on fixtures, nor in a build without the Firebase project's
-  `GoogleService-Info.plist`. The file is git-ignored; the release workflow writes it.
+  `GoogleService-Info.plist`. Each of the two programs has its own, git-ignored; the release workflow writes them.
 - Turning it off stops it at once, drops what was still to be sent and forgets the installation's id.
   Turning it on again starts with a new id.
+- A crash while it is off is erased at the next launch, so turning it on later doesn't send it.
 
 ## A program of its own
 
@@ -22,7 +24,7 @@ every other such app. Each app that opens it with another Firebase app id erases
 apps lose each other's events and one person counts as many
 ([firebase-ios-sdk#15599](https://github.com/firebase/firebase-ios-sdk/discussions/15599)).
 
-So the SDK is only in `mobclean.app/Contents/Helpers/mobclean-usage.app` (`app/MobcleanUsage`), which is
+So the Analytics SDK is only in `mobclean.app/Contents/Helpers/mobclean-usage.app` (`app/MobcleanUsage`), which is
 sandboxed: its data is in `~/Library/Containers/io.github.pierrevieira.mobclean.usage`, and Google's code,
 the one part of mobclean that isn't open source, can't read the user's files.
 
@@ -34,6 +36,24 @@ the one part of mobclean that isn't open source, can't read the user's files.
 - It is an app, with no window and no Dock icon, and not an XPC service: in our tests the SDK never sent from one.
 - The SDK logs `SecItemAdd (-34018)`: it wants a Keychain group to keep a Firebase installation id, which
   needs a provisioning profile. Analytics works without it.
+
+## Crash reports
+
+Crashlytics is in the app itself (`app/Mobclean/CrashReports.swift`), the only place that sees the app's crashes. It
+can be: its code is open source, and it keeps its reports in a folder of this app,
+`~/Library/Caches/com.crashlytics.data/io.github.pierrevieira.mobclean`. It goes without Google Analytics, so never add
+`FirebaseAnalytics` to the `Mobclean` target: it would use the shared folder above.
+
+- It has a Firebase app of its own in the same project, `io.github.pierrevieira.mobclean`.
+- **It starts after the app finished launching** (`AppDelegate.whenLaunched`). Started in an `init`, before AppKit, the app
+  never opens. So a crash before that isn't reported.
+- A report has the stack, the error's message, the Mac's model, memory and disk space, the versions, the language and the
+  paths of the app's own binaries. So never put a name or a path in a `fatalError` or `precondition` message, and don't
+  use `log`, `setCustomValue`, `setUserID` or `record(error:)`, which can carry them.
+- Sent reports pass through `~/Library/Caches/google-sdks-events`, a queue that apps with Google's SDKs share.
+- `NSApplicationCrashOnExceptions` is on while it runs: AppKit hides Objective-C exceptions otherwise.
+- The Keychain error above also happens here, so reports arrive and "crash-free users" doesn't.
+- The release workflow uploads the symbols that turn addresses into functions and lines.
 
 ## Adding an event
 

@@ -12,7 +12,7 @@ packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     majorVersion: 2.6.0
-  # Usage data (docs/analytics.md), only in MobcleanUsage.
+  # Usage data, only in MobcleanUsage, and crash reports, in the app (docs/analytics.md).
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     majorVersion: 13.2.0
@@ -52,6 +52,9 @@ targets:
     dependencies:
       - target: MobcleanKit
       - package: Sparkle
+      # Crash reports (docs/analytics.md). Without Google Analytics, which stays in MobcleanUsage.
+      - package: Firebase
+        product: FirebaseCrashlytics
       - target: MobcleanUsage
         embed: true
         codeSign: true
@@ -83,6 +86,7 @@ targets:
         # The sandbox is decided in docs/distribution.md; process launching and folder
         # access stay behind ScannerClient so that decision can change them.
         ENABLE_APP_SANDBOX: NO
+        OTHER_LDFLAGS: $(inherited) -ObjC
         # embed-cli.sh builds the Go CLI from the repository root, with Go's own cache.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
   # Google's Firebase SDK, in a sandboxed program apart that the app starts (docs/analytics.md

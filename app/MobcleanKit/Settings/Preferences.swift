@@ -124,16 +124,16 @@ public final class Preferences {
             if !agentsRemoveWithoutAsking { onAskAgain?() }
         }
     }
-    /// Usage events go to Google Analytics (docs/analytics.md). On by default: onboarding's
-    /// first screen says so, and Settings > General turns it off.
+    /// Usage events and crash reports go to Google (docs/analytics.md). On by default, with a
+    /// switch on onboarding's first screen and in Settings > General.
     public var shareUsageData: Bool {
         didSet {
             defaults.set(shareUsageData, forKey: Key.shareUsageData)
-            if oldValue, !shareUsageData { onStopSharingUsage?() }
+            if oldValue != shareUsageData { onShareUsageDataChange?(shareUsageData) }
         }
     }
-    /// Told when the user stops sharing: what was kept to send is forgotten.
-    @ObservationIgnored var onStopSharingUsage: (() -> Void)?
+    /// Told when the user turns it off, so what was kept to send is forgotten, or on again.
+    @ObservationIgnored var onShareUsageDataChange: ((Bool) -> Void)?
     /// Told when the user wants to be asked again, which holds from that moment.
     @ObservationIgnored var onAskAgain: (() -> Void)?
     public var warnLowSpace: Bool { didSet { defaults.set(warnLowSpace, forKey: Key.warnLowSpace) } }
