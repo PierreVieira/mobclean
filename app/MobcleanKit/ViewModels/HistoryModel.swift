@@ -256,9 +256,11 @@ extension AppModel {
     public func restore(_ record: HistoryRecord, path: String? = nil, branch: String? = nil) async {
         historyAction = .restoring(record)
         let branch = branch?.trimmingCharacters(in: .whitespacesAndNewlines)
+        var worked = false
         do {
             let r = try await scanner.restore(id: record.restoreID, path: path, branch: branch)
             noteBack(record, id: r.id, branch: r.branch, repo: r.repo, warning: r.warning)
+            worked = true
             if record.isBranch {
                 restoredBranch = r
                 historyAction = .idle
@@ -268,6 +270,7 @@ extension AppModel {
         } catch {
             historyAction = .restoreFailed(record, RestoreFailure(error, path: path, branch: branch))
         }
+        usage?.track(.broughtBack(.restore, by: .user, worked: worked))
         await refreshDiskAndHistory()
     }
 
@@ -340,12 +343,15 @@ extension AppModel {
     /// Makes a removed emulator or simulator again, empty.
     public func recreate(_ record: HistoryRecord) async {
         historyAction = .recreating(record)
+        var worked = false
         do {
             let r = try await scanner.recreate(id: record.itemID)
+            worked = true
             historyAction = .recreated(record, r)
         } catch {
             historyAction = .recreateFailed(record, message: Self.message(error))
         }
+        usage?.track(.broughtBack(.recreate, by: .user, worked: worked))
         await refreshDiskAndHistory()
     }
 }

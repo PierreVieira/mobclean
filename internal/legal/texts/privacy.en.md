@@ -1,15 +1,16 @@
 ---
 title: Privacy policy
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 > **In short**
 >
-> - The app and the command work on your Mac. They send us nothing: no usage data, no crash reports, no list of what you have.
+> - The app and the command work on your Mac. What they find stays there: no names, paths, branches or code are sent to us.
+> - The app sends usage data to Google Analytics, such as how many scans and cleans you run. You can turn it off in Settings. The command sends none.
 > - They talk to GitHub, with your own sign-in, to learn which pull requests merged and to look for updates.
 > - If you let an AI agent use mobclean, it can read what mobclean finds and what it did. That can go to the company that runs the agent's model.
 > - This site counts visits without cookies.
-> - mobclean is open source, so you can check all of this in the code.
+> - mobclean is open source, so you can check in the code what it sends. The only closed part is Google's library, which the app keeps away from your files.
 
 ## Who we are {#who}
 
@@ -17,7 +18,7 @@ mobclean is a free, open source tool by **PI Software LTDA** (Quartel Enterprise
 
 ## What stays on your Mac {#mac}
 
-To find what can go, mobclean reads your project folders, git worktrees, emulators, simulators, build caches and the list of running processes. The results stay on your Mac, and so does what it saves. The one exception is what an [AI agent you let use mobclean](/privacy#agents) reads.
+To find what can go, mobclean reads your project folders, git worktrees, emulators, simulators, build caches and the list of running processes. The results stay on your Mac, and so does what it saves. The exceptions are the counts in the app's [usage data](/privacy#usage), which you can turn off, and what an [AI agent you let use mobclean](/privacy#agents) reads.
 
 mobclean saves:
 
@@ -32,13 +33,26 @@ mobclean saves:
 - **GitHub:** mobclean asks for the state of your repositories' pull requests, through the GitHub CLI you are signed in to or the token you gave it. The app's own sign-in only asks to read pull requests.
 - **Your git remotes:** before a scan it runs `git fetch`, as you would, on the repositories you chose.
 - **Updates:** the app downloads its list of versions, and new versions, from GitHub. You turn the automatic check off in Settings.
+- **Usage data:** the app sends counts to Google Analytics, as [The app's usage data](/privacy#usage) says.
 - **These texts:** when you open this policy or the terms in the app or the command, it asks mobclean.app for the current version. Offline, it shows the last version it downloaded, or the one it came with.
 
-GitHub handles those requests under its own privacy statement, and each git host under its own. We don't see them. mobclean.app sees only what any website sees in a request, described next.
+GitHub handles those requests under its own privacy statement, and each git host under its own. We don't see them. mobclean.app sees only what any website sees in a request, described in [This website](/privacy#site).
+
+## The app's usage data {#usage}
+
+To know what people use and what to improve, the app counts what is done with it, through Google Analytics (Firebase). It is on by default, and starts only after you finish the first screens, which tell you about it. The `mobclean` command and `mobclean mcp` don't do it.
+
+- **What is counted:** when the app opens and when you finish the first screens; scans, cleans and restores, with how many items, how long a scan took, a range of size and whether they worked; which kinds of agents you connect and disconnect; and the requests of agents that were denied or expired. A few choices go along, such as how often it scans and how you reach GitHub.
+- **What never goes:** names of projects, items, branches or devices, paths, code, exact sizes, error messages, and your GitHub account.
+- **What Google's library adds:** the version of the app and of macOS, the Mac's model, the language, the approximate place, worked out from the IP address, and a random number for this installation, which tells one Mac from another but not who you are.
+- **Kept away from your files:** Google's library isn't open source. It runs in a program of its own inside the app, in the macOS sandbox, which can't read your files or mobclean's history. It gets only what the app hands it.
+- **How to turn it off:** in Settings > General, at any time. Nothing else in the app changes.
+
+We use it only for statistics, not for advertising, and don't sell it. We rely on legitimate interest (LGPD, art. 7, IX), and you can object by turning it off. Google may process this data outside Brazil, mostly in the United States, under the safeguards of article 33 of the LGPD, and keeps the data of each event for 14 months at most. Reports keep only totals after that.
 
 ## AI agents you connect {#agents}
 
-AI agents, such as Claude Code, can use mobclean through a server that runs on your Mac, `mobclean mcp`. mobclean connects none on its own: you do it, in the app's Settings > Agents or in the agent's own settings. The server opens no network port, and mobclean still sends us nothing.
+AI agents, such as Claude Code, can use mobclean through a server that runs on your Mac, `mobclean mcp`. mobclean connects none on its own: you do it, in the app's Settings > Agents or in the agent's own settings. The server opens no network port and sends us nothing. The app counts connected agents and their requests, as part of its [usage data](/privacy#usage).
 
 - **What an agent can read:** the results of its scans, with names, paths, branches, pull requests, sizes and reasons, and the whole history, with what other agents asked for. mobclean doesn't ask you each time.
 - **Where that can go:** to the company that runs the agent's model, under that company's privacy policy. We don't see it and don't control it. The same goes for an agent that runs the `mobclean` command by itself.
@@ -65,10 +79,11 @@ We rely on legitimate interest (LGPD, art. 7, IX) and, for requests about your d
 
 ## How to erase it {#erase}
 
-Disconnect your agents in Settings > Agents first, so the app takes its lines out of their settings. If you set one up by hand, take them out yourself. Then deleting the app and the folder `~/Library/Application Support/mobclean` erases the history, the list of agents and the copies of their settings. To erase only a part:
+Disconnect your agents in Settings > Agents first, so the app takes its lines out of their settings. If you set one up by hand, take them out yourself. Then deleting the app and the folders `~/Library/Application Support/mobclean` and `~/Library/Containers/io.github.pierrevieira.mobclean.usage` erases the history, the list of agents, the copies of their settings and the usage data kept on your Mac. To erase only a part:
 
 - **History:** delete `history.jsonl` in that folder. The agents' requests go with it, and mobclean can no longer restore or recreate what it removed before.
 - **Copies of agents' settings:** delete `agent-settings-copies` in that folder, after you disconnect your agents. Disconnecting one doesn't delete its copies, and it saves one more.
+- **Usage data:** turn it off in Settings > General. The app then deletes what it hadn't sent and forgets the random number of this installation. To erase its folder too, quit the app and delete `~/Library/Containers/io.github.pierrevieira.mobclean.usage`.
 - **Remove without asking:** turn it off in Settings > Agents. To erase all of the app's settings, quit it and run `defaults delete io.github.pierrevieira.mobclean` in Terminal.
 - **What an agent already read:** mobclean can't erase it. Ask the company that runs the agent's model.
 
@@ -76,7 +91,7 @@ The app's settings let you stop using the GitHub sign-in, and you can revoke it 
 
 ## Your rights {#rights}
 
-Under the LGPD (art. 18), you can ask whether we handle your data, see it, correct it, have it deleted, object to its use, and complain to Brazil's National Data Protection Authority (ANPD). Unless you wrote to us, we keep nothing that says who you are, so we may not be able to find data about you.
+Under the LGPD (art. 18), you can ask whether we handle your data, see it, correct it, have it deleted, object to its use, and complain to Brazil's National Data Protection Authority (ANPD). Unless you wrote to us, we keep nothing that says who you are, so we may not be able to find data about you. That includes the usage data already sent: it carries only the random number of an installation, so we can't tell which is yours. Turning it off stops it, and what was sent goes after the time said above.
 
 ## Changes and contact {#contact}
 

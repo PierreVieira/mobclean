@@ -85,7 +85,7 @@ private struct WelcomeStep: View {
     var body: some View {
         @Bindable var prefs = onboarding.preferences
         VStack(spacing: 14) {
-            AppMark(size: 104).padding(.top, 20)
+            AppMark(size: 88).padding(.top, 8)
             Text("Welcome to mobclean").font(.largeTitle.bold())
             Text("It finds what coding agents and mobile toolchains leave on your Mac: finished worktrees, task emulators and simulators, old Xcode and Gradle versions. It tells you why each one can go.")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 480)
@@ -107,6 +107,7 @@ private struct WelcomeStep: View {
             .fixedSize()
             .padding(.top, 10)
             .accessibilityIdentifier("onboarding.language")
+            AgreementNote().padding(.top, 6)
         }
         .frame(maxWidth: .infinity)
         .containerID("onboarding.welcome")
@@ -119,12 +120,36 @@ private struct WelcomeStep: View {
         var body: some View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).fontWeight(.semibold)
-                Text(text).foregroundStyle(.secondary)
+                Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
             .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
         }
+    }
+}
+
+/// What going on means: the texts it accepts, and the usage data mobclean sends from then on.
+struct AgreementNote: View {
+    @Environment(LegalModel.self) private var legal
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        let open = OpenLegalText(model: legal, openWindow: openWindow)
+        VStack(spacing: 6) {
+            Text("By continuing, you agree to the Terms of Use and the Privacy Policy. mobclean shares usage data, such as how many scans and cleans you run, never names, paths or code. You can turn it off in Settings > General.")
+                .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("onboarding.agreement")
+            HStack(spacing: 16) {
+                ForEach([LegalText.terms, .privacy]) { text in
+                    Button(text.title) { open(text) }.buttonStyle(.link)
+                        .accessibilityIdentifier("onboarding.legal.\(text.rawValue)")
+                }
+            }
+        }
+        .font(.caption)
+        .frame(maxWidth: 560)
     }
 }
 

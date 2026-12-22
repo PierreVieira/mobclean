@@ -48,13 +48,14 @@ jobs:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
           TEAM: ${{ vars.APPLE_TEAM_ID }}
           SPARKLE_PUBLIC: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+          FIREBASE_PLIST: ${{ vars.FIREBASE_PLIST_BASE64 }}
           PUBLISH: ${{ inputs.publish }}
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::version must look like 1.0.0"; exit 1; }
           if [ "$PUBLISH" = true ] && [ "$GITHUB_REF" != refs/heads/main ]; then
             echo "::error::publish only from main, not $GITHUB_REF"; exit 1
           fi
-          required=(P12 P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID SPARKLE_KEY TEAM SPARKLE_PUBLIC)
+          required=(P12 P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID SPARKLE_KEY TEAM SPARKLE_PUBLIC FIREBASE_PLIST)
           if [ "$PUBLISH" = true ]; then required+=(TAP_TOKEN); fi
           missing=()
           for v in "${required[@]}"; do [ -n "${!v}" ] || missing+=("$v"); done
@@ -91,7 +92,11 @@ jobs:
         env:
           TEAM: ${{ vars.APPLE_TEAM_ID }}
           SPARKLE_PUBLIC: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+          FIREBASE_PLIST: ${{ vars.FIREBASE_PLIST_BASE64 }}
         run: |
+          # Before the project is generated, which is when its files are listed.
+          echo "$FIREBASE_PLIST" | base64 --decode > MobcleanUsage/GoogleService-Info.plist
+          [ "$(plutil -extract BUNDLE_ID raw MobcleanUsage/GoogleService-Info.plist)" = io.github.pierrevieira.mobclean.usage ]
           brew install xcodegen
           xcodegen generate
           # The run number only grows, so Sparkle always sees a newer build.
@@ -125,6 +130,13 @@ jobs:
           [ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION" ]
           [ -n "$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")" ]
           plutil -lint "$app/Contents/Resources/PrivacyInfo.xcprivacy"
+          # Usage data: sent by a program apart, which must be in the sandbox (docs/analytics.md).
+          usage="$app/Contents/Helpers/mobclean-usage.app"
+          [ -s "$usage/Contents/Resources/GoogleService-Info.plist" ]
+          lipo "$usage/Contents/MacOS/mobclean-usage" -verify_arch arm64 x86_64
+          codesign -d --entitlements - --xml "$usage" 2>/dev/null > "$RUNNER_TEMP/usage.plist"
+          [ "$(plutil -extract 'com\.apple\.security\.app-sandbox' raw "$RUNNER_TEMP/usage.plist")" = true ] \
+            || { echo "::error::mobclean-usage.app is not sandboxed"; exit 1; }
           [ -s "$app/Contents/Resources/THIRD_PARTY_LICENSES.md" ]
           # A release must update itself and run the CLI it carries: both are wired in Swift.
           grep -rqa SPUStandardUpdaterController "$app/Contents/MacOS" "$app/Contents/Frameworks/MobcleanKit.framework" \
