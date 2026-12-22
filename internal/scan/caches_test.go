@@ -1,0 +1,198 @@
+package scan
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// cacheHome makes a home folder with the files, and no variable that moves a cache.
+func cacheHome(t *testing.T, files ...string) string {
+	t.Helper()
+	h := filepath.Join(t.TempDir(), "home")
+	t.Setenv("HOME", h)
+	for _, env := range []string{"GRADLE_USER_HOME", "KONAN_DATA_DIR", "GOCACHE", "npm_config_cache", "PLAYWRIGHT_BROWSERS_PATH"} {
+		t.Setenv(env, "")
+	}
+	for _, f := range files {
+		p := filepath.Join(h, f)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return h
+}
+
+func idleProcs() ProcessIndex { return ProcessIndex{psOK: true, exesOK: true} }
+
+func byName(t *testing.T, items []*Item) map[string]*Item {
+	t.Helper()
+	res := map[string]*Item{}
+	for _, it := range items {
+		checkCodeVerdict(t, it.Verdict, it.ReasonCode)
+		res[it.Name] = it
+	}
+	return res
+}
+
+var everyCache = []string{
+	".gradle/caches/build-cache-1/a", ".gradle/caches/modules-2/a", ".gradle/caches/9.9.3/a", ".gradle/jdks/a",
+	".gradle/gradle.properties", ".gradle/caches/journal-1/a",
+	".konan/dependencies/a", ".konan/kotlin-native-prebuilt-macos-aarch64-2.5.0/a",
+	"Library/Caches/JetBrains/IntelliJIdea2026.2/index/a", "Library/Caches/JetBrains/IntelliJIdea2026.2/LocalHistory/a",
+	"Library/Caches/JetBrains/Toolbox/a",
+	"Library/Caches/Google/AndroidStudio2026.1/a", "Library/Caches/Google/AndroidStudio2026.2/a", "Library/Caches/Google/Chrome/a",
+	"Library/Caches/go-build/README",
+	".npm/_cacache/a", ".npm/_npx/a", ".npm/_logs/a",
+	"Library/Caches/ms-playwright/chromium-1200/a", "Library/Caches/ms-playwright/.links/a",
+	"Library/Caches/org.swift.swiftpm/a",
+}
+
+func TestBuildCachesAreOnlyTheNamedFoldersAndForReview(t *testing.T) {
+	h := cacheHome(t, everyCache...)
+	items := scanBuildCaches(idleProcs(), nil)
+	var names []string
+	for name, it := range byName(t, items) {
+		names = append(names, name)
+		if it.Verdict != Review || it.Category != CatBuildCache {
+			t.Errorf("%s: %s %s", name, it.Verdict, it.Category)
+		}
+		if !strings.HasPrefix(it.Path, h+"/") {
+			t.Errorf("%s is outside the home", it.Path)
+		}
+	}
+	sort.Strings(names)
+	want := []string{
+		".gradle/caches/9.9.3", ".gradle/caches/build-cache-1", ".gradle/caches/modules-2", ".gradle/jdks",
+		".konan/dependencies", ".konan/kotlin-native-prebuilt-macos-aarch64-2.5.0",
+		".npm/_cacache", ".npm/_npx",
+		"Library/Caches/Google/AndroidStudio2026.2", "Library/Caches/JetBrains/IntelliJIdea2026.2",
+		"Library/Caches/go-build", "Library/Caches/ms-playwright/chromium-1200", "Library/Caches/org.swift.swiftpm",
+	}
+	if strings.Join(names, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got\n%s", strings.Join(names, "\n"))
+	}
+}
+
+func TestBuildCachesOfARunningToolAreKept(t *testing.T) {
+	h := cacheHome(t, everyCache...)
+	procs := idleProcs()
+	procs.commands = []string{
+		"/jdk/bin/java -cp x org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.9.3",
+		"npm exec some-mcp-server",
+		h + "/Library/Caches/ms-playwright/chromium-1200/chrome --headless",
+	}
+	procs.exes = []procCwd{{pid: "1", name: "idea", cwd: "/Applications/IDEA.app/Contents/MacOS/idea"},
+		{pid: "2", name: "go", cwd: "/usr/local/go/bin/go"}, {pid: "3", name: "Xcode", cwd: "/Applications/Xcode.app/Contents/MacOS/Xcode"}}
+	got := byName(t, scanBuildCaches(procs, nil))
+	for _, name := range []string{".gradle/caches/9.9.3", ".gradle/caches/build-cache-1", ".gradle/jdks",
+		".konan/dependencies", ".konan/kotlin-native-prebuilt-macos-aarch64-2.5.0", ".npm/_cacache", ".npm/_npx",
+		"Library/Caches/JetBrains/IntelliJIdea2026.2", "Library/Caches/go-build",
+		"Library/Caches/ms-playwright/chromium-1200", "Library/Caches/org.swift.swiftpm"} {
+		if it := got[name]; it.Verdict != Keep || it.ReasonCode != CodeCacheInUse {
+			t.Errorf("%s: %s %s", name, it.Verdict, it.ReasonCode)
+		}
+	}
+	// Android Studio is not running.
+	if it := got["Library/Caches/Google/AndroidStudio2026.2"]; it.Verdict != Review {
+		t.Errorf("Android Studio: %s", it.ReasonCode)
+	}
+}
+
+func TestAShellNamingGradleKeepsNothing(t *testing.T) {
+	procs := idleProcs()
+	procs.commands = []string{"/bin/zsh -c grep GradleDaemon log"}
+	if s := procs.gradleBusy(); s.by != "" {
+		t.Fatal(s.by)
+	}
+}
+
+func TestBuildCachesSayWhenProcessesCannotBeRead(t *testing.T) {
+	cacheHome(t, everyCache...)
+	for name, it := range byName(t, scanBuildCaches(ProcessIndex{}, nil)) {
+		// A browser is known only by its own path, which also needs the processes.
+		if it.Verdict != Review || it.ReasonCode != CodeCacheProcsUnread {
+			t.Errorf("%s: %s %s", name, it.Verdict, it.ReasonCode)
+		}
+	}
+}
+
+func TestBuildCachesLeaveWhatIsAlreadyListed(t *testing.T) {
+	h := cacheHome(t, ".gradle/caches/8.1/a")
+	taken := []*Item{{Path: filepath.Join(h, ".gradle", "caches", "8.1")}}
+	if items := scanBuildCaches(idleProcs(), taken); len(items) != 0 {
+		t.Fatalf("listed again: %s", items[0].Name)
+	}
+}
+
+func TestAGoCacheThatIsNotOneIsLeftAlone(t *testing.T) {
+	h := cacheHome(t, "work/a")
+	t.Setenv("GOCACHE", filepath.Join(h, "work"))
+	if items := scanBuildCaches(idleProcs(), nil); len(items) != 0 {
+		t.Fatalf("listed %s", items[0].Name)
+	}
+}
+
+func TestRemovingIDECachesKeepsTheLocalHistory(t *testing.T) {
+	const ide = "Library/Caches/JetBrains/IntelliJIdea2026.2"
+	h := cacheHome(t, ide+"/index/a", ide+"/LocalHistory/a")
+	items := scanBuildCaches(idleProcs(), nil)
+	if len(items) != 1 {
+		t.Fatalf("%d items", len(items))
+	}
+	with := freedTogether(measureUsage(context.Background(), items[0].Path, ""))
+	without := freedTogether(measureUsage(context.Background(), items[0].Path, items[0].spare))
+	if without >= with {
+		t.Errorf("the local history is counted: %d, %d", without, with)
+	}
+	if err := items[0].Delete(); err != nil {
+		t.Fatal(err)
+	}
+	if !fileExists(filepath.Join(h, ide, "LocalHistory", "a")) || fileExists(filepath.Join(h, ide, "index")) {
+		t.Fatal("removal must leave the local history and nothing else")
+	}
+	// What is left is not listed again.
+	if items := scanBuildCaches(idleProcs(), nil); len(items) != 0 {
+		t.Fatal("listed with only its local history")
+	}
+}
+
+func TestLiveDerivedData(t *testing.T) {
+	const dd = "Library/Developer/Xcode/DerivedData/"
+	h := cacheHome(t, "p/App.xcodeproj", dd+"ModuleCache.noindex/a", dd+"Other/a")
+	plist := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>WorkspacePath</key><string>` +
+		filepath.Join(h, "p", "App.xcodeproj") + `</string></dict></plist>`
+	cacheHomeFile := filepath.Join(h, dd, "App-abc", "info.plist")
+	if err := os.MkdirAll(filepath.Dir(cacheHomeFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cacheHomeFile, []byte(plist), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := byName(t, scanDerivedData(idleProcs()))
+	if len(got) != 2 || got["App-abc"].ReasonCode != CodeDerivedDataLive || got["ModuleCache.noindex"].ReasonCode != CodeDerivedDataShared {
+		t.Fatalf("got %v", got)
+	}
+	busy := idleProcs()
+	busy.exes = []procCwd{{pid: "1", name: "xcodebuild", cwd: "/usr/bin/xcodebuild"}}
+	got = byName(t, scanDerivedData(busy))
+	if got["App-abc"].Verdict != Keep || got["ModuleCache.noindex"].Verdict != Keep {
+		t.Fatal("Xcode running must keep both")
+	}
+}
+
+func TestNewestDeviceSupportIsForReview(t *testing.T) {
+	const dir = "Library/Developer/Xcode/iOS DeviceSupport/"
+	h := cacheHome(t, dir+"iPhone15,4 27.2 (24B1)/a", dir+"iPhone15,4 27.1 (24A1)/a")
+	got := byName(t, scanDeviceSupport(filepath.Join(h, "Library", "Developer", "Xcode"), idleProcs()))
+	if got["iOS DeviceSupport/iPhone15,4 27.2 (24B1)"].ReasonCode != CodeDeviceSupportNewest ||
+		got["iOS DeviceSupport/iPhone15,4 27.1 (24A1)"].ReasonCode != CodeDeviceSupportOld {
+		t.Fatalf("got %v", got)
+	}
+}

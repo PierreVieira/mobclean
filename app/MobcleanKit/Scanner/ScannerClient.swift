@@ -150,6 +150,7 @@ public enum ScanPhase {
         "deriveddata": (.xcode, .xcode),
         "xcode": (.xcode, .xcode),
         "toolchain": (.gradle, .gradle),
+        "build_caches": (.gradle, .caches),
         "agent_data": (.gradle, .agent),
         "history": (.sizes, nil),
         "measure": (.sizes, nil),

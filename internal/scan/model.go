@@ -36,10 +36,11 @@ const (
 	CatXcode       Category = "Xcode leftovers"
 	CatToolchain   Category = "Old toolchain versions"
 	CatAgentData   Category = "Agent data"
+	CatBuildCache  Category = "Build caches"
 )
 
 // CategoryOrder is the order of the report.
-var CategoryOrder = []Category{CatWorktree, CatLeftover, CatBranch, CatAVD, CatSimulator, CatDerivedData, CatXcode, CatToolchain, CatAgentData}
+var CategoryOrder = []Category{CatWorktree, CatLeftover, CatBranch, CatAVD, CatSimulator, CatDerivedData, CatXcode, CatToolchain, CatBuildCache, CatAgentData}
 
 // Item is one thing mobclean can remove.
 type Item struct {
@@ -83,6 +84,8 @@ type Item struct {
 	approved *Approval
 	agent    string
 	request  *AgentRequest
+	// spare is a folder inside Path that removal leaves, and Bytes leaves out.
+	spare string
 	// usage is what removing it frees, kept to add up items that share APFS
 	// clones. Nil when the size came from elsewhere (simctl).
 	usage *usage

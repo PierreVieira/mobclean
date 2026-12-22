@@ -229,6 +229,7 @@ private struct GroupRow: View {
         case .ios: return one ? appString("simulator") : appString("simulators")
         case .xcode: return one ? appString("Xcode item") : appString("Xcode items")
         case .gradle: return one ? appString("toolchain version") : appString("toolchain versions")
+        case .caches: return one ? appString("build cache") : appString("build caches")
         default: return one ? appString("item") : appString("items")
         }
     }

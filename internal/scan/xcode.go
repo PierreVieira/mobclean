@@ -28,7 +28,7 @@ func scanXcode(ctx context.Context, procs ProcessIndex, simulators []simDevice, 
 	dev := filepath.Join(home(), "Library", "Developer")
 	var items []*Item
 	items = append(items, scanRuntimes(ctx, simulators)...)
-	items = append(items, scanDeviceSupport(filepath.Join(dev, "Xcode"))...)
+	items = append(items, scanDeviceSupport(filepath.Join(dev, "Xcode"), procs)...)
 	items = append(items, scanArchives(filepath.Join(dev, "Xcode", "Archives"), now)...)
 	items = append(items, scanOldApps(procs)...)
 	return items
@@ -175,7 +175,7 @@ func staleDeviceSupport(names []string) []string {
 	return stale
 }
 
-func scanDeviceSupport(xcodeDir string) []*Item {
+func scanDeviceSupport(xcodeDir string, procs ProcessIndex) []*Item {
 	platforms, _ := filepath.Glob(filepath.Join(xcodeDir, "* DeviceSupport"))
 	var items []*Item
 	for _, p := range platforms {
@@ -189,12 +189,24 @@ func scanDeviceSupport(xcodeDir string) []*Item {
 				names = append(names, e.Name())
 			}
 		}
+		stale := map[string]bool{}
 		for _, n := range staleDeviceSupport(names) {
+			stale[n] = true
+		}
+		for _, n := range names {
+			version := supportVersion.FindString(n)
+			if version == "" {
+				continue
+			}
 			path := filepath.Join(p, n)
+			verdict, code, reason := Review, CodeDeviceSupportOld, "symbols of an older system version of this device model (another device of it may still run that version; Xcode copies them again when it connects)"
+			if !stale[n] {
+				verdict, code, reason = decideCache(CodeDeviceSupportNewest, "symbols of a device's system (Xcode copies them again when it connects)", procs.xcodeBusy())
+			}
 			items = append(items, &Item{
-				Category: CatXcode, Name: filepath.Base(p) + "/" + n, Path: path, Verdict: Review, ReasonCode: CodeDeviceSupportOld,
-				Details: Details{Version: supportVersion.FindString(n)},
-				Reason:  "symbols of an older system version of this device model (another device of it may still run that version; Xcode copies them again when it connects)",
+				Category: CatXcode, Name: filepath.Base(p) + "/" + n, Path: path, Verdict: verdict, ReasonCode: code,
+				Details: Details{Version: version},
+				Reason:  reason,
 				remove:  func() error { return os.RemoveAll(path) },
 			})
 		}

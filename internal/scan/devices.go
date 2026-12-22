@@ -289,31 +289,41 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 	return items
 }
 
-// scanDerivedData reports DerivedData folders whose project no longer exists,
-// which is what removed worktrees leave behind in Xcode's shared folder.
-func scanDerivedData(opts Options) []*Item {
+// scanDerivedData reports Xcode's DerivedData: the folders whose project no
+// longer exists, which is what removed worktrees leave behind, those of
+// projects still there, and the caches they share.
+func scanDerivedData(procs ProcessIndex) []*Item {
 	root := filepath.Join(home(), "Library", "Developer", "Xcode", "DerivedData")
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return nil
 	}
+	busy := procs.xcodeBusy()
 	var items []*Item
 	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
 		dir := filepath.Join(root, e.Name())
-		plist := filepath.Join(dir, "info.plist")
-		if _, err := os.Stat(plist); err != nil {
-			continue
-		}
-		info, err := readPlist(plist)
+		info, err := readDerivedDataInfo(dir)
 		ws := info["WorkspacePath"]
-		if err != nil || ws == "" {
+		var verdict Verdict
+		var code ReasonCode
+		var reason string
+		switch {
+		case strings.HasSuffix(e.Name(), ".noindex"):
+			verdict, code, reason = decideCache(CodeDerivedDataShared, "a cache all projects share (the next builds are slower)", busy)
+		case err != nil || ws == "":
 			continue
-		}
-		verdict, code, reason := Keep, CodeProjectExists, "project still exists"
-		if _, err := os.Stat(ws); os.IsNotExist(err) {
-			verdict, code, reason = Remove, CodeProjectGone, "its project is gone: "+ws
-		} else if !opts.All {
-			continue
+		default:
+			if _, err := os.Stat(ws); os.IsNotExist(err) {
+				verdict, code, reason = Remove, CodeProjectGone, "its project is gone: "+ws
+				break
+			}
+			verdict, code, reason = decideCache(CodeDerivedDataLive, "build output of a project that still exists (it is built and indexed again)", busy)
+			if verdict == Keep {
+				code, reason = CodeProjectExists, "project still exists, and "+busy.by
+			}
 		}
 		items = append(items, &Item{
 			Category: CatDerivedData, Name: e.Name(), Path: dir, Verdict: verdict, ReasonCode: code, Reason: reason,
@@ -322,6 +332,15 @@ func scanDerivedData(opts Options) []*Item {
 		})
 	}
 	return items
+}
+
+// readDerivedDataInfo reads a DerivedData folder's info.plist.
+func readDerivedDataInfo(dir string) (map[string]string, error) {
+	plist := filepath.Join(dir, "info.plist")
+	if _, err := os.Stat(plist); err != nil {
+		return nil, err
+	}
+	return readPlist(plist)
 }
 
 // scanAgentData reports what AI agents keep outside repositories that is large

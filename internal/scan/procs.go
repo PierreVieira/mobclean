@@ -13,6 +13,7 @@ type ProcessIndex struct {
 	commands []string
 	psOK     bool      // the command lines could be read
 	exes     []procCwd // cwd holds the executable path
+	exesOK   bool      // the executables could be read
 }
 
 type procCwd struct {
@@ -30,6 +31,7 @@ func loadProcesses(ctx context.Context) ProcessIndex {
 	}
 	if out, err := gitx.RunContext(ctx, "", 0, "ps", "-axo", "pid=,comm="); err == nil {
 		idx.exes = parsePsExes(out)
+		idx.exesOK = true
 	}
 	return idx
 }

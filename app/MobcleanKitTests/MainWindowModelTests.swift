@@ -47,6 +47,7 @@ struct MainWindowModelTests {
         #expect(groups[0].items.map(\.name) == ["Pixel_9", "Gradle 9.9.3"])
         #expect(groups[0].bytes == 13_300_000_000)
         #expect(KeptGroup(reasonCode: "project_exists") == .projectNeedsIt)
+        #expect(KeptGroup(reasonCode: "cache_in_use") == .inUse)
         #expect(KeptGroup(reasonCode: "something_new") == .yours)
         #expect(KeptGroup.inUse.id == "inUse")
     }

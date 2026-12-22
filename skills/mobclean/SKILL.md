@@ -1,6 +1,6 @@
 ---
 name: mobclean
-description: Free disk space on a mobile developer's Mac with the mobclean CLI - worktrees whose PR merged, task emulators and simulators, DerivedData, Xcode leftovers, old Gradle and Android Studio versions - and delete finished git branches. Use when the user asks to clean up disk space, worktrees, branches, emulators, simulators, DerivedData or Gradle caches, or says the disk is full.
+description: Free disk space on a mobile developer's Mac with the mobclean CLI - worktrees whose PR merged, task emulators and simulators, DerivedData, Xcode leftovers, old Gradle and Android Studio versions, developer build caches - and delete finished git branches. Use when the user asks to clean up disk space, worktrees, branches, emulators, simulators, DerivedData or Gradle caches, or says the disk is full.
 ---
 
 # mobclean

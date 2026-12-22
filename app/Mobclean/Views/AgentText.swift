@@ -104,6 +104,7 @@ enum AgentText {
             case .ios: appString("\(n) simulators")
             case .xcode: appString("\(n) Xcode items")
             case .gradle: appString("\(n) Gradle items")
+            case .caches: appString("\(n) build caches")
             default: appString("\(n) other items")
             }
         }

@@ -14,6 +14,7 @@ import (
 var categoryKeys = map[Category]string{
 	CatWorktree: "worktree", CatLeftover: "leftover", CatBranch: "branch", CatAVD: "avd", CatSimulator: "simulator",
 	CatDerivedData: "deriveddata", CatXcode: "xcode", CatToolchain: "toolchain", CatAgentData: "agentdata",
+	CatBuildCache: "buildcache",
 }
 
 // itemID is stable across scans as long as the item stays where it is, so a

@@ -31,6 +31,7 @@ const (
 	PhaseDerivedData  = "deriveddata"
 	PhaseXcode        = "xcode"
 	PhaseToolchain    = "toolchain"
+	PhaseBuildCaches  = "build_caches"
 	PhaseAgentData    = "agent_data"
 	// PhaseHistory gives the items their ids, keeps the devices the user
 	// recreated, and links each task's items.
@@ -44,7 +45,7 @@ const (
 
 // Phases lists every phase, for the contract test and the docs.
 var Phases = []string{PhaseProcesses, PhaseFetch, PhasePullRequests, PhaseBranches, PhaseWorktrees, PhaseLeftovers,
-	PhaseEmulators, PhaseSimulators, PhaseDerivedData, PhaseXcode, PhaseToolchain, PhaseAgentData, PhaseHistory, PhaseMeasure, PhaseClean, PhaseSettle}
+	PhaseEmulators, PhaseSimulators, PhaseDerivedData, PhaseXcode, PhaseToolchain, PhaseBuildCaches, PhaseAgentData, PhaseHistory, PhaseMeasure, PhaseClean, PhaseSettle}
 
 // Options are what the command line can change.
 type Options struct {
@@ -270,9 +271,10 @@ func All(repos []string, opts Options) ([]*Item, []Problem) {
 		}
 		return scanSimulators(sims, tasks, opts, now)
 	})
-	step(PhaseDerivedData, "", func() []*Item { return scanDerivedData(opts) })
+	step(PhaseDerivedData, "", func() []*Item { return scanDerivedData(procs) })
 	step(PhaseXcode, "", func() []*Item { return scanXcode(opts.Context, procs, sims, now) })
 	step(PhaseToolchain, "", func() []*Item { return scanToolchain(repos, procs, opts, now, probs.add) })
+	step(PhaseBuildCaches, "", func() []*Item { return scanBuildCaches(procs, items) })
 	step(PhaseAgentData, "", scanAgentData)
 	if opts.stopped() {
 		return items, probs.list
@@ -428,7 +430,7 @@ func MeasureUntil(ctx context.Context, items []*Item, rep *progress.Reporter) {
 			if ctx.Err() != nil {
 				return
 			}
-			u := measureUsage(ctx, it.Path)
+			u := measureUsage(ctx, it.Path, it.spare)
 			it.Bytes = freedTogether(u)
 			if it.Verdict != Keep {
 				// Why: only items that may be removed are added up together.
