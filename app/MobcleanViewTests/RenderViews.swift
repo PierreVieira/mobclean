@@ -66,7 +66,7 @@ struct RenderViews {
         await onboarding.load()
         let size = CGSize(width: 760, height: 640)
         for step in OnboardingModel.Step.allCases {
-            try await render(OnboardingView {}.environment(onboarding), "onboarding-\(step.rawValue)", size: size)
+            try await render(OnboardingView {}.environment(onboarding).environment(LegalModel(scanner: model.scanner)), "onboarding-\(step.rawValue)", size: size)
             onboarding.next()
         }
         let problems = PreviewData.model("problems")

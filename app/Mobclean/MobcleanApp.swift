@@ -136,6 +136,7 @@ struct RootView: View {
                     app.showsOnboardingAgain = false
                     model.startScan()
                 }
+                .environment(app.legal)
             }
         }
         // Over onboarding too, which can be open again. It waits for the sheets of the main
@@ -170,6 +171,8 @@ final class AppEnvironment {
     /// The updater's state, observed: Settings, the update banner and the app menu use it.
     let updates: UpdaterState
     private let updaterDelegate: UpdaterDelegate
+    /// Counts what happens, while the user shares usage data.
+    let usage: UsageTracker
     /// What agents ask; nil in tests and fixtures, which must not touch the real files.
     let agents: AgentService?
     /// What the screens show of it.
@@ -235,6 +238,16 @@ final class AppEnvironment {
         notifications = quiet ? FixtureNotifications(environment: environment) : SystemNotifications()
         notificationPrompt = NotificationPrompt(preferences: preferences, authorizer: notifications)
         postsNotifications = !quiet
+        // Only release builds count: a developer's own launches aren't usage.
+        #if DEBUG
+        let sink: (any UsageSink)? = nil
+        #else
+        let sink: (any UsageSink)? = quiet ? nil : UsageHelper.bundled()
+        #endif
+        let usage = UsageTracker(preferences: preferences, sink: sink)
+        self.usage = usage
+        model.usage = usage
+        onboarding.usage = usage
         let agents: AgentService? = if let fixture = scanner as? FixtureScanner {
             // e2e: requests that arrive from a file, and are answered by clicking like any other.
             // MOBCLEAN_FIXTURE_AGENTS_HOME is a folder with agents' settings; a copy of it is edited.
@@ -245,6 +258,8 @@ final class AppEnvironment {
             CLILocator.bundledPath.map { AgentService(scanner: scanner, preferences: preferences, helper: URL(fileURLWithPath: $0)) }
         }
         self.agents = agents
+        agents?.requests.usage = usage
+        agents?.connector.usage = usage
         review = agents.map { [model] in
             AgentReview(requests: $0.requests) {
                 switch model.menuBarState {
@@ -280,6 +295,7 @@ final class AppEnvironment {
         applyAppearance()
         trackChoices()
         model.onScanFinished = { [weak self] report in Task { await self?.notifyFoundSpaceIfAsked(report) } }
+        usage.launched(openedForAgent: openedForAgent)
         agents?.start()
         // For the app's life, not a window's: closing the window must not stop it.
         Task { await run() }

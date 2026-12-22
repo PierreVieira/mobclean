@@ -83,6 +83,7 @@ public final class AgentConnector {
     public let store: AgentStore
     public let helper: HelperPath
 
+    @ObservationIgnored public var usage: UsageTracker?
     @ObservationIgnored private let home: URL
     @ObservationIgnored private let applications: [URL]
     /// Where the `mobclean` command is linked, for settings that name it without a path.
@@ -248,6 +249,7 @@ public final class AgentConnector {
         do {
             if shown.kind != .nothing { try write(shown.result, over: shown.snapshot, of: agent) }
             step = .connected(agent)
+            if before == nil { usage?.track(.agentConnected(agent.id)) }
         } catch {
             // Back to how it was. If even that fails, the agent shows as connected with
             // its lines missing, which offers to finish or to disconnect.
@@ -282,6 +284,7 @@ public final class AgentConnector {
             step = .notSaved(connection)
             return
         }
+        usage?.track(.agentDisconnected(connection.id))
         step = nil
         if let agent = SupportedAgent(rawValue: connection.id) { removeLines(agent) }
         refresh()
@@ -340,6 +343,7 @@ public final class AgentConnector {
         guard issue(id: id) == nil, !connection.name.isEmpty else { return }
         do {
             try store.connect(connection)
+            usage?.track(.agentConnected(connection.id))
             step = nil
         } catch {
             step = .notSaved(connection)

@@ -45,6 +45,7 @@ public final class AgentRequests {
     /// Whether the user still has this agent connected.
     @ObservationIgnored var isConnected: @MainActor (String) -> Bool = { _ in true }
 
+    @ObservationIgnored public var usage: UsageTracker?
     @ObservationIgnored private let scanner: any ScannerClient
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let now: () -> Date
@@ -306,6 +307,8 @@ public final class AgentRequests {
             state = .notBroughtBack(.init(reason: r.purpose == .restore ? .restoreFailed : .recreateFailed, message: AppModel.message(error)))
         }
         change(r.id) { $0.state = state }
+        let worked = if case .broughtBack = state { true } else { false }
+        usage?.track(.broughtBack(r.purpose == .restore ? .restore : .recreate, by: .agent, worked: worked))
         ended(r.id)
         if case .broughtBack(let back) = state { onBroughtBack?(record, back) }
     }
@@ -426,13 +429,17 @@ public final class AgentRequests {
                     }
                 }
             }
-            return CleanSummary(items: items, result: result)
+            let summary = CleanSummary(items: items, result: result)
+            usage?.track(.cleanFinished(summary, by: .agent))
+            return summary
         } catch ScannerError.notStarted {
             return nil
         } catch {
             var progress = CleanProgress(items: items)
             for e in events.withLock({ $0 }) { _ = progress.receive(e) }
-            return CleanSummary(interrupted: progress, by: error)
+            let summary = CleanSummary(interrupted: progress, by: error)
+            usage?.track(.cleanFinished(summary, by: .agent))
+            return summary
         }
     }
 
@@ -446,6 +453,7 @@ public final class AgentRequests {
         checks.removeValue(forKey: id)?.cancel()
         ended(id)
         guard let event else { return }
+        usage?.track(.agentRequestDeclined(r.purpose, expired: event == .expired))
         let items = r.ids.filter { !r.wentWithoutAsking($0) }.map { id in
             r.purpose == .clean ? RequestedItem(id: id, item: r.items.first { $0.id == id }) : RequestedItem(id: id, record: r.record)
         }

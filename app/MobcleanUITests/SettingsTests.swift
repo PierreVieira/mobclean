@@ -18,6 +18,8 @@ final class SettingsTests: XCTestCase {
         // Settings opens on the pane used last.
         app.toolbars.buttons["General"].waitToAppear().click()
         el(app, "settings.menuBar").waitToAppear()
+        // On until the user turns it off.
+        XCTAssertEqual(el(app, "settings.usageData").waitToAppear().value as? Int, 1)
         app.toolbars.buttons["Projects"].click()
         el(app, "settings.addFolder").waitToAppear()
         app.toolbars.buttons["GitHub"].click()

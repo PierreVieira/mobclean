@@ -12,10 +12,12 @@ remove on its own.
 | `MobcleanKit/` | Everything that is not a view: the `ScannerClient` protocol and its CLI and fixture implementations, decoding, formatting, view models. Covered by the coverage gate. |
 | `MobcleanKit/Agents/` | What AI agents ask: the socket (`docs/agent-socket.md`), who may use it, and the requests with their approval. |
 | `Mobclean/` | The app: SwiftUI views and assets. |
+| `MobcleanUsage/` | The sandboxed program inside the app that has Google's Firebase SDK and sends usage data (`docs/analytics.md`). |
 | `MobcleanKitTests/` | Unit tests, with Swift Testing. |
 | `MobcleanUITests/` | End-to-end tests, with XCUITest, on fixtures. |
-| `MobcleanViewTests/` | Tests hosted in the app: plural strings, the app delegate, the logos in the asset catalog, and off-screen renders of the screens to PNG files, to compare them with the design canvas. |
+| `MobcleanViewTests/` | Tests hosted in the app: plural strings, the app delegate, the logos in the asset catalog, the About panel's credits, and off-screen renders of the screens to PNG files, to compare them with the design canvas. |
 | `Fixtures/` | JSON shaped like the CLI's output (see `docs/cli-json.md`), one folder per scenario. A folder's `scan-2.json`, when it has one, is what every scan after the first finds. |
+| `Mobclean/*.lproj/Credits.rtf` | What the About panel shows under the version, in each language: the credit for the Git and Android logos (CC BY 3.0), and whose trademarks the other logos are. A test fails until a new logo's name is in the three. AppKit picks the file by the language the app launched in, like the rest of the app menu. |
 | `scripts/app-icon.sh` | Draws the app icon, the site's logo (`AppLogo`, simplified up to 32 px), into the asset catalog. Run it again when the logo changes. |
 | `scripts/coverage-gate.sh` | Fails under 80% line coverage of `MobcleanKit`, measured with `xccov`. |
 
@@ -23,7 +25,7 @@ remove on its own.
 
 A plain YAML spec diffs and reviews well, there are no merge conflicts in a `project.pbxproj`, and
 it needs nothing but `brew install xcodegen`. Tuist would bring its own toolchain and cache for a
-project of four targets.
+project this small.
 
 ## Build and test
 
@@ -43,7 +45,8 @@ scripts/coverage-gate.sh build/unit.xcresult 80
 
 The tests that open the app have a scheme of their own, `MobcleanE2E`, which CI runs on every pull
 request: the end-to-end tests (`MobcleanUITests`, on `Fixtures/`), which take over the mouse and the
-keyboard, and the ones hosted in the app (`MobcleanViewTests`: plural strings, the app delegate and the logos in the asset catalog).
+keyboard, and the ones hosted in the app (`MobcleanViewTests`: plural strings, the app delegate, the logos in the asset catalog and the About
+panel's credits).
 Testing the `Mobclean` scheme runs only `MobcleanKitTests`, so a broken plural or app delegate shows
 up in CI, not there. To run some of them locally, name them:
 
@@ -131,7 +134,7 @@ app contacts mobclean.app only when a text is opened.
 
 ## Distribution
 
-Developer ID, notarized, not sandboxed, updated with Sparkle: see `docs/distribution.md` and
+Developer ID, notarized, not sandboxed (but for `mobclean-usage.app` in it), updated with Sparkle: see `docs/distribution.md` and
 `docs/release.md`. The `Embed the mobclean CLI` build phase (`scripts/embed-cli.sh`, needs Go)
 compiles the CLI at the repository root as a universal binary into
 `mobclean.app/Contents/Helpers/mobclean`; the Homebrew cask links it onto `PATH`.

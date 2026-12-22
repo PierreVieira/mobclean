@@ -12,6 +12,10 @@ packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     majorVersion: 2.6.0
+  # Usage data (docs/analytics.md), only in MobcleanUsage.
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    majorVersion: 13.2.0
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -48,6 +52,12 @@ targets:
     dependencies:
       - target: MobcleanKit
       - package: Sparkle
+      - target: MobcleanUsage
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
     postBuildScripts:
       - name: Embed the mobclean CLI
         script: '"$SRCROOT/scripts/embed-cli.sh"'
@@ -75,6 +85,32 @@ targets:
         ENABLE_APP_SANDBOX: NO
         # embed-cli.sh builds the Go CLI from the repository root, with Go's own cache.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+  # Google's Firebase SDK, in a sandboxed program apart that the app starts (docs/analytics.md
+  # says why). GoogleService-Info.plist is git-ignored: without it, nothing is sent.
+  MobcleanUsage:
+    type: application
+    platform: macOS
+    sources:
+      - path: MobcleanUsage
+    dependencies:
+      - package: Firebase
+        product: FirebaseCore
+      # Without the advertising id. The module is still FirebaseAnalytics.
+      - package: Firebase
+        product: FirebaseAnalyticsCore
+    settings:
+      base:
+        PRODUCT_NAME: mobclean-usage
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.pierrevieira.mobclean.usage
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: MobcleanUsage/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: mobclean usage data
+        INFOPLIST_KEY_LSUIElement: YES
+        CODE_SIGN_ENTITLEMENTS: MobcleanUsage/MobcleanUsage.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+        # Firebase's Objective-C categories, as its setup asks.
+        OTHER_LDFLAGS: -ObjC
   MobcleanKitTests:
     type: bundle.unit-test
     platform: macOS
@@ -90,8 +126,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.pierrevieira.mobclean.kit-tests
         GENERATE_INFOPLIST_FILE: YES
   # Tests hosted in the app, so running them opens it: the plural strings, the app delegate, the
-  # logos in the asset catalog, and off-screen renders of the views to PNG files (only when
-  # SCREENSHOT_DIR is set).
+  # logos in the asset catalog, the About panel's credits, and off-screen renders of the views to
+  # PNG files (only when SCREENSHOT_DIR is set).
   MobcleanViewTests:
     type: bundle.unit-test
     platform: macOS
