@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Observation
 
 /// Where the last scan stands.
@@ -326,11 +327,18 @@ public final class AppModel {
         let items = start.items
         let summary: CleanSummary
         var rescan = false
+        // Set once this clean returned: a step of it that hops over later is not about
+        // a clean that came after. Its events about items are told apart by their ids.
+        let over = OSAllocatedUnfairLock(initialState: false)
+        defer { over.withLock { $0 = true } }
         do {
             // What the user was shown goes with each id: the scan `clean` starts with skips
             // an item whose verdict or reason is another one by then.
             let r = try await scanner.clean(ids: items.map { ApprovedItem($0)?.argument ?? $0.cleanID }, options: opts, stop: stop) { [weak self] e in
-                Task { @MainActor in self?.receiveClean(e) }
+                Task { @MainActor in
+                    if e.id == nil, over.withLock({ $0 }) { return }
+                    self?.receiveClean(e)
+                }
             }
             summary = CleanSummary(items: items, result: r)
         } catch {

@@ -10,6 +10,14 @@ final class SettingsTests: XCTestCase {
     }
 
     @MainActor
+    func testSidebarOpensSettings() {
+        let app = AppHarness.launch(fixture: "standard")
+        defer { app.terminate() }
+        el(app, "sidebar.settings").waitToAppear(timeout: 30).click()
+        app.toolbars.buttons["General"].waitToAppear()
+    }
+
+    @MainActor
     func testPanesAndOnboardingAgain() {
         let app = AppHarness.launch(fixture: "standard")
         defer { app.terminate() }

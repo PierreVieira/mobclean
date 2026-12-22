@@ -111,7 +111,7 @@ private struct Progress: View {
                 .foregroundStyle(.secondary).monospacedDigit()
         }
         .containerID("sheet.progress")
-        ProgressView(value: progress.fraction)
+        CleanActivity(progress: progress)
         ItemOutcomeList(items: progress.items, outcomes: progress.outcomes, currentID: progress.currentID)
         if let before = progress.freeBefore {
             HStack {
@@ -136,6 +136,24 @@ private struct Progress: View {
                 .accessibilityIdentifier("sheet.stop")
         }
         .controlSize(.large)
+    }
+}
+
+/// The bar of a running clean and what is being run. The bar moves on its own while
+/// mobclean reads everything again, before there is anything to count.
+struct CleanActivity: View {
+    let progress: CleanProgress
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Group {
+                if progress.isRemoving { ProgressView(value: progress.fraction) } else { ProgressView() }
+            }
+            .progressViewStyle(.linear)
+            Text(verbatim: progress.activity)
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                .accessibilityIdentifier("sheet.activity")
+        }
     }
 }
 

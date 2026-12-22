@@ -9,14 +9,37 @@ extension CLIScanner {
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue else {
             return FolderSummary(exists: false, repositories: 0)
         }
-        // As the CLI does with --scan-dir: the folders directly inside with a .git folder.
-        let entries = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
-        let repos = entries.filter { name in
+        let root = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        let homePath = URL(fileURLWithPath: home).resolvingSymlinksInPath().path
+        // Off the cooperative pool: a big folder takes a while to walk.
+        let count = await Task.detached {
+            let deep = !FileManager.default.fileExists(atPath: root + "/.git")
+            var found = Set<String>()
+            Self.findRepositories(under: root, home: homePath, deep: deep, into: &found)
+            return found.count
+        }.value
+        return FolderSummary(exists: true, repositories: count)
+    }
+
+    /// As the CLI finds them with --scan-dir (internal/scan/scan.go, findRepos).
+    private static func findRepositories(under folder: String, home: String, deep: Bool, into found: inout Set<String>) {
+        let files = FileManager.default
+        for name in (try? files.contentsOfDirectory(atPath: folder)) ?? [] {
+            let path = (folder as NSString).appendingPathComponent(name)
             var gitIsDir: ObjCBool = false
-            let git = (path as NSString).appendingPathComponent(name + "/.git")
-            return FileManager.default.fileExists(atPath: git, isDirectory: &gitIsDir) && gitIsDir.boolValue
+            // A .git file is a linked worktree or a submodule: not counted, nor walked.
+            if files.fileExists(atPath: path + "/.git", isDirectory: &gitIsDir) {
+                // Once, however many links lead to it.
+                if gitIsDir.boolValue { found.insert(URL(fileURLWithPath: path).resolvingSymlinksInPath().path) }
+                continue
+            }
+            if name.hasPrefix(".") || name == "node_modules" || name.hasSuffix(".app") || name.hasSuffix(".photoslibrary")
+                || (name == "Library" && folder == home) { continue }
+            // Not through a symlink: `attributesOfItem` reads the link itself.
+            if deep, (try? files.attributesOfItem(atPath: path))?[.type] as? FileAttributeType == .typeDirectory {
+                findRepositories(under: path, home: home, deep: deep, into: &found)
+            }
         }
-        return FolderSummary(exists: true, repositories: repos.count)
     }
 
     public func gitHubStatus() async -> GitHubStatus {

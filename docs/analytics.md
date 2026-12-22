@@ -80,7 +80,7 @@ version, the Mac's model and the language. Google works out the approximate plac
 | `scan_failed` | A scan can't run | `reason`: `command_missing`, `other` |
 | `clean_finished` | A clean ends | `by`: `user`, `agent`; `kind`: `items`, `branches`; `removed`, `failed`, `skipped`: numbers; `freed_size`: a range; `stopped`: `yes`, `no` |
 | `item_brought_back` | A restore or a recreate ends | `how`: `restore`, `recreate`; `by`: `user`, `agent`; `worked`: `yes`, `no` |
-| `agent_connected` | An agent gets access in Settings | `agent`: `claude-code`, `codex`, `antigravity`, `claude-desktop`, `other` |
+| `agent_connected` | An agent gets access in Settings | `agent`: `claude-code`, `codex`, `antigravity`, `grok-build`, `claude-desktop`, `other` |
 | `agent_disconnected` | It loses it | `agent`: the same |
 | `agent_request_declined` | An agent's request is denied, or nobody answers it | `what`: `clean`, `restore`, `recreate`; `how`: `denied`, `expired` |
 

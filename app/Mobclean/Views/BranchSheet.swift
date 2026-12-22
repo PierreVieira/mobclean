@@ -71,7 +71,7 @@ struct DeletingBranches: View {
             Text("Each one is checked again first, so a branch that changed is kept.").foregroundStyle(.secondary)
         }
         .containerID("branches.progress")
-        ProgressView(value: progress.fraction)
+        CleanActivity(progress: progress)
         SheetList(progress.items) { item in
             HStack(spacing: 10) {
                 OutcomeIcon(outcome: progress.outcomes[item.id], isCurrent: item.id == progress.currentID)

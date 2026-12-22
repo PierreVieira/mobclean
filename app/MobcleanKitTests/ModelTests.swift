@@ -25,7 +25,7 @@ struct ModelTests {
 
     @MainActor @Test func agentLogos() {
         #expect(SupportedAgent.claudeCode.logo == SupportedAgent.claudeDesktop.logo)
-        #expect(Set(SupportedAgent.allCases.map(\.logo)) == ["ClaudeMark", "OpenAIMark", "AntigravityMark"])
+        #expect(Set(SupportedAgent.allCases.map(\.logo)) == ["ClaudeMark", "OpenAIMark", "AntigravityMark", "GrokMark"])
         for agent in SupportedAgent.allCases {
             #expect(AgentConnection(id: agent.id, name: "").logo == agent.logo)
         }
