@@ -16,6 +16,7 @@ remove on its own.
 | `MobcleanUITests/` | End-to-end tests, with XCUITest, on fixtures. |
 | `MobcleanViewTests/` | Tests hosted in the app: plural strings, the app delegate, the logos in the asset catalog, and off-screen renders of the screens to PNG files, to compare them with the design canvas. |
 | `Fixtures/` | JSON shaped like the CLI's output (see `docs/cli-json.md`), one folder per scenario. |
+| `Mobclean/*.lproj/Credits.rtf` | What the About panel shows under the version, in each language: the credit for the Git and Android logos (CC BY 3.0), and whose trademarks the other logos are. Add to the three with any new logo. |
 | `scripts/app-icon.sh` | Draws the app icon, the site's logo (`AppLogo`, simplified up to 32 px), into the asset catalog. Run it again when the logo changes. |
 | `scripts/coverage-gate.sh` | Fails under 80% line coverage of `MobcleanKit`, measured with `xccov`. |
 
