@@ -31,6 +31,8 @@ extension ProcessRunner {
 
 /// Asks a running process to stop, with SIGTERM: mobclean's clean then finishes the
 /// item it is removing and reports. Asking before it started stops it as it starts.
+/// Asking again does nothing: a second SIGTERM would stop the clean at once, in the
+/// middle of an item.
 public final class ProcessInterrupt: @unchecked Sendable {
     private let lock = NSLock()
     private var requested = false
@@ -42,6 +44,7 @@ public final class ProcessInterrupt: @unchecked Sendable {
 
     public func request() {
         let h: (@Sendable () -> Void)? = lock.withLock {
+            guard !requested else { return nil }
             requested = true
             return handler
         }

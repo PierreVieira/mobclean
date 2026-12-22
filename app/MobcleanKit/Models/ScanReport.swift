@@ -36,7 +36,7 @@ public struct ScanProblem: Codable, Hashable, Sendable {
         case moreToReview
     }
 
-    public var impact: Impact { ["simctl_failed", "branches_failed"].contains(code) ? .notChecked : .moreToReview }
+    public var impact: Impact { ["simctl_failed", "branches_failed", "worktrees_failed"].contains(code) ? .notChecked : .moreToReview }
 
     /// What "Ignore" remembers it by: the same problem in the same repository comes
     /// back with every scan, its message not always word for word.

@@ -96,6 +96,25 @@ final class MainWindowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Gradle 9.9.1 caches"].exists)
     }
 
+    /// A scan that ends while the confirmation waits: what it changed leaves the sheet, and
+    /// is not removed. The fixture's second scan finds one safe worktree with work to review.
+    @MainActor
+    func testAConfirmationDropsWhatANewScanChanged() {
+        let app = AppHarness.launch(fixture: "confirm-changed")
+        defer { app.terminate() }
+        el(app, "overview.clean").waitToAppear(timeout: 20).click()
+        el(app, "sheet.remove").waitToAppear()
+        XCTAssertTrue(app.shows("Remove 8 items?"))
+        XCTAssertTrue(app.shows("shared-strings"))
+
+        // The menu bar's scan works while the sheet is open.
+        app.statusItems.firstMatch.waitToAppear().click()
+        el(app, "menubar.scan").waitToAppear().click()
+        let fewer = app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", "Remove 7 items?", "Remove 7 items?")).firstMatch
+        fewer.waitToAppear(timeout: 30)
+        XCTAssertFalse(app.shows("Remove 8 items?"))
+    }
+
     @MainActor
     func testScanningScreenAndCancel() {
         let app = AppHarness.launch(fixture: "standard", delayMs: 3000)

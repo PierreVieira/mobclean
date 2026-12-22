@@ -128,6 +128,127 @@ struct MainWindowModelTests {
         #expect(ScanProblem(code: "gh_unavailable", message: "").command == "gh auth login")
     }
 
+    /// A scan that ends while the confirmation waits: what it changed is not removed.
+    @Test func aConfirmationLeftOpenDropsWhatANewScanChanged() async throws {
+        let stub = StubScanner()
+        let first = try standard()
+        await stub.set(scan: .success(first))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        let safe = model.safeItems
+        let changed = try #require(safe.first)
+        model.requestCleanConfirmation(of: safe)
+        #expect(model.confirmation?.items.count == safe.count)
+
+        // The same item, now with work to review.
+        var second = first
+        let i = try #require(second.items.firstIndex { $0.id == changed.id })
+        second.items[i].verdict = .review
+        second.items[i].reasonCode = "uncommitted_changes"
+        await stub.set(scan: .success(second))
+        await model.scan()
+        #expect(Set(model.confirmation?.items.map(\.id) ?? []) == Set(safe.map(\.id)).subtracting([changed.id]))
+
+        model.confirmClean()
+        try await eventually { !model.isCleaning }
+        let asked = await stub.cleanedIDs.flatMap { $0 }
+        #expect(!asked.isEmpty && !asked.contains { $0.hasPrefix(changed.id) })
+    }
+
+    /// What the user was shown goes to the command with each id, so the scan it starts
+    /// with skips an item that is another thing by then.
+    @Test func aCleanSaysWhatWasShown() async throws {
+        let stub = StubScanner()
+        await stub.set(scan: .success(try standard()))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        let safe = model.safeItems
+        await model.clean(safe)
+        let given = try #require(await stub.cleanedArguments.first)
+        #expect(Set(given) == Set(safe.map { "\($0.id)=REMOVE:\($0.reasonCode ?? "")" }))
+        #expect(await stub.cleanedIDs.first.map(Set.init) == Set(safe.map(\.id)))
+    }
+
+    @Test func aWorktreeSaysWhetherItsBranchGoesToo() throws {
+        var item = try item("wt-watch-page-drag-minimize")
+        #expect(item.deletesBranch) // a report that doesn't say: every REMOVE worktree took its branch
+        item.details?["deletes_branch"] = .bool(false)
+        #expect(!item.deletesBranch) // a branch that lives on, as the command says
+        item.details?["deletes_branch"] = .bool(true)
+        #expect(item.deletesBranch)
+        item.verdict = .review
+        #expect(!item.deletesBranch)
+        #expect(ScanProblem(code: "worktrees_failed", message: "").impact == .notChecked)
+        #expect(ScanProblem(code: "repo_not_found", message: "").impact == .moreToReview)
+    }
+
+    @Test func theFixtureScannersSecondScan() async throws {
+        let scanner = FixtureScanner(directory: Fixtures.url("confirm-changed"))
+        let first = try await scanner.scan(options: ScanOptions()) { _ in }
+        let second = try await scanner.scan(options: ScanOptions()) { _ in }
+        #expect(first.items.first { $0.id == "wt-shared-strings" }?.verdict == .remove)
+        #expect(second.items.first { $0.id == "wt-shared-strings" }?.verdict == .review)
+        // =VERDICT:REASON after an id is what was approved, not part of the id.
+        let cleaned = try await scanner.clean(ids: ["wt-reader-prefetch=REMOVE:pr_merged"], options: ScanOptions(), stop: nil) { _ in }
+        #expect(cleaned.removed.map(\.id) == ["wt-reader-prefetch"])
+    }
+
+    @Test func aConfirmationOfOnlyChangedItemsCloses() async throws {
+        let stub = StubScanner()
+        let first = try standard()
+        await stub.set(scan: .success(first))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        let one = try #require(model.safeItems.first)
+        model.requestCleanConfirmation(of: [one])
+        var second = first
+        second.items.removeAll { $0.id == one.id }
+        await stub.set(scan: .success(second))
+        await model.scan()
+        #expect(model.confirmation == nil && !model.showsCleanSheet)
+        model.confirmClean()
+        #expect(model.cleanState == .idle)
+        #expect(await stub.cleanedIDs.isEmpty)
+    }
+
+    /// A branch that moved keeps its verdict, but is at a commit the user was not shown.
+    @Test func aConfirmationDropsABranchThatMoved() async throws {
+        let stub = StubScanner()
+        let first = try ScanReport.decode(Fixtures.data("branches", "scan.json"))
+        await stub.set(scan: .success(first))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        let branch = try #require(first.items.first { $0.isBranch && $0.facts.head != nil && [$0].cleanable.count == 1 })
+        model.requestCleanConfirmation(of: [branch])
+        #expect(model.confirmation?.items.map(\.id) == [branch.id])
+        var second = first
+        let i = try #require(second.items.firstIndex { $0.id == branch.id })
+        second.items[i].details?["head"] = .string("ffffffffffffffffffffffffffffffffffffffff")
+        #expect(second.items[i].cleanID != branch.cleanID)
+        await stub.set(scan: .success(second))
+        await model.scan()
+        #expect(model.confirmation == nil && !model.showsCleanSheet)
+    }
+
+    @Test func tryAgainLeavesAnItemThatChanged() async throws {
+        let stub = StubScanner()
+        let first = try standard()
+        await stub.set(scan: .success(first))
+        let model = AppModel(scanner: stub)
+        await model.scan()
+        let item = try #require(model.safeItems.first)
+        var second = first
+        let i = try #require(second.items.firstIndex { $0.id == item.id })
+        second.items[i].verdict = .review
+        await stub.set(scan: .success(second))
+        await model.scan()
+        #expect(!model.canRetry(item))
+        #expect(try model.canRetry(#require(model.safeItems.first)))
+        model.retryClean(item)
+        #expect(model.cleanState == .idle)
+        #expect(await stub.cleanedIDs.isEmpty)
+    }
+
     @Test func cleanSheetFlow() async throws {
         let stub = StubScanner()
         await stub.set(scan: .success(try standard()))

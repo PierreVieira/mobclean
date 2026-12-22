@@ -222,7 +222,10 @@ launch, during a scan or during a clean; `--offline` skips that too. See [`docs/
 | Gradle | `caches/<v>`, `daemon/<v>`, `wrapper/dists/gradle-<v>` of versions no project on the Mac uses | those versions ran in the last three days (two weeks without Spotlight) |
 | Agent data | | Antigravity browser recordings and backups |
 
-Restoring a worktree mobclean removed, with the uncommitted work it saved:
+Restoring a worktree mobclean removed, with the uncommitted work it saved (and the small files git
+ignores, such as `.env`; whole ignored folders like `build/` are not kept). The copies are commits under
+`refs/mobclean/` in the repository: they stay on this Mac unless you push every ref (`git push --mirror`),
+which would send them, secrets included:
 
 ```bash
 mobclean history                      # find its id

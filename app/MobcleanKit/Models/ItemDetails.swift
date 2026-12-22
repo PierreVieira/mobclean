@@ -29,6 +29,8 @@ public struct ItemDetails: Hashable, Sendable {
     public var onlyLocal: Int?
     /// Whether GitHub still has a branch of this name; nil when there is no remote.
     public var onRemote: Bool?
+    /// A worktree's branch goes with it. Missing: the command didn't say.
+    public var deletesBranch: Bool?
     /// The worktree that has the branch checked out.
     public var worktree: String?
     /// Ids of the other items of the same task.
@@ -69,6 +71,7 @@ public struct ItemDetails: Hashable, Sendable {
         headDate = date("head_date")
         onlyLocal = int("only_local")
         if case .bool(let b)? = raw["on_remote"] { onRemote = b }
+        if case .bool(let b)? = raw["deletes_branch"] { deletesBranch = b }
         worktree = string("worktree")
         if case .array(let a)? = raw["linked"] {
             linked = a.compactMap { if case .string(let s) = $0 { s } else { nil } }
@@ -107,8 +110,11 @@ extension Item {
     /// The folder name of a branch's repository.
     public var repositoryName: String { ((facts.repo ?? path) as NSString).lastPathComponent }
 
-    /// A REMOVE worktree on a branch: clean deletes the branch with it.
+    /// Clean deletes the worktree's branch with it: a REMOVE one, unless the branch is one
+    /// that lives on (the default one, develop, a release branch), as the command says.
     public var deletesBranch: Bool {
-        category == "Git worktrees" && verdict == .remove && facts.branch != nil
+        guard category == "Git worktrees", verdict == .remove, facts.branch != nil else { return false }
+        // A report from before the command said it: every REMOVE worktree took its branch.
+        return facts.deletesBranch ?? true
     }
 }

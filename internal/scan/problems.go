@@ -26,6 +26,8 @@ const (
 	ProblemFetchTimeout      = "fetch_timeout"
 	ProblemFetchFailed       = "fetch_failed"
 	ProblemBranchesFailed    = "branches_failed"
+	ProblemWorktreesFailed   = "worktrees_failed"
+	ProblemRepoNotFound      = "repo_not_found"
 	ProblemGHMissing         = "gh_missing"
 	ProblemGHUnavailable     = "gh_unavailable"
 	ProblemSimctlFailed      = "simctl_failed"
@@ -35,7 +37,8 @@ const (
 )
 
 // ProblemCodes lists every code, for the docs test.
-var ProblemCodes = []string{ProblemFetchTimeout, ProblemFetchFailed, ProblemBranchesFailed, ProblemGHMissing, ProblemGHUnavailable,
+var ProblemCodes = []string{ProblemFetchTimeout, ProblemFetchFailed, ProblemBranchesFailed, ProblemWorktreesFailed, ProblemRepoNotFound,
+	ProblemGHMissing, ProblemGHUnavailable,
 	ProblemSimctlFailed, ProblemSpotlightOff, ProblemHistoryUnreadable, ProblemAVDsNotFound}
 
 // problems collects what a scan could not read.

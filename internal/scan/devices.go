@@ -86,6 +86,7 @@ func scanAVDs(tasks TaskIndex, procs ProcessIndex, opts Options) []*Item {
 		prefixed := len(opts.DevicePrefixes) > 0 && len(slugs) > 0
 		task := tasks.find(slugs)
 		verdict, code, reason := decideDevice(task, procs.emulatorRunning(name), prefixed)
+		verdict, code, reason = distrustVanished(verdict, code, reason, opts)
 		if task == nil && !prefixed && !opts.All {
 			continue
 		}
@@ -268,6 +269,7 @@ func scanSimulators(sims []simDevice, tasks TaskIndex, opts Options, now time.Ti
 			verdict, code, reason = Review, CodeSimUnavailable, "unavailable ("+d.Error+"); reinstalling its runtime would bring it back"
 		case task != nil || prefixed:
 			verdict, code, reason = decideDevice(task, d.State == "Booted", prefixed)
+			verdict, code, reason = distrustVanished(verdict, code, reason, opts)
 		default:
 			var include bool
 			verdict, code, reason, include = decideIdleSimulator(d, now, opts.SimIdle)

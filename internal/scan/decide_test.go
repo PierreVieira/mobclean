@@ -1,6 +1,8 @@
 package scan
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -177,5 +179,122 @@ func TestParsers(t *testing.T) {
 	sims := parseSimctl(`{"devices":{"rt":[{"udid":"U","name":"n","state":"Booted","isAvailable":false,"availabilityError":"gone"}]}}`)
 	if len(sims) != 1 || sims[0].IsAvailable || sims[0].Error != "gone" {
 		t.Fatalf("sims = %+v", sims)
+	}
+}
+
+// With no repository scanned, or pull requests unread, every task looks gone: a
+// prefixed device then waits for review instead of going.
+func TestPrefixedDeviceIsNotRemovedWhenTheTasksWereNotRead(t *testing.T) {
+	gone := func(opts Options) (Verdict, ReasonCode, string) {
+		v, code, reason := decideDevice(nil, false, true)
+		return distrustVanished(v, code, reason, opts)
+	}
+	if v, code, _ := gone(Options{}); v != Remove || code != CodeTaskGone {
+		t.Fatalf("tasks read: got %s %s, want REMOVE task_gone", v, code)
+	}
+	for _, why := range []string{"no repository was scanned", "the pull requests could not be read"} {
+		v, code, reason := gone(Options{tasksUnread: why})
+		checkCodeVerdict(t, v, code)
+		if v != Review || code != CodeTaskUnknown || !strings.Contains(reason, why) {
+			t.Fatalf("%s: got %s %s (%s), want REVIEW task_unknown", why, v, code, reason)
+		}
+	}
+	// A device whose task was found keeps its verdict.
+	v, code, reason := decideDevice(&Task{PR: &PR{State: "MERGED"}}, false, true)
+	if v, code, _ = distrustVanished(v, code, reason, Options{tasksUnread: "x"}); v != Remove || code != CodeTaskPRMerged {
+		t.Fatalf("got %s %s, want REMOVE task_pr_merged", v, code)
+	}
+}
+
+func TestAllHoldsBackPrefixedDevicesWithNoRepository(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("ANDROID_AVD_HOME", dir)
+	t.Setenv("MOBCLEAN_HOME", t.TempDir())
+	avd := filepath.Join(dir, "MyApp_task.avd")
+	if err := os.MkdirAll(avd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "MyApp_task.ini"), "path="+avd+"\n")
+	opts := DefaultOptions()
+	opts.NoFetch, opts.DevicePrefixes = true, []string{"MyApp_"}
+	// What a mistyped --repo resolves to: no repository at all.
+	items, _ := All(nil, opts)
+	for _, it := range items {
+		if it.Category == CatAVD && it.Name == "MyApp_task" {
+			if it.Verdict != Review || it.ReasonCode != CodeTaskUnknown {
+				t.Fatalf("got %s %s (%s), want REVIEW task_unknown", it.Verdict, it.ReasonCode, it.Reason)
+			}
+			return
+		}
+	}
+	t.Fatal("the emulator is not listed")
+}
+
+func TestARecreatedDeviceThatRunsIsNotRemovable(t *testing.T) {
+	recs := []HistoryRecord{{ID: "x", Event: EventRecreated, Time: now}, {ID: "y", Event: EventRecreated, Time: now}}
+	running := &Item{ID: "x", Category: CatAVD, Verdict: Keep, ReasonCode: CodeDeviceRunning, Reason: "running", remove: func() error { return nil }}
+	idle := &Item{ID: "y", Category: CatSimulator, Verdict: Remove, ReasonCode: CodeTaskGone, remove: func() error { return nil }}
+	items := []*Item{running, idle}
+	keepRecreated(items, recs)
+	if running.ReasonCode != CodeDeviceRunning || running.recreated {
+		t.Fatalf("a running device reads %s, recreated %v: want it kept as running", running.ReasonCode, running.recreated)
+	}
+	targets, skipped := Select(items, []Target{{ID: "x"}, {ID: "y"}}, false)
+	if len(targets) != 1 || targets[0] != idle {
+		t.Fatalf("targets %+v, want only the idle one", targets)
+	}
+	if len(skipped) != 1 || skipped[0].ReasonCode != CodeKept {
+		t.Fatalf("skipped %+v, want the running one, as kept", skipped)
+	}
+}
+
+// One good --repo beside a mistyped one: the devices of the one left out look done too.
+func TestAllHoldsBackPrefixedDevicesWhenARepoWasLeftOut(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("ANDROID_AVD_HOME", dir)
+	t.Setenv("MOBCLEAN_HOME", t.TempDir())
+	avd := filepath.Join(dir, "MyApp_task.avd")
+	if err := os.MkdirAll(avd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "MyApp_task.ini"), "path="+avd+"\n")
+	repo := newRepo(t)
+	opts := DefaultOptions()
+	opts.NoFetch, opts.DevicePrefixes = true, []string{"MyApp_"}
+	opts.Repos = []string{repo, filepath.Join(t.TempDir(), "typo")}
+	if got := NotRepositories(opts); len(got) != 1 || got[0] != opts.Repos[1] {
+		t.Fatalf("NotRepositories = %v", got)
+	}
+	items, probs := All(ResolveRepos(opts), opts)
+	told := false
+	for _, p := range probs {
+		told = told || p.Code == ProblemRepoNotFound && p.Repo == opts.Repos[1]
+	}
+	if !told {
+		t.Fatalf("no repo_not_found problem for the folder left out: %+v", probs)
+	}
+	for _, it := range items {
+		if it.Category == CatAVD && it.Name == "MyApp_task" {
+			if it.Verdict != Review || it.ReasonCode != CodeTaskUnknown {
+				t.Fatalf("got %s %s (%s), want REVIEW task_unknown", it.Verdict, it.ReasonCode, it.Reason)
+			}
+			return
+		}
+	}
+	t.Fatal("the emulator is not listed")
+}
+
+// A repository with no remote has no pull requests to miss: gh failing there hides no task.
+func TestARepositoryWithNoRemoteHasNoPullRequestsToMiss(t *testing.T) {
+	repo := newRepo(t)
+	if !hasRemote(repo) {
+		t.Fatal("a clone reads as having no remote")
+	}
+	mustGit(t, repo, "remote", "remove", "origin")
+	if hasRemote(repo) {
+		t.Fatal("no remote left, but hasRemote is true")
+	}
+	if !hasRemote(t.TempDir()) {
+		t.Fatal("where git can't tell, the cautious answer is true")
 	}
 }

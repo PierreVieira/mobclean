@@ -71,16 +71,18 @@ func (t TaskIndex) addPRs(prs PRIndex) {
 }
 
 // addBranches registers local branches, which also cover tasks done in place.
-func (t TaskIndex) addBranches(repo string) {
+// It is false when git could not list them.
+func (t TaskIndex) addBranches(repo string) bool {
 	out, err := gitx.Git(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)")
 	if err != nil {
-		return
+		return false
 	}
 	for _, b := range strings.Split(out, "\n") {
 		if b != "" {
 			t.get(branchSlug(b)).Branch = true
 		}
 	}
+	return true
 }
 
 // find returns the first task one of the slugs names, longest slug first.
@@ -91,6 +93,16 @@ func (t TaskIndex) find(slugs []string) *Task {
 		}
 	}
 	return nil
+}
+
+// distrustVanished holds back a device whose only reason to go is that nothing of its
+// task was found, when the tasks could not all be read: a mistyped --repo, or gh signed
+// out, makes every task look gone.
+func distrustVanished(v Verdict, code ReasonCode, reason string, opts Options) (Verdict, ReasonCode, string) {
+	if code == CodeTaskGone && opts.tasksUnread != "" {
+		return Review, CodeTaskUnknown, "nothing of its task was found, but " + opts.tasksUnread
+	}
+	return v, code, reason
 }
 
 // decideDevice decides for an emulator or simulator made for one task. prefixed

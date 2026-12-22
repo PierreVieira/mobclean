@@ -281,7 +281,7 @@ private struct Errors: View {
         }
         ForEach(summary.failedItems, id: \.item.id) { f in
             OutcomeCard(item: f.item, symbol: "xmark.circle", tint: .red, text: f.error) {
-                Button("Try Again") { model.startClean([f.item]) }.disabled(!model.canClean)
+                Button("Try Again") { model.retryClean(f.item) }.disabled(!model.canRetry(f.item))
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: f.item.path)]) }
             }
         }

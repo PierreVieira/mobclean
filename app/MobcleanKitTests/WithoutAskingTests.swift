@@ -150,6 +150,30 @@ import Testing
         #expect(await arguments.count == 1)
     }
 
+    /// Disconnecting stops what the agent has going without asking: nobody approved the rest.
+    @Test func disconnectedWhileItRemoves() async throws {
+        preferences.agentsRemoveWithoutAsking = true
+        var connected = true
+        model.isConnected = { _ in connected }
+        let second = T.item("eeeeeeeeeeee", .remove, "pr_merged")
+        await scanner.set(scan: .success(ScanReport(items: [T.safe, second])))
+        await scanner.holdNextClean()
+        let id = try model.submit(ids: [T.safe.id, second.id], from: claude).id
+        while await !scanner.isHolding { await Task.yield() }
+        connected = false
+        model.cancel(agent: claude.id)
+        // Connected again before the item ends: the request stays canceled.
+        connected = true
+        // Told once more, as turning the setting off right after would: still one stop.
+        model.stopAfterCurrentItem(id)
+        await scanner.release()
+        await model.idle()
+        let r = try #require(model.request(id))
+        #expect(r.state == .canceled)
+        #expect(r.wentWithoutAsking(T.safe.id) && !r.wentWithoutAsking(second.id))
+        #expect(await arguments.count == 1)
+    }
+
     @Test func disconnectedBeforeItStarts() async throws {
         preferences.agentsRemoveWithoutAsking = true
         var connected = true

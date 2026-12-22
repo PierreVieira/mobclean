@@ -175,6 +175,12 @@ public final class AppModel {
                                                 gitHub: preferences?.gitHub ?? .cli)
             report = adjusted
             checked = Set(adjusted.items.filter { $0.verdict == .remove && !unticked.contains($0.id) }.map(\.id))
+            // A confirmation left open shows the scan before this one: what changed leaves it.
+            if let shown = pendingConfirmation {
+                let still = stillAsShown(shown)
+                pendingConfirmation = still.isEmpty ? nil : still
+                if still.isEmpty { showsCleanSheet = false }
+            }
             focused = [:]
             let seconds = Date().timeIntervalSince(start)
             lastScanDuration = .seconds(seconds)
@@ -321,7 +327,9 @@ public final class AppModel {
         let summary: CleanSummary
         var rescan = false
         do {
-            let r = try await scanner.clean(ids: items.map(\.cleanID), options: opts, stop: stop) { [weak self] e in
+            // What the user was shown goes with each id: the scan `clean` starts with skips
+            // an item whose verdict or reason is another one by then.
+            let r = try await scanner.clean(ids: items.map { ApprovedItem($0)?.argument ?? $0.cleanID }, options: opts, stop: stop) { [weak self] e in
                 Task { @MainActor in self?.receiveClean(e) }
             }
             summary = CleanSummary(items: items, result: r)
@@ -452,6 +460,25 @@ public final class AppModel {
         showsCleanSheet = true
     }
 
+    /// Of these items, the ones the newest scan still lists with the verdict and the reason
+    /// the user was shown. Why: a scan can finish while a sheet waits, and `clean --id`
+    /// removes whatever is named, review items too.
+    func stillAsShown(_ items: [Item]) -> [Item] {
+        let listed = Dictionary((report?.items ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return items.compactMap { shown in
+            // cleanID: a branch that moved is at a commit the user was not shown.
+            guard let now = listed[shown.id], now.verdict == shown.verdict, now.reasonCode == shown.reasonCode,
+                  now.cleanID == shown.cleanID else { return nil }
+            return now
+        }
+    }
+
+    /// Tries again an item a clean could not remove, if it is still what that clean was asked.
+    public func retryClean(_ item: Item) { startClean(stillAsShown([item])) }
+
+    /// Whether trying it again would do anything: a newer scan may have changed or dropped it.
+    public func canRetry(_ item: Item) -> Bool { canClean && !stillAsShown([item]).cleanable.isEmpty }
+
     /// What the confirmation sheet shows.
     public var confirmation: CleanConfirmation? {
         pendingConfirmation.map { CleanConfirmation(items: $0, freeBefore: disk?.free, keepsBranches: effectiveOptions.keepBranches) }
@@ -461,7 +488,7 @@ public final class AppModel {
     public func confirmClean() {
         guard let items = pendingConfirmation else { return }
         pendingConfirmation = nil
-        startClean(items)
+        startClean(stillAsShown(items))
         // A scan started meanwhile: nothing was cleaned, so the sheet has nothing to show.
         if !isCleaning { showsCleanSheet = false }
     }

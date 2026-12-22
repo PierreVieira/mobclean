@@ -15989,6 +15989,38 @@
         }
       }
     },
+    "A repository’s worktrees couldn’t be listed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron listar los worktrees de un repositorio"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível listar os worktrees de um repositório"
+          }
+        }
+      }
+    },
+    "A project folder isn’t a git repository": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una carpeta de proyecto no es un repositorio git"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma pasta de projeto não é um repositório git"
+          }
+        }
+      }
+    },
     "A squash-merged branch looks the same as unmerged work, so those are left for you to review.": {
       "localizations": {
         "es": {

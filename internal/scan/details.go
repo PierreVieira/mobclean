@@ -16,6 +16,8 @@ type Details struct {
 	Repo string `json:"repo,omitempty"`
 	// Branch is a worktree's branch, empty when detached, or the branch itself.
 	Branch string `json:"branch,omitempty"`
+	// DeletesBranch: removing this worktree deletes its branch too.
+	DeletesBranch bool `json:"deletes_branch,omitempty"`
 	// Worktree counts, set for every worktree whose folder still exists.
 	CommitsAhead      *int `json:"commits_ahead,omitempty"`
 	Unpushed          *int `json:"unpushed,omitempty"`

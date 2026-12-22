@@ -228,6 +228,18 @@ extension SystemProcessRunnerTests {
         let out = try await task.value
         #expect(out.status == 15)
         // Asked before it started: it stops as it starts.
+        // Asked twice: the process is told once. A second SIGTERM stops a clean at once.
+        let told = Counter()
+        let twice = ProcessInterrupt()
+        twice.attach { told.add() }
+        twice.request()
+        twice.request()
+        #expect(told.value == 1)
+        let before = ProcessInterrupt()
+        before.request()
+        before.request()
+        before.attach { told.add() }
+        #expect(told.value == 2)
         let early = ProcessInterrupt()
         early.request()
         let quick = try await SystemProcessRunner().run(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"],
@@ -337,4 +349,11 @@ struct FixtureScannerTests {
         #expect((byEnv as? FixtureScanner)?.stepDelay == .milliseconds(5))
         #expect(ScannerFactory.make(environment: ["MOBCLEAN_FIXTURES": ""], arguments: ["-fixtures"]) is CLIScanner)
     }
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var n = 0
+    func add() { lock.withLock { n += 1 } }
+    var value: Int { lock.withLock { n } }
 }

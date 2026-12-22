@@ -30,7 +30,7 @@ func removedDirtyWorktree(t *testing.T) (repo string, rec HistoryRecord) {
 		t.Fatal(err)
 	}
 
-	items, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{})
+	items, _, _ := scanWorktrees(repo, PRIndex{}, ProcessIndex{}, Options{})
 	it := itemAt(t, items, wt)
 	it.ID = "abc123"
 	if err := it.Delete(); err != nil {
@@ -164,7 +164,7 @@ func removedMergedWorktree(t *testing.T) (repo string, rec HistoryRecord) {
 	mustGit(t, wt, "commit", "-q", "-m", "work")
 	head := mustGit(t, wt, "rev-parse", "HEAD")
 	prs := PRIndex{all: map[string][]PR{"feature/merged": {{Number: 5, State: "MERGED", HeadRefOid: head}}}}
-	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
+	items, _, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
 	it := itemAt(t, items, wt)
 	if it.Verdict != Remove {
 		t.Fatalf("verdict %s", it.Verdict)
@@ -206,7 +206,7 @@ func TestARestoredWorktreeIsKeptUntilNamedByID(t *testing.T) {
 	// Its PR merged, so a scan would say REMOVE; the user asked for it back.
 	head := mustGit(t, out.Path, "rev-parse", "HEAD")
 	prs := PRIndex{all: map[string][]PR{"feature/merged": {{Number: 5, State: "MERGED", HeadRefOid: head}}}}
-	items, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
+	items, _, _ := scanWorktrees(repo, prs, ProcessIndex{}, Options{})
 	it := itemAt(t, items, out.Path)
 	it.ID = itemID(CatWorktree, it.Path, inodeOf(it.Path))
 	recs, _ := ReadHistory()

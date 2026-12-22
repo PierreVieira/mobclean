@@ -69,7 +69,8 @@ It looks at:
 Verdicts:
   REMOVE  safe: the work is merged, pushed or can be rebuilt
   REVIEW  may lose something; removed only with --include-review, or when named by --id
-          (uncommitted work is saved to refs/mobclean/* first)
+          (uncommitted work, and small files git ignores such as .env, are saved
+          to refs/mobclean/* first; a worktree that changed since the scan is left)
   KEEP    in use, running, locked or still needed; never removed
 
 Flags:
