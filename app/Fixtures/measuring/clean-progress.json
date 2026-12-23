@@ -1,0 +1,12 @@
+[
+  {"event": "phase_start", "phase": "worktrees", "repo": "/Users/me/StudioProjects/bible-planner-mobile-client"},
+  {"event": "phase_start", "phase": "measure", "total": 8},
+  {"event": "measured", "phase": "measure", "done": 1, "total": 8, "id": "wt-watch-page-drag-minimize", "name": "watch-page-drag-minimize", "bytes": 2100000000},
+  {"event": "measured", "phase": "measure", "done": 2, "total": 8, "id": "wt-remove-compose-multiplatform", "name": "remove-compose-multiplatform", "bytes": 3400000000},
+  {"event": "measured", "phase": "measure", "done": 3, "total": 8, "id": "wt-shared-strings", "name": "shared-strings", "bytes": 1800000000},
+  {"event": "measured", "phase": "measure", "done": 4, "total": 8, "id": "wt-reader-prefetch", "name": "reader-prefetch", "bytes": 20000000},
+  {"event": "measured", "phase": "measure", "done": 5, "total": 8, "id": "avd-BiblePlanner_watch_page_drag", "name": "BiblePlanner_watch_page_drag", "bytes": 13700000000},
+  {"event": "measured", "phase": "measure", "done": 6, "total": 8, "id": "dd-OldDemo-gkqfbwnt", "name": "OldDemo-gkqfbwnt", "bytes": 1100000000},
+  {"event": "measured", "phase": "measure", "done": 7, "total": 8, "id": "tc-gradle-9.8.2", "name": "Gradle 9.8.2 caches", "bytes": 21300000000},
+  {"event": "measured", "phase": "measure", "done": 8, "total": 8, "id": "tc-gradle-9.9.1", "name": "Gradle 9.9.1 caches", "bytes": 22200000000}
+]

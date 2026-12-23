@@ -143,6 +143,8 @@ private struct Progress: View {
 /// mobclean reads everything again, fills as it measures, and starts over to remove.
 struct CleanActivity: View {
     let progress: CleanProgress
+    /// Off where the screen itself says what is being removed.
+    var namesRemovals = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -150,9 +152,12 @@ struct CleanActivity: View {
                 if let fraction = progress.activityFraction { ProgressView(value: fraction) } else { ProgressView() }
             }
             .progressViewStyle(.linear)
-            Text(verbatim: progress.activity)
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                .accessibilityIdentifier("sheet.activity")
+            .accessibilityLabel(Text("Cleaning progress"))
+            if namesRemovals || !progress.isRemoving {
+                Text(verbatim: progress.activity.onOneLine)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .accessibilityIdentifier("sheet.activity")
+            }
         }
     }
 }

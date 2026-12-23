@@ -277,7 +277,7 @@ private struct Removing: View {
         Heading(title: appString("Removing \(progress.items.count) items for \(request.agent.displayName)…"),
                 text: progress.totalBytes > 0 ? done + " · " + appString("\(ByteFormat.string(progress.freed)) of \(ByteFormat.string(progress.totalBytes))") : done)
             .containerID("agent.sheet.removing")
-        ProgressView(value: progress.fraction).accessibilityLabel(Text("Cleaning progress"))
+        CleanActivity(progress: progress, namesRemovals: false)
         SheetList(progress.items) { item in
             HStack(spacing: 10) {
                 OutcomeIcon(outcome: progress.outcomes[item.id], isCurrent: item.id == progress.currentID)
