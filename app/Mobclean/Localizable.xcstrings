@@ -1113,24 +1113,24 @@
         }
       }
     },
-    "%@ → %@": {
+    "%@ → about %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "%1$@ → %2$@"
+            "value": "%1$@ → about %2$@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ → %@"
+            "value": "%@ → unos %@"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ → %@"
+            "value": "%@ → cerca de %@"
           }
         }
       }
@@ -5381,24 +5381,24 @@
         }
       }
     },
-    "Free space %@ → %@": {
+    "Free space %@ → about %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Free space %1$@ → %2$@"
+            "value": "Free space %1$@ → about %2$@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Espacio libre %@ → %@"
+            "value": "Espacio libre %@ → unos %@"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Espaço livre %@ → %@"
+            "value": "Espaço livre %@ → cerca de %@"
           }
         }
       }

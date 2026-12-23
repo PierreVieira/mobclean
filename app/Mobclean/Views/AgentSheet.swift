@@ -275,7 +275,7 @@ private struct Removing: View {
     var body: some View {
         let done = appString("\(progress.doneCount) of \(progress.items.count) done")
         Heading(title: appString("Removing \(progress.items.count) items for \(request.agent.displayName)…"),
-                text: progress.totalBytes > 0 ? done + " · " + appString("\(ByteFormat.string(progress.freed)) of \(ByteFormat.string(progress.totalBytes))") : done)
+                text: progress.totalBytes > 0 ? done + " · " + appString("\(ByteFormat.string(progress.freed)) of \(ByteFormat.string(progress.bytesToFree))") : done)
             .containerID("agent.sheet.removing")
         ProgressView(value: progress.fraction).accessibilityLabel(Text("Cleaning progress"))
         SheetList(progress.items) { item in

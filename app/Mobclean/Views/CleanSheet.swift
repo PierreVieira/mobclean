@@ -107,20 +107,22 @@ private struct Progress: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Removing \(progress.items.count) items…").font(.headline)
-            Text("\(progress.doneCount) of \(progress.items.count) done · \(ByteFormat.string(progress.freed)) of \(ByteFormat.string(progress.totalBytes))")
+            Text("\(progress.doneCount) of \(progress.items.count) done · \(ByteFormat.string(progress.freed)) of \(ByteFormat.string(progress.bytesToFree))")
                 .foregroundStyle(.secondary).monospacedDigit()
         }
         .containerID("sheet.progress")
         CleanActivity(progress: progress)
         ItemOutcomeList(items: progress.items, outcomes: progress.outcomes, currentID: progress.currentID)
-        if let before = progress.freeBefore {
+        if let before = progress.freeBefore, let after = progress.freeAfter {
             HStack {
                 VStack(alignment: .leading) {
                     Text("Free space").font(.caption).foregroundStyle(.secondary)
-                    Text("\(ByteFormat.whole(before)) → \(ByteFormat.whole(before + progress.freed))").font(.title3.bold()).monospacedDigit()
+                    Text("\(ByteFormat.whole(before)) → about \(ByteFormat.whole(after))").font(.title3.bold()).monospacedDigit()
                 }
                 Spacer()
                 Text("macOS frees some space\na few seconds after").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                    // Without it, a sheet short of height cuts the second line.
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(12)
             .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))

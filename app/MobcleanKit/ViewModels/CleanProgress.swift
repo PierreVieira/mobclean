@@ -56,6 +56,8 @@ public struct CleanProgress: Hashable, Sendable {
     public var removing: Int?
     /// And what they hold.
     public var removingBytes: Int64?
+    /// The size of each item whose removal began, as the re-check measured it, by id.
+    var startedBytes: [String: Int64] = [:]
     public var freed: Int64 = 0
     /// Free space when the clean started, when known.
     public var freeBefore: Int64?
@@ -83,6 +85,7 @@ public struct CleanProgress: Hashable, Sendable {
         case "item_started":
             (check, isRemoving) = (nil, true)
             currentID = id
+            startedBytes[id] = e.bytes
             return true
         case "item_removed":
             let bytes = e.bytes ?? item.bytes
@@ -134,9 +137,30 @@ public struct CleanProgress: Hashable, Sendable {
     }
     public var totalBytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
 
+    /// What there is to free: what the re-check let through, once it is known.
+    public var bytesToFree: Int64 { removingBytes ?? totalBytes }
+
+    /// What this clean is expected to free by its end: what there is to free, without what
+    /// failed or was skipped. Once a stop is asked for, only the item being removed is still to come.
+    public var expectedFreed: Int64 {
+        if stopRequested { return freed + (current.map(measuredBytes) ?? 0) }
+        let left = items.reduce(Int64(0)) { sum, item in
+            switch outcomes[item.id] {
+            case .failed, .skipped: sum + measuredBytes(item)
+            case .removed, nil: sum
+            }
+        }
+        return max(freed, bytesToFree - left)
+    }
+
+    /// An item's size as the re-check measured it, which `removingBytes` adds up.
+    private func measuredBytes(_ item: Item) -> Int64 { startedBytes[item.id] ?? item.bytes }
+    /// About how much space is free when this clean ends, when known.
+    public var freeAfter: Int64? { freeBefore.map { $0 + expectedFreed } }
+
     /// 0…1 of the bytes to free that are freed.
     public var fraction: Double {
-        let total = removingBytes ?? totalBytes
+        let total = bytesToFree
         return total > 0 ? min(1, Double(freed) / Double(total)) : min(1, Double(doneCount) / Double(max(1, removing ?? items.count)))
     }
 
