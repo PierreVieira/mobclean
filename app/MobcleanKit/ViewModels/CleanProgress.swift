@@ -134,6 +134,18 @@ public struct CleanProgress: Hashable, Sendable {
     }
     public var totalBytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
 
+    /// What this clean is expected to free by its end: what mobclean's re-check let through,
+    /// without what failed. Once a stop is asked for, only the item being removed is still to come.
+    public var expectedFreed: Int64 {
+        if stopRequested { return freed + (current?.bytes ?? 0) }
+        let failed = items.reduce(Int64(0)) { sum, item in
+            if case .failed = outcomes[item.id] { sum + item.bytes } else { sum }
+        }
+        return max(freed, (removingBytes ?? totalBytes) - failed)
+    }
+    /// About how much space is free when this clean ends, when known.
+    public var freeAfter: Int64? { freeBefore.map { $0 + expectedFreed } }
+
     /// 0…1 of the bytes to free that are freed.
     public var fraction: Double {
         let total = removingBytes ?? totalBytes
