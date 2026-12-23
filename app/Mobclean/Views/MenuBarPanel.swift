@@ -310,10 +310,10 @@ private struct CleaningContent: View {
             }
             ProgressView(value: progress.fraction)
             HStack {
-                Text("of \(ByteFormat.string(progress.totalBytes))")
+                Text("of \(ByteFormat.string(progress.bytesToFree))")
                 Spacer()
-                if let before = progress.freeBefore {
-                    Text("Free space \(ByteFormat.whole(before)) → \(ByteFormat.whole(before + progress.freed))")
+                if let before = progress.freeBefore, let after = progress.freeAfter {
+                    Text("Free space \(ByteFormat.whole(before)) → about \(ByteFormat.whole(after))")
                 }
             }
             .font(.caption).foregroundStyle(.secondary)
