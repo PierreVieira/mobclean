@@ -107,7 +107,7 @@ private struct Progress: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Removing \(progress.items.count) items…").font(.headline)
-            Text("\(progress.doneCount) of \(progress.items.count) done · \(ByteFormat.string(progress.freed)) of \(ByteFormat.string(progress.totalBytes))")
+            Text("\(progress.doneCount) of \(progress.items.count) done · \(ByteFormat.string(progress.freed)) of \(ByteFormat.string(progress.bytesToFree))")
                 .foregroundStyle(.secondary).monospacedDigit()
         }
         .containerID("sheet.progress")

@@ -85,6 +85,27 @@ struct SummaryTests {
         #expect(CleanProgress(items: items).freeAfter == nil)
     }
 
+    /// An item that isn't freed counts at the size the re-check measured, as the total does.
+    @Test func freeSpaceAfterUsesTheMeasuredSizes() {
+        let items = [("a", 300), ("b", 100)].map {
+            Item(id: $0.0, category: "", name: $0.0, path: "", bytes: Int64($0.1), verdict: .remove, reason: "")
+        }
+        var p = CleanProgress(items: items, freeBefore: 10)
+        #expect(p.bytesToFree == 400)
+        // "b" is 10 by now, not 100.
+        _ = p.receive(ScanProgress(event: "clean_start", phase: "clean", total: 2, bytes: 310))
+        #expect(p.bytesToFree == 310)
+        _ = p.receive(ScanProgress(event: "item_started", phase: "clean", id: "b", bytes: 10))
+        var stopping = p
+        stopping.stopRequested = true
+        #expect(stopping.freeAfter == 20)
+        for event in ["item_failed", "item_skipped"] {
+            var left = p
+            _ = left.receive(ScanProgress(event: event, phase: "clean", id: "b", error: "in use"))
+            #expect(left.freeAfter == 310)
+        }
+    }
+
     /// What a running clean says, from the CLI's events.
     @Test func activityFollowsTheEvents() {
         let items = ["a", "b", "c"].map { Item(id: $0, category: "", name: $0, path: "", bytes: 1, verdict: .remove, reason: "") }
