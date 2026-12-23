@@ -140,14 +140,14 @@ private struct Progress: View {
 }
 
 /// The bar of a running clean and what is being run. The bar moves on its own while
-/// mobclean reads everything again, before there is anything to count.
+/// mobclean reads everything again, fills as it measures, and starts over to remove.
 struct CleanActivity: View {
     let progress: CleanProgress
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Group {
-                if progress.isRemoving { ProgressView(value: progress.fraction) } else { ProgressView() }
+                if let fraction = progress.activityFraction { ProgressView(value: fraction) } else { ProgressView() }
             }
             .progressViewStyle(.linear)
             Text(verbatim: progress.activity)

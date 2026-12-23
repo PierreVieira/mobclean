@@ -73,6 +73,10 @@ public struct CleanProgress: Hashable, Sendable {
         case "phase_start" where !isRemoving:
             check = e
             return true
+        // Measuring can take minutes. A late one of an earlier clean isn't about these items.
+        case "measured" where !isRemoving && items.contains(where: { $0.id == e.id }):
+            check = e
+            return true
         case "clean_start":
             (check, isRemoving, removing, removingBytes) = (nil, true, e.total, e.bytes)
             return true
@@ -129,10 +133,21 @@ public struct CleanProgress: Hashable, Sendable {
         case "measure": kitString("Measuring sizes")
         default: kitString("Checking everything again")
         }
+        if check.event == "measured", let done = check.done, let total = check.total {
+            return step + " · " + kitString("\(done) of \(total)")
+        }
         guard let repo = check.repo else { return step + "…" }
         return step + " · " + (repo as NSString).lastPathComponent
     }
     public var totalBytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
+
+    /// 0…1 of what the bar shows: the sizes measured, then what is freed. Nil while there
+    /// is nothing to count.
+    public var activityFraction: Double? {
+        if isRemoving { return fraction }
+        guard let check, check.event == "measured", let done = check.done, let total = check.total, total > 0 else { return nil }
+        return min(1, Double(done) / Double(total))
+    }
 
     /// 0…1 of the bytes to free that are freed.
     public var fraction: Double {
