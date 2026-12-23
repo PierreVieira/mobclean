@@ -275,6 +275,14 @@ struct FixtureScannerTests {
         #expect(report.items.count == 21)
     }
 
+    @Test func playsWhatACleanReadsFirst() async throws {
+        let seen = Collector<ScanProgress>()
+        let result = try await FixtureScanner(directory: Fixtures.url("measuring"))
+            .clean(ids: ["wt-watch-page-drag-minimize"], options: ScanOptions(), stop: nil) { seen.add($0) }
+        #expect(seen.values.map(\.event) == ["phase_start", "phase_start"] + Array(repeating: "measured", count: 8) + ["item_started", "item_removed"])
+        #expect(result.removed.count == 1)
+    }
+
     @Test func cleanRemovesFromNextScanAndAddsToHistory() async throws {
         let scanner = FixtureScanner(directory: Fixtures.url("standard"))
         let result = try await scanner.clean(ids: ["wt-shared-strings", "wt-ios-runner-retry", "nope"], options: ScanOptions())

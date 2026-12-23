@@ -82,6 +82,13 @@ public struct CleanProgress: Hashable, Sendable {
         }
         guard let id = e.id, let item = items.first(where: { $0.id == id }) else { return false }
         switch e.event {
+        case "measured":
+            // Each event hops to the main actor on its own: one can come late, even from an
+            // earlier clean of the same items. It must belong to the measuring this clean
+            // started, and count further.
+            guard let check, check.phase == e.phase, check.total == e.total, (e.done ?? 0) > (check.done ?? 0) else { return false }
+            self.check = e
+            return true
         case "item_started":
             (check, isRemoving) = (nil, true)
             currentID = id
@@ -132,10 +139,22 @@ public struct CleanProgress: Hashable, Sendable {
         case "measure": kitString("Measuring sizes")
         default: kitString("Checking everything again")
         }
+        if let done = check.done, let total = check.total {
+            return step + " · " + kitString("\(done) of \(total)")
+        }
         guard let repo = check.repo else { return step + "…" }
         return step + " · " + (repo as NSString).lastPathComponent
     }
     public var totalBytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
+
+    /// 0…1 of what the bar shows: the sizes measured, then what is freed. Nil while there
+    /// is nothing to count.
+    public var activityFraction: Double? {
+        if isRemoving { return fraction }
+        // Full would look like the end of the clean, and it only begins.
+        guard let measured = check?.fraction, measured < 1 else { return nil }
+        return measured
+    }
 
     /// What there is to free: what the re-check let through, once it is known.
     public var bytesToFree: Int64 { removingBytes ?? totalBytes }

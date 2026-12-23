@@ -40,6 +40,17 @@ final class MainWindowTests: XCTestCase {
     }
 
     @MainActor
+    func testACleanSaysHowFarMeasuringIs() {
+        let app = AppHarness.launch(fixture: "measuring", delayMs: 1500)
+        defer { app.terminate() }
+        el(app, "overview.clean").waitToAppear(timeout: 60).click()
+        el(app, "sheet.remove").waitToAppear().click()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value MATCHES 'Measuring sizes · [0-9]+ of 8'")).firstMatch
+            .waitForExistence(timeout: 30))
+        el(app, "sheet.done").waitToAppear(timeout: 60)
+    }
+
+    @MainActor
     func testRemoveAReviewItemByItsCheckbox() {
         let app = AppHarness.launch(fixture: "standard")
         defer { app.terminate() }

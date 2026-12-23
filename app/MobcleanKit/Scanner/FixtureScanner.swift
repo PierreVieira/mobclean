@@ -8,6 +8,7 @@ import Foundation
 /// - `progress.json`: an array of `--progress` events played before the scan ends.
 /// - `clean.json`: the items a clean fails or skips, by id (or only an `error`).
 ///   Every other asked item the scan lists, and does not keep, is removed.
+/// - `clean-progress.json`: an array of `--progress` events played before a clean removes.
 /// - `history.json`: what `history --json` prints. Missing: an empty history.
 /// - `recreate.json`, or `recreate-error.txt`: the result of recreating a device.
 /// - `restore.json`, or `restore-error.txt`: the result of restoring a worktree. With
@@ -72,6 +73,10 @@ public actor FixtureScanner: ScannerClient {
         if let error = script?.error { return CleanResult(error: error) }
         let scanned = try readIfPresent("scan.json").map { try ScanReport.decode($0).items } ?? []
         let freeBefore = await diskSpace()?.free ?? 0
+        for event in try readIfPresent("clean-progress.json").map({ try JSONDecoder().decode([ScanProgress].self, from: $0) }) ?? [] {
+            progress(event)
+            try await pause()
+        }
         var result = CleanResult()
         for (i, id) in ids.enumerated() {
             if stop?.isRequested == true {

@@ -164,7 +164,7 @@ private struct Removing: View {
             }
         }
         .containerID("agent.panel.removing")
-        ProgressView(value: progress.fraction).accessibilityLabel(Text("Cleaning progress"))
+        CleanActivity(progress: progress, namesRemovals: false)
         HStack {
             Button { openReview(request.id) } label: { Text("Show Details").frame(maxWidth: .infinity) }
             Button("Stop After This Item") { review.requests.stopAfterCurrentItem(request.id) }

@@ -115,8 +115,39 @@ struct SummaryTests {
         #expect(p.activity == "Reading Xcode data…")
         _ = p.receive(ScanProgress(phase: "pull_requests", repo: "/code/app"))
         #expect(p.activity == "Reading pull requests · app")
+        #expect(p.activityFraction == nil)
+        // Measuring takes the longest: it says how far it is.
+        _ = p.receive(ScanProgress(phase: "measure", total: 4))
+        #expect(p.activity == "Measuring sizes…" && p.activityFraction == nil)
+        let measured = ScanProgress(event: "measured", phase: "measure", done: 1, total: 4, id: "a", name: "a", bytes: 1)
+        let took = p.receive(measured)
+        #expect(took)
+        #expect(p.activity == "Measuring sizes · 1 of 4" && p.activityFraction == 0.25)
+        #expect(p.outcomes.isEmpty && p.freed == 0)
+        // Out of order, it doesn't go back.
+        let later = p.receive(ScanProgress(event: "measured", phase: "measure", done: 3, total: 4, id: "c"))
+        let earlier = p.receive(ScanProgress(event: "measured", phase: "measure", done: 2, total: 4, id: "b"))
+        #expect(later && !earlier)
+        #expect(p.activity == "Measuring sizes · 3 of 4" && p.activityFraction == 0.75)
+        // A retry of the same items: one of the first clean comes before this one measures.
+        var retry = CleanProgress(items: items)
+        _ = retry.receive(ScanProgress(phase: "worktrees"))
+        let tookOld = retry.receive(measured)
+        #expect(!tookOld && retry.activity == "Reading worktrees…")
+        // All measured, the bar isn't left full while the removals are still to begin.
+        var all = p
+        _ = all.receive(ScanProgress(event: "measured", phase: "measure", done: 4, total: 4, id: "b"))
+        #expect(all.activity == "Measuring sizes · 4 of 4" && all.activityFraction == nil)
+        // One of an earlier clean, late.
+        let tookOther = p.receive(ScanProgress(event: "measured", phase: "measure", done: 80, total: 113, id: "other"))
+        #expect(!tookOther)
+        #expect(p.activity == "Measuring sizes · 3 of 4")
         // The re-check let two through.
         _ = p.receive(ScanProgress(event: "clean_start", phase: "clean", total: 2))
+        #expect(p.activity == "Removing…" && p.activityFraction == 0)
+        // One that comes late changes nothing.
+        let tookLate = p.receive(measured)
+        #expect(!tookLate)
         #expect(p.activity == "Removing…")
         _ = p.receive(ScanProgress(event: "item_started", phase: "clean", id: "a"))
         #expect(p.activity == "Removing 1 of 2: a")
