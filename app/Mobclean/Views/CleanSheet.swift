@@ -99,6 +99,7 @@ private struct Confirm: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .sheetScroll(maxHeight: 120)
+            .containerID("sheet.warnings")
             Text("Their branches are kept, and uncommitted work is saved under refs/mobclean first. You can bring them back from History.")
         }
     }
