@@ -216,10 +216,12 @@ struct BranchesDeleted: View {
 /// Rows on a card, scrolling when there are many.
 struct SheetList<Element: Identifiable, Row: View>: View {
     let elements: [Element]
+    let maxHeight: CGFloat
     @ViewBuilder let row: (Element) -> Row
 
-    init(_ elements: [Element], @ViewBuilder row: @escaping (Element) -> Row) {
+    init(_ elements: [Element], maxHeight: CGFloat = 330, @ViewBuilder row: @escaping (Element) -> Row) {
         self.elements = elements
+        self.maxHeight = maxHeight
         self.row = row
     }
 
@@ -232,8 +234,24 @@ struct SheetList<Element: Identifiable, Row: View>: View {
                 }
             }
         }
-        .frame(maxHeight: 330)
+        .frame(maxHeight: maxHeight)
         .fixedSize(horizontal: false, vertical: true)
         .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
+    }
+}
+
+/// Cards one under the other, scrolling when they don't fit: a sheet taller than the
+/// screen can't be moved, and its buttons end up out of reach.
+struct SheetCards<Cards: View>: View {
+    let maxHeight: CGFloat
+    @ViewBuilder let cards: Cards
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) { cards }
+        }
+        .scrollIndicatorsFlash(onAppear: true)
+        .frame(maxHeight: maxHeight)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

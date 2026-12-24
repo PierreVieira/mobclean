@@ -61,14 +61,22 @@ private struct Confirm: View {
         .frame(maxHeight: 260)
         .fixedSize(horizontal: false, vertical: true)
         .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
-        ForEach(confirmation.warnings, id: \.item.id) { w in
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
-                warningText(w)
+        if !confirmation.warnings.isEmpty {
+            // The ones out of sight are still told before anything goes.
+            if confirmation.warnings.count > 1 {
+                Text("\(confirmation.warnings.count) worktrees have unsaved work.").bold().foregroundStyle(.orange)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.orange.opacity(0.15), in: .rect(cornerRadius: 16))
+            SheetCards(maxHeight: 180) {
+                ForEach(confirmation.warnings, id: \.item.id) { w in
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                        warningText(w)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.orange.opacity(0.15), in: .rect(cornerRadius: 16))
+                }
+            }
         }
         Group {
             if confirmation.branchesDeleted > 0 {
@@ -257,24 +265,20 @@ private struct RemovedList: View {
     var body: some View {
         let removed = summary.result.removed
         if !removed.isEmpty {
-            VStack(spacing: 0) {
-                ForEach(removed) { r in
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(r.name)
-                            if let ref = r.backupRef {
-                                (Text("Uncommitted work saved to ") + Text(ref).font(.system(.caption, design: .monospaced)))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
+            SheetList(removed, maxHeight: 220) { r in
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(r.name)
+                        if let ref = r.backupRef {
+                            (Text("Uncommitted work saved to ") + Text(ref).font(.system(.caption, design: .monospaced)))
+                                .font(.caption).foregroundStyle(.secondary)
                         }
-                        Spacer()
-                        Bytes(r.bytes).foregroundStyle(.secondary)
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    if r.id != removed.last?.id { Divider() }
+                    Spacer()
+                    Bytes(r.bytes).foregroundStyle(.secondary)
                 }
             }
-            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
+            .containerID("sheet.removed")
         }
     }
 }
@@ -304,15 +308,19 @@ private struct Errors: View {
         if let error = summary.error {
             Text(error).foregroundStyle(.red)
         }
-        ForEach(summary.failedItems, id: \.item.id) { f in
-            OutcomeCard(item: f.item, symbol: "xmark.circle", tint: .red, text: f.error) {
-                Button("Try Again") { model.retryClean(f.item) }.disabled(!model.canRetry(f.item))
-                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: f.item.path)]) }
+        if !summary.failedItems.isEmpty || !summary.skippedItems.isEmpty {
+            SheetCards(maxHeight: 260) {
+                ForEach(summary.failedItems, id: \.item.id) { f in
+                    OutcomeCard(item: f.item, symbol: "xmark.circle", tint: .red, text: f.error) {
+                        Button("Try Again") { model.retryClean(f.item) }.disabled(!model.canRetry(f.item))
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: f.item.path)]) }
+                    }
+                }
+                ForEach(summary.skippedItems, id: \.item.id) { s in
+                    OutcomeCard(item: s.item, symbol: "minus.circle", tint: .orange,
+                                text: appString("\(s.reason). It’ll be offered again in the next scan.")) { EmptyView() }
+                }
             }
-        }
-        ForEach(summary.skippedItems, id: \.item.id) { s in
-            OutcomeCard(item: s.item, symbol: "minus.circle", tint: .orange,
-                        text: appString("\(s.reason). It’ll be offered again in the next scan.")) { EmptyView() }
         }
         if summary.stopped {
             Text("Stopped. \(summary.notTried.count) items were not tried; they’re still selected.")

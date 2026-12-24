@@ -25,6 +25,9 @@ final class MainWindowTests: XCTestCase {
         el(app, "sheet.remove").click()
         el(app, "sheet.done").waitToAppear(timeout: 30)
         XCTAssertTrue(app.staticTexts["Freed 65.6 GB"].exists)
+        // The list scrolls: it never makes the sheet taller than the screen.
+        let removed = el(app, "sheet.removed").waitToAppear()
+        XCTAssertLessThanOrEqual(removed.frame.height, 221)
         el(app, "sheet.doneButton").click()
         XCTAssertTrue(el(app, "overview.clean").waitForNonExistence(timeout: 5))
     }
@@ -69,6 +72,19 @@ final class MainWindowTests: XCTestCase {
         el(app, "sheet.doneButton").click()
         XCTAssertTrue(el(app, "row.wt-mac-app-sandbox").waitForNonExistence(timeout: 5))
         XCTAssertTrue(el(app, "row.wt-shared-strings").exists)
+    }
+
+    /// The warnings scroll, so the sheet says how many there are.
+    @MainActor
+    func testSeveralWarningsAreCounted() {
+        let app = AppHarness.launch(fixture: "standard")
+        defer { app.terminate() }
+        el(app, "sidebar.worktrees").waitToAppear(timeout: 20).click()
+        el(app, "check.wt-mac-app-sandbox").waitToAppear().click()
+        el(app, "check.wt-episode-parts").waitToAppear().click()
+        el(app, "category.clean").click()
+        el(app, "sheet.confirm").waitToAppear()
+        XCTAssertTrue(app.shows("2 worktrees have unsaved work."))
     }
 
     @MainActor
