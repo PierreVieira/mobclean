@@ -71,6 +71,36 @@ final class MainWindowTests: XCTestCase {
         XCTAssertTrue(el(app, "row.wt-shared-strings").exists)
     }
 
+    /// Many items: the lists scroll, so the sheet's buttons stay in reach, and Return
+    /// doesn't remove while some of the warnings are out of sight.
+    @MainActor
+    func testALongCleanScrollsItsLists() {
+        let app = AppHarness.launch(fixture: "unsaved-work")
+        defer { app.terminate() }
+        el(app, "sidebar.worktrees").waitToAppear(timeout: 20).click()
+        for n in 1...12 { el(app, "check.wt-task-\(n)").waitToAppear().click() }
+        el(app, "category.clean").click()
+        el(app, "sheet.confirm").waitToAppear()
+        XCTAssertTrue(app.shows("12 worktrees have unsaved work."))
+        let warnings = el(app, "sheet.warnings").waitToAppear()
+        let last = el(app, "sheet.warning.wt-task-12").waitToAppear()
+        last.waitUntil(isInView: false, of: warnings)
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertFalse(el(app, "sheet.done").waitForExistence(timeout: 3))
+        warnings.scroll(byDeltaX: 0, deltaY: -1000)
+        last.waitUntil(isInView: true, of: warnings)
+
+        el(app, "sheet.remove").click()
+        el(app, "sheet.done").waitToAppear(timeout: 30)
+        let removed = el(app, "sheet.removed").waitToAppear()
+        let lastRemoved = removed.staticTexts["task-12"].waitToAppear()
+        lastRemoved.waitUntil(isInView: false, of: removed)
+        removed.scroll(byDeltaX: 0, deltaY: -1000)
+        lastRemoved.waitUntil(isInView: true, of: removed)
+        el(app, "sheet.doneButton").click()
+        XCTAssertTrue(el(app, "sheet.done").waitForNonExistence(timeout: 5))
+    }
+
     @MainActor
     func testFilterAndDetails() {
         let app = AppHarness.launch(fixture: "standard")

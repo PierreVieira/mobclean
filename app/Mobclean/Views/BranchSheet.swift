@@ -109,47 +109,50 @@ struct BranchesDeleted: View {
         }
         .frame(maxWidth: .infinity)
         .containerID(complete ? "branches.done" : "branches.partial")
-        if let error = summary.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
         let kept = summary.skippedBranches
-        if !kept.isEmpty {
-            SheetList(kept.map(Kept.init)) { k in
-                HStack(spacing: 10) {
-                    Image(systemName: "lock").accessibilityLabel(Text("Kept"))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(k.item.name).lineLimit(1)
-                        Text(Self.reason(k.skip)).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            if let error = summary.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            if !kept.isEmpty {
+                SheetList(kept.map(Kept.init), maxHeight: nil) { k in
+                    HStack(spacing: 10) {
+                        Image(systemName: "lock").accessibilityLabel(Text("Kept"))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(k.item.name).lineLimit(1)
+                            Text(Self.reason(k.skip)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if let worktree = k.skip.worktree {
+                            Button("Show") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: worktree)]) }.buttonStyle(.glass)
+                        } else if k.skip.reasonCode == "new_commit" {
+                            Button("Scan Again") { model.closeCleanSheet(); model.startScan() }.buttonStyle(.glass)
+                        }
                     }
-                    Spacer()
-                    if let worktree = k.skip.worktree {
-                        Button("Show") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: worktree)]) }.buttonStyle(.glass)
-                    } else if k.skip.reasonCode == "new_commit" {
-                        Button("Scan Again") { model.closeCleanSheet(); model.startScan() }.buttonStyle(.glass)
+                }
+                .containerID("branches.kept")
+            }
+            if !summary.failedItems.isEmpty {
+                SheetList(summary.failedItems.map { Failed(item: $0.item, error: $0.error) }, maxHeight: nil) { f in
+                    HStack(spacing: 10) {
+                        Image(systemName: "xmark.circle").foregroundStyle(.red).accessibilityLabel(Text("Failed"))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(f.item.name).lineLimit(1)
+                            Text(f.error).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        }
+                        Spacer()
                     }
                 }
             }
-            .containerID("branches.kept")
-        }
-        if !summary.failedItems.isEmpty {
-            SheetList(summary.failedItems.map { Failed(item: $0.item, error: $0.error) }) { f in
-                HStack(spacing: 10) {
-                    Image(systemName: "xmark.circle").foregroundStyle(.red).accessibilityLabel(Text("Failed"))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(f.item.name).lineLimit(1)
-                        Text(f.error).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            if !deleted.isEmpty {
+                SheetList(deleted, maxHeight: nil) { item in
+                    HStack {
+                        Text(item.name).lineLimit(1)
+                        Spacer()
+                        Text(shortCommit(item.facts.head ?? "")).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                     }
-                    Spacer()
                 }
             }
         }
-        if !deleted.isEmpty {
-            SheetList(deleted) { item in
-                HStack {
-                    Text(item.name).lineLimit(1)
-                    Spacer()
-                    Text(shortCommit(item.facts.head ?? "")).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
-                }
-            }
-        }
+        .sheetScroll(maxHeight: 360)
         Group {
             if summary.stopped {
                 Text("Stopped. \(summary.notTried.count) branches were not tried; they’re still selected.")
@@ -213,27 +216,43 @@ struct BranchesDeleted: View {
     }
 }
 
-/// Rows on a card, scrolling when there are many.
+/// Rows on a card, scrolling past `maxHeight`; with none, they are part of a longer scroll.
 struct SheetList<Element: Identifiable, Row: View>: View {
     let elements: [Element]
+    let maxHeight: CGFloat?
     @ViewBuilder let row: (Element) -> Row
 
-    init(_ elements: [Element], @ViewBuilder row: @escaping (Element) -> Row) {
+    init(_ elements: [Element], maxHeight: CGFloat? = 330, @ViewBuilder row: @escaping (Element) -> Row) {
         self.elements = elements
+        self.maxHeight = maxHeight
         self.row = row
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(elements) { e in
-                    row(e).padding(.horizontal, 14).padding(.vertical, 10)
-                    if e.id != elements.last?.id { Divider() }
-                }
+        Group {
+            if let maxHeight { rows.sheetScroll(maxHeight: maxHeight) } else { rows }
+        }
+        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
+    }
+
+    private var rows: some View {
+        VStack(spacing: 0) {
+            ForEach(elements) { e in
+                row(e).padding(.horizontal, 14).padding(.vertical, 10)
+                if e.id != elements.last?.id { Divider() }
             }
         }
-        .frame(maxHeight: 330)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
+    }
+}
+
+extension View {
+    /// Scrolls what is taller than `maxHeight`. A sheet can't be moved, so one taller than
+    /// the screen has its buttons out of reach: what can grow without limit goes in here,
+    /// and what a sheet shows adds up to less than the 800 points of the smallest screens.
+    func sheetScroll(maxHeight: CGFloat) -> some View {
+        ScrollView { self }
+            .scrollIndicatorsFlash(onAppear: true)
+            .frame(maxHeight: maxHeight)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

@@ -1,0 +1,200 @@
+{
+  "repos": [
+    "/Users/me/StudioProjects/app"
+  ],
+  "items": [
+    {
+      "id": "wt-task-1",
+      "category": "Git worktrees",
+      "name": "task-1",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-1",
+      "bytes": 1200000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-1",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    },
+    {
+      "id": "wt-task-2",
+      "category": "Git worktrees",
+      "name": "task-2",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-2",
+      "bytes": 1100000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-2",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    },
+    {
+      "id": "wt-task-3",
+      "category": "Git worktrees",
+      "name": "task-3",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-3",
+      "bytes": 1000000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-3",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    },
+    {
+      "id": "wt-task-4",
+      "category": "Git worktrees",
+      "name": "task-4",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-4",
+      "bytes": 900000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-4",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    },
+    {
+      "id": "wt-task-5",
+      "category": "Git worktrees",
+      "name": "task-5",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-5",
+      "bytes": 800000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-5",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    },
+    {
+      "id": "wt-task-6",
+      "category": "Git worktrees",
+      "name": "task-6",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-6",
+      "bytes": 700000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-6",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    },
+    {
+      "id": "wt-task-7",
+      "category": "Git worktrees",
+      "name": "task-7",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-7",
+      "bytes": 600000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-7",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    },
+    {
+      "id": "wt-task-8",
+      "category": "Git worktrees",
+      "name": "task-8",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-8",
+      "bytes": 500000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-8",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    },
+    {
+      "id": "wt-task-9",
+      "category": "Git worktrees",
+      "name": "task-9",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-9",
+      "bytes": 400000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-9",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    },
+    {
+      "id": "wt-task-10",
+      "category": "Git worktrees",
+      "name": "task-10",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-10",
+      "bytes": 300000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-10",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    },
+    {
+      "id": "wt-task-11",
+      "category": "Git worktrees",
+      "name": "task-11",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-11",
+      "bytes": 200000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-11",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    },
+    {
+      "id": "wt-task-12",
+      "category": "Git worktrees",
+      "name": "task-12",
+      "path": "/Users/me/StudioProjects/app/.claude/worktrees/task-12",
+      "bytes": 100000000,
+      "verdict": "REVIEW",
+      "reason": "3 unpushed commits, no PR",
+      "reason_code": "unpushed_commits",
+      "details": {
+        "branch": "feature/task-12",
+        "commits_ahead": 3,
+        "unpushed": 3,
+        "uncommitted": 1
+      }
+    }
+  ],
+  "problems": []
+}

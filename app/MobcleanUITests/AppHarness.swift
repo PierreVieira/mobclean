@@ -43,6 +43,15 @@ extension XCUIElement {
         let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expected, object: self)], timeout: timeout)
         XCTAssertEqual(result, .completed, "\(self) hittable should be \(isHittable)", file: file, line: line)
     }
+
+    /// Waits until the element is inside what a scroll shows, or out of it. A row out of
+    /// view is still hittable to XCTest, which would scroll to it.
+    @MainActor
+    func waitUntil(isInView: Bool, of scroll: XCUIElement, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        let end = Date.now.addingTimeInterval(timeout)
+        while scroll.frame.intersects(frame) != isInView, Date.now < end { RunLoop.current.run(until: .now + 0.2) }
+        XCTAssertEqual(scroll.frame.intersects(frame), isInView, "\(self) in view should be \(isInView)", file: file, line: line)
+    }
 }
 
 extension XCUIApplication {
