@@ -44,39 +44,26 @@ private struct Confirm: View {
             .foregroundStyle(.secondary)
         }
         .containerID("sheet.confirm")
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(confirmation.items) { item in
-                    HStack(spacing: 10) {
-                        VerdictPill(verdict: item.verdict)
-                        Text(item.name).lineLimit(1)
-                        Spacer()
-                        Bytes(item.bytes)
-                    }
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    if item.id != confirmation.items.last?.id { Divider() }
-                }
+        SheetList(confirmation.items, maxHeight: confirmation.warnings.isEmpty ? 260 : 200) { item in
+            HStack(spacing: 10) {
+                VerdictPill(verdict: item.verdict)
+                Text(item.name).lineLimit(1)
+                Spacer()
+                Bytes(item.bytes)
             }
         }
-        .frame(maxHeight: 260)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
         if !confirmation.warnings.isEmpty {
-            // The ones out of sight are still told before anything goes.
-            if confirmation.warnings.count > 1 {
-                Text("\(confirmation.warnings.count) worktrees have unsaved work.").bold().foregroundStyle(.orange)
-            }
-            SheetCards(maxHeight: 180) {
-                ForEach(confirmation.warnings, id: \.item.id) { w in
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
-                        warningText(w)
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.orange.opacity(0.15), in: .rect(cornerRadius: 16))
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                if confirmation.warnings.count == 1, let w = confirmation.warnings.first {
+                    warningHead(w) + Text(" ") + Text("Its branch is kept, and uncommitted work is saved under refs/mobclean first. You can bring it back from History.")
+                } else {
+                    severalWarnings
                 }
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.orange.opacity(0.15), in: .rect(cornerRadius: 16))
         }
         Group {
             if confirmation.branchesDeleted > 0 {
@@ -92,7 +79,7 @@ private struct Confirm: View {
                 .keyboardShortcut(.cancelAction)
                 .buttonStyle(.glass)
             Button("Remove \(confirmation.items.count) items") { model.confirmClean() }
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(returnRemoves ? .defaultAction : nil)
                 .disabled(!model.canClean)
                 .buttonStyle(.glassProminent)
                 .accessibilityIdentifier("sheet.remove")
@@ -100,11 +87,29 @@ private struct Confirm: View {
         .controlSize(.large)
     }
 
-    private func warningText(_ w: (item: Item, unpushed: Int, uncommitted: Int)) -> Text {
-        let head: Text = w.unpushed > 0
+    /// One line each, so that the names are seen; what happens to the work is said once.
+    private var severalWarnings: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("\(confirmation.warnings.count) worktrees have unsaved work.").bold().foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(confirmation.warnings, id: \.item.id) { w in
+                    warningHead(w).font(.callout).lineLimit(1).truncationMode(.middle)
+                        .accessibilityIdentifier("sheet.warning.\(w.item.id)")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .sheetScroll(maxHeight: 120)
+            Text("Their branches are kept, and uncommitted work is saved under refs/mobclean first. You can bring them back from History.")
+        }
+    }
+
+    /// Return doesn't remove when some of the warnings are out of sight.
+    private var returnRemoves: Bool { confirmation.warnings.count <= 5 }
+
+    private func warningHead(_ w: (item: Item, unpushed: Int, uncommitted: Int)) -> Text {
+        w.unpushed > 0
             ? Text("\(w.item.name) has \(w.unpushed) unpushed commits.").bold().foregroundStyle(.orange)
             : Text("\(w.item.name) has uncommitted changes.").bold().foregroundStyle(.orange)
-        return head + Text(" ") + Text("Its branch is kept, and uncommitted work is saved under refs/mobclean first. You can bring it back from History.")
     }
 }
 
@@ -178,30 +183,21 @@ private struct ItemOutcomeList: View {
     let currentID: String?
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(items) { item in
-                    HStack(alignment: .top, spacing: 10) {
-                        OutcomeIcon(outcome: outcomes[item.id], isCurrent: item.id == currentID)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.name).lineLimit(1)
-                            if item.id == currentID, item.unsavedWork?.uncommitted ?? 0 > 0 {
-                                Text("Saving uncommitted work under refs/mobclean…").font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer()
-                        Bytes(item.bytes).foregroundStyle(.secondary)
+        SheetList(items, maxHeight: 260) { item in
+            HStack(alignment: .top, spacing: 10) {
+                OutcomeIcon(outcome: outcomes[item.id], isCurrent: item.id == currentID)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.name).lineLimit(1)
+                    if item.id == currentID, item.unsavedWork?.uncommitted ?? 0 > 0 {
+                        Text("Saving uncommitted work under refs/mobclean…").font(.caption).foregroundStyle(.secondary)
                     }
-                    .fontWeight(item.id == currentID ? .semibold : .regular)
-                    .foregroundStyle(outcomes[item.id] == nil && item.id != currentID ? .secondary : .primary)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    if item.id != items.last?.id { Divider() }
                 }
+                Spacer()
+                Bytes(item.bytes).foregroundStyle(.secondary)
             }
+            .fontWeight(item.id == currentID ? .semibold : .regular)
+            .foregroundStyle(outcomes[item.id] == nil && item.id != currentID ? .secondary : .primary)
         }
-        .frame(maxHeight: 260)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
     }
 }
 
@@ -248,7 +244,7 @@ private struct Done: View {
             .padding(14)
             .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 16))
         }
-        RemovedList(summary: summary)
+        RemovedList(summary: summary, maxHeight: 330)
         HStack {
             Spacer()
             Button("Done") { model.closeCleanSheet() }
@@ -261,11 +257,12 @@ private struct Done: View {
 
 private struct RemovedList: View {
     let summary: CleanSummary
+    var maxHeight: CGFloat?
 
     var body: some View {
         let removed = summary.result.removed
         if !removed.isEmpty {
-            SheetList(removed, maxHeight: 220) { r in
+            SheetList(removed, maxHeight: maxHeight) { r in
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(r.name)
@@ -305,28 +302,27 @@ private struct Errors: View {
             }
         }
         .containerID("sheet.errors")
-        if let error = summary.error {
-            Text(error).foregroundStyle(.red)
-        }
-        if !summary.failedItems.isEmpty || !summary.skippedItems.isEmpty {
-            SheetCards(maxHeight: 260) {
-                ForEach(summary.failedItems, id: \.item.id) { f in
-                    OutcomeCard(item: f.item, symbol: "xmark.circle", tint: .red, text: f.error) {
-                        Button("Try Again") { model.retryClean(f.item) }.disabled(!model.canRetry(f.item))
-                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: f.item.path)]) }
-                    }
-                }
-                ForEach(summary.skippedItems, id: \.item.id) { s in
-                    OutcomeCard(item: s.item, symbol: "minus.circle", tint: .orange,
-                                text: appString("\(s.reason). It’ll be offered again in the next scan.")) { EmptyView() }
+        VStack(alignment: .leading, spacing: 14) {
+            if let error = summary.error {
+                Text(error).foregroundStyle(.red).textSelection(.enabled)
+            }
+            ForEach(summary.failedItems, id: \.item.id) { f in
+                OutcomeCard(item: f.item, symbol: "xmark.circle", tint: .red, text: f.error) {
+                    Button("Try Again") { model.retryClean(f.item) }.disabled(!model.canRetry(f.item))
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: f.item.path)]) }
                 }
             }
+            ForEach(summary.skippedItems, id: \.item.id) { s in
+                OutcomeCard(item: s.item, symbol: "minus.circle", tint: .orange,
+                            text: appString("\(s.reason). It’ll be offered again in the next scan.")) { EmptyView() }
+            }
+            if summary.stopped {
+                Text("Stopped. \(summary.notTried.count) items were not tried; they’re still selected.")
+                    .foregroundStyle(.secondary)
+            }
+            RemovedList(summary: summary)
         }
-        if summary.stopped {
-            Text("Stopped. \(summary.notTried.count) items were not tried; they’re still selected.")
-                .foregroundStyle(.secondary)
-        }
-        RemovedList(summary: summary)
+        .sheetScroll(maxHeight: 360)
         HStack {
             Spacer()
             Button("Done") { model.closeCleanSheet() }

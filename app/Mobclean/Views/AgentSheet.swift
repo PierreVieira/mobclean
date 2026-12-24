@@ -320,7 +320,7 @@ private struct Done: View {
         if let ending = AgentText.ending(request) {
             Heading(title: ending.title, text: ending.text).containerID("agent.sheet.done")
         }
-        SheetList(request.items) { item in
+        SheetList(request.items, maxHeight: 220) { item in
             HStack(spacing: 10) {
                 icon(item)
                 VStack(alignment: .leading, spacing: 2) {

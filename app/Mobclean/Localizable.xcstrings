@@ -12068,6 +12068,22 @@
         }
       }
     },
+    "Their branches are kept, and uncommitted work is saved under refs/mobclean first. You can bring them back from History.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus ramas se conservan y el trabajo sin commit se guarda antes en refs/mobclean. Puedes recuperarlos desde el Historial."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os branches deles são mantidos, e o trabalho não commitado é salvo antes em refs/mobclean. Você pode trazê-los de volta pelo Histórico."
+          }
+        }
+      }
+    },
     "There are too many levels.": {
       "localizations": {
         "es": {

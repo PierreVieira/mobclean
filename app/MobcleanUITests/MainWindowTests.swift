@@ -25,9 +25,6 @@ final class MainWindowTests: XCTestCase {
         el(app, "sheet.remove").click()
         el(app, "sheet.done").waitToAppear(timeout: 30)
         XCTAssertTrue(app.staticTexts["Freed 65.6 GB"].exists)
-        // The list scrolls: it never makes the sheet taller than the screen.
-        let removed = el(app, "sheet.removed").waitToAppear()
-        XCTAssertLessThanOrEqual(removed.frame.height, 221)
         el(app, "sheet.doneButton").click()
         XCTAssertTrue(el(app, "overview.clean").waitForNonExistence(timeout: 5))
     }
@@ -74,17 +71,34 @@ final class MainWindowTests: XCTestCase {
         XCTAssertTrue(el(app, "row.wt-shared-strings").exists)
     }
 
-    /// The warnings scroll, so the sheet says how many there are.
+    /// Many items: the lists scroll, so the sheet's buttons stay in reach, and Return
+    /// doesn't remove while some of the warnings are out of sight.
     @MainActor
-    func testSeveralWarningsAreCounted() {
-        let app = AppHarness.launch(fixture: "standard")
+    func testALongCleanScrollsItsLists() {
+        let app = AppHarness.launch(fixture: "unsaved-work")
         defer { app.terminate() }
         el(app, "sidebar.worktrees").waitToAppear(timeout: 20).click()
-        el(app, "check.wt-mac-app-sandbox").waitToAppear().click()
-        el(app, "check.wt-episode-parts").waitToAppear().click()
+        for n in 1...12 { el(app, "check.wt-task-\(n)").waitToAppear().click() }
         el(app, "category.clean").click()
         el(app, "sheet.confirm").waitToAppear()
-        XCTAssertTrue(app.shows("2 worktrees have unsaved work."))
+        XCTAssertTrue(app.shows("12 worktrees have unsaved work."))
+        let first = el(app, "sheet.warning.wt-task-1").waitToAppear()
+        let last = el(app, "sheet.warning.wt-task-12")
+        first.waitUntil(isHittable: true)
+        last.waitUntil(isHittable: false)
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertFalse(el(app, "sheet.done").waitForExistence(timeout: 3))
+        first.scroll(byDeltaX: 0, deltaY: -1000)
+        last.waitUntil(isHittable: true)
+
+        el(app, "sheet.remove").click()
+        el(app, "sheet.done").waitToAppear(timeout: 30)
+        let removed = el(app, "sheet.removed").waitToAppear()
+        removed.staticTexts["task-12"].waitUntil(isHittable: false)
+        removed.scroll(byDeltaX: 0, deltaY: -1000)
+        removed.staticTexts["task-12"].waitUntil(isHittable: true)
+        el(app, "sheet.doneButton").click()
+        XCTAssertTrue(el(app, "sheet.done").waitForNonExistence(timeout: 5))
     }
 
     @MainActor
