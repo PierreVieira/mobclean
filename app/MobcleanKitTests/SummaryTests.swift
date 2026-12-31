@@ -106,6 +106,65 @@ struct SummaryTests {
         }
     }
 
+    /// One big item takes minutes with no item done: what was counted keeps the bar and the line moving.
+    @Test func measuringShowsTheBytesCountedWhileNoItemIsDone() throws {
+        let line = #"{"event":"measuring","phase":"measure","done":0,"total":2,"counted_bytes":2500000000}"#
+        let first = try JSONDecoder().decode(ScanProgress.self, from: Data(line.utf8))
+        #expect(first.countedBytes == 2_500_000_000 && first.counted == ByteFormat.string(2_500_000_000))
+        #expect(ScanProgress(phase: "measure", done: 0, total: 2, countedBytes: 0).counted == nil)
+        #expect(ScanProgress(phase: "measure", done: 0, total: 2).counted == nil)
+
+        let gb: Int64 = 1_000_000_000
+        let items = [Item(id: "big", category: "", name: "big", path: "", bytes: 10 * gb, verdict: .remove, reason: ""),
+                     Item(id: "empty", category: "", name: "empty", path: "", bytes: 0, verdict: .remove, reason: "")]
+        var p = CleanProgress(items: items)
+        // Before the measuring began, it says nothing.
+        let early = p.receive(first)
+        #expect(!early && p.activity == "Starting…")
+        _ = p.receive(ScanProgress(phase: "measure", total: 2))
+        // The empty one is done at once: half the items, and none of the bytes.
+        _ = p.receive(ScanProgress(event: "measured", phase: "measure", done: 1, total: 2, id: "empty", bytes: 0, countedBytes: 0))
+        #expect(p.activity == "Measuring sizes · 1 of 2" && p.activityFraction == 0)
+        let took = p.receive(ScanProgress(event: "measuring", phase: "measure", done: 1, total: 2, countedBytes: 2_500_000_000))
+        #expect(took)
+        #expect(p.activity == "Measuring sizes · 1 of 2 · " + ByteFormat.string(2_500_000_000) && p.activityFraction == 0.25)
+        // Late ones don't take it back: fewer bytes, fewer items, or another clean's.
+        let fewerBytes = p.receive(ScanProgress(event: "measuring", phase: "measure", done: 1, total: 2, countedBytes: gb))
+        let fewerItems = p.receive(ScanProgress(event: "measuring", phase: "measure", done: 0, total: 2, countedBytes: 3 * gb))
+        let other = p.receive(ScanProgress(event: "measuring", phase: "measure", done: 1, total: 9, countedBytes: 3 * gb))
+        #expect(!fewerBytes && !fewerItems && !other && p.activityFraction == 0.25)
+        _ = p.receive(ScanProgress(event: "measuring", phase: "measure", done: 1, total: 2, countedBytes: 7 * gb))
+        #expect(p.activityFraction == 0.7)
+        // It grew since the scan: the bar isn't left full while the removals are still to begin.
+        _ = p.receive(ScanProgress(event: "measured", phase: "measure", done: 2, total: 2, id: "big", bytes: 12 * gb, countedBytes: 12 * gb))
+        #expect(p.activity == "Measuring sizes · 2 of 2 · " + ByteFormat.string(12 * gb) && p.activityFraction == nil)
+        // Once the removals began, one that comes late changes nothing.
+        _ = p.receive(ScanProgress(event: "clean_start", phase: "clean", total: 2, bytes: 12 * gb))
+        let late = p.receive(ScanProgress(event: "measuring", phase: "measure", done: 2, total: 2, countedBytes: 13 * gb))
+        #expect(!late && p.activity == "Removing…" && p.activityFraction == 0)
+
+        // A simulator's size is known, so only the worktree is measured: by the bytes, the bar
+        // would stop at a tenth. It goes by the items, and the line still says the bytes.
+        let mixed = [Item(id: "sim", category: "iOS simulators", name: "sim", path: "", bytes: 9 * gb, verdict: .remove, reason: ""),
+                     Item(id: "wt", category: "Git worktrees", name: "wt", path: "", bytes: gb, verdict: .remove, reason: ""),
+                     Item(id: "other", category: "Git worktrees", name: "other", path: "", bytes: gb, verdict: .remove, reason: "")]
+        var some = CleanProgress(items: mixed)
+        _ = some.receive(ScanProgress(phase: "measure", total: 2))
+        _ = some.receive(ScanProgress(event: "measured", phase: "measure", done: 1, total: 2, id: "wt", bytes: gb, countedBytes: gb))
+        #expect(some.activityFraction == 0.5 && some.activity == "Measuring sizes · 1 of 2 · " + ByteFormat.string(gb))
+        // A branch is never measured: it doesn't count as one left out.
+        let branch = Item(id: "b", category: "Git branches", name: "b", path: "", bytes: 0, verdict: .remove, reason: "")
+        var withBranch = CleanProgress(items: [items[0], branch])
+        _ = withBranch.receive(ScanProgress(phase: "measure", total: 1))
+        _ = withBranch.receive(ScanProgress(event: "measuring", phase: "measure", done: 0, total: 1, countedBytes: 4 * gb))
+        #expect(withBranch.activityFraction == 0.4)
+        // Nothing to count them against: by the items.
+        var none = CleanProgress(items: [items[1]])
+        _ = none.receive(ScanProgress(phase: "measure", total: 1))
+        _ = none.receive(ScanProgress(event: "measuring", phase: "measure", done: 0, total: 1, countedBytes: 5))
+        #expect(none.activityFraction == 0)
+    }
+
     /// What a running clean says, from the CLI's events.
     @Test func activityFollowsTheEvents() {
         let items = ["a", "b", "c"].map { Item(id: $0, category: "", name: $0, path: "", bytes: 1, verdict: .remove, reason: "") }

@@ -45,7 +45,7 @@ final class MainWindowTests: XCTestCase {
         defer { app.terminate() }
         el(app, "overview.clean").waitToAppear(timeout: 60).click()
         el(app, "sheet.remove").waitToAppear().click()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value MATCHES 'Measuring sizes · [0-9]+ of 8'")).firstMatch
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value MATCHES 'Measuring sizes · [0-9]+ of 8 · [0-9].+'")).firstMatch
             .waitForExistence(timeout: 30))
         el(app, "sheet.done").waitToAppear(timeout: 60)
     }

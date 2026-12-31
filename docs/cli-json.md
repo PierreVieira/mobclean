@@ -801,8 +801,9 @@ the pipe and stall mobclean. A reader that closes stderr only ends the events; t
 
 ```json
 {"event":"phase_start","time":"2026-12-17T21:46:11Z","phase":"measure","total":5}
-{"event":"measured","time":"2026-12-17T21:46:11Z","phase":"measure","done":1,"total":5,"id":"bde035a4a6f8","name":"two","bytes":4096}
-{"event":"phase_end","time":"2026-12-17T21:46:11Z","phase":"measure","items":5,"elapsed_ms":28}
+{"event":"measuring","time":"2026-12-17T21:46:11Z","phase":"measure","done":0,"total":5,"counted_bytes":2048}
+{"event":"measured","time":"2026-12-17T21:46:11Z","phase":"measure","done":1,"total":5,"counted_bytes":4096,"id":"bde035a4a6f8","name":"two","bytes":4096}
+{"event":"phase_end","time":"2026-12-17T21:46:11Z","phase":"measure","items":5,"elapsed_ms":280}
 {"event":"clean_start","time":"2026-12-17T21:46:11Z","phase":"clean","total":2,"bytes":3153920}
 {"event":"item_started","time":"2026-12-17T21:46:11Z","phase":"clean","done":0,"total":2,"id":"da991d3c3924","name":"one","bytes":3149824}
 {"event":"item_removed","time":"2026-12-17T21:46:11Z","phase":"clean","done":1,"total":2,"id":"da991d3c3924","name":"one","bytes":3149824}
@@ -818,7 +819,8 @@ they don't apply (a count of `0` is printed).
 | --- | --- | --- |
 | `phase_start` | `phase`, `repo` (per-repository phases), `total` (`measure`: items to measure) | A step begins. |
 | `phase_end` | `phase`, `repo`, `items` (items the step found, before `--match` and `--id` narrow them; for `measure`, items measured; for `history`, all items), `elapsed_ms` | The step ended. |
-| `measured` | `phase` (`measure`), `id`, `name`, `bytes`, `done`, `total` | One item's size is known (`done` counts up). |
+| `measuring` | `phase` (`measure`), `done`, `total`, `counted_bytes` | Items are being measured and more was counted: at most four a second, and none while the count stands still. A big item takes long with no `measured` event, and this one shows that the command is at work. |
+| `measured` | `phase` (`measure`), `id`, `name`, `bytes`, `done`, `total`, `counted_bytes` | One item's size is known (`done` counts up). |
 | `clean_start` | `phase` (`clean`), `total` (items to remove), `bytes` (the sum of their `bytes`: add up `item_removed.bytes` against it for a progress bar) | Removal begins. Not written when `clean` (without `--json`) has nothing to remove or the confirmation is declined. |
 | `item_started` | `phase` (`clean`), `id`, `name`, `bytes`, `done` (items finished before it), `total` | An item's removal begins. |
 | `item_removed` | `id`, `name`, `bytes`, `done`, `total` | It is gone. |
@@ -837,6 +839,7 @@ they don't apply (a count of `0` is printed).
 | `done`, `total` | int | Progress through a phase or a clean. |
 | `id`, `name` | string | The item, as in the scan. |
 | `bytes` | int64 | The item's size; for `clean_start`, the sum of the items' sizes. |
+| `counted_bytes` | int64 | What the `measure` phase counted so far, over all its items; it never goes down, and ends at the sum of the `bytes` of the `measured` events. While an item is read, bytes it shares with a clone or a hard link are not in it yet. |
 | `freed_bytes` | int64 | What the clean freed in all; only in `clean_end`. |
 | `removed`, `failed`, `skipped` | int | How many items went, how many could not, and how many were left alone (`skipped` counts `item_skipped` events, not the ids skipped before removal began). |
 | `stopped` | bool | *omitempty.* `true` when a signal stopped the clean. |

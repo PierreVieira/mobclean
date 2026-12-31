@@ -173,8 +173,9 @@ half deleted; `clean --json` then reports `stopped: true` and the items `not_rea
 (143 for SIGTERM). A second Ctrl-C stops at once.
 
 `--progress` makes `scan` and `clean` write what they are doing to stderr as it happens, one JSON
-object per line: each phase of the scan, each item measured, and each item removal started, removed or
-failed, with its size. An app reads it to show a live progress bar.
+object per line: each phase of the scan, each item measured (and, while a big one is read, how much
+was counted so far), and each item removal started, removed or failed, with its size. An app reads it
+to show a live progress bar.
 
 ### Sizes
 

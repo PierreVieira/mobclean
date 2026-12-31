@@ -279,7 +279,9 @@ struct FixtureScannerTests {
         let seen = Collector<ScanProgress>()
         let result = try await FixtureScanner(directory: Fixtures.url("measuring"))
             .clean(ids: ["wt-watch-page-drag-minimize"], options: ScanOptions(), stop: nil) { seen.add($0) }
-        #expect(seen.values.map(\.event) == ["phase_start", "phase_start"] + Array(repeating: "measured", count: 8) + ["item_started", "item_removed"])
+        #expect(seen.values.map(\.event) == ["phase_start", "phase_start", "measuring"] + Array(repeating: "measured", count: 4) + ["measuring"]
+            + Array(repeating: "measured", count: 4) + ["item_started", "item_removed"])
+        #expect(seen.values.compactMap(\.countedBytes) == seen.values.compactMap(\.countedBytes).sorted())
         #expect(result.removed.count == 1)
     }
 

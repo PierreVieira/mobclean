@@ -151,8 +151,8 @@ func TestRemovingIDECachesKeepsTheLocalHistory(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("%d items", len(items))
 	}
-	with := freedTogether(measureUsage(context.Background(), items[0].Path, ""))
-	without := freedTogether(measureUsage(context.Background(), items[0].Path, items[0].spare))
+	with := freedTogether(measureUsage(context.Background(), items[0].Path, "", nil))
+	without := freedTogether(measureUsage(context.Background(), items[0].Path, items[0].spare, nil))
 	if without >= with {
 		t.Errorf("the local history is counted: %d, %d", without, with)
 	}

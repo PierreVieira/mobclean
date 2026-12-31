@@ -78,6 +78,13 @@ public struct CleanProgress: Hashable, Sendable {
         case "clean_start":
             (check, isRemoving, removing, removingBytes) = (nil, true, e.total, e.bytes)
             return true
+        case "measuring":
+            // No item is done, but more of one was read. Like `measured`, it can come late:
+            // it must belong to this clean's measuring, and count further.
+            guard let check, check.phase == e.phase, check.total == e.total, (e.done ?? 0) >= (check.done ?? 0),
+                  (e.countedBytes ?? 0) > (check.countedBytes ?? 0) else { return false }
+            self.check = e
+            return true
         default: break
         }
         guard let id = e.id, let item = items.first(where: { $0.id == id }) else { return false }
@@ -140,7 +147,8 @@ public struct CleanProgress: Hashable, Sendable {
         default: kitString("Checking everything again")
         }
         if let done = check.done, let total = check.total {
-            return step + " · " + kitString("\(done) of \(total)")
+            let count = step + " · " + kitString("\(done) of \(total)")
+            return check.counted.map { count + " · " + $0 } ?? count
         }
         guard let repo = check.repo else { return step + "…" }
         return step + " · " + (repo as NSString).lastPathComponent
@@ -152,8 +160,19 @@ public struct CleanProgress: Hashable, Sendable {
     public var activityFraction: Double? {
         if isRemoving { return fraction }
         // Full would look like the end of the clean, and it only begins.
-        guard let measured = check?.fraction, measured < 1 else { return nil }
+        guard let measured = measuredFraction, measured < 1 else { return nil }
         return measured
+    }
+
+    /// How far the measuring is. By the bytes counted, of what the scan found, when mobclean
+    /// says them: one big item takes longer than many empty ones, and a count of items would
+    /// stand still for as long as it is read. Else by the items measured: when mobclean measures
+    /// only some of the items (a simulator's size is known, the re-check left one out), what the
+    /// scan found for all of them is more than it will count.
+    private var measuredFraction: Double? {
+        let measurable = items.count { !SidebarSection.isBranch($0.category) }
+        guard let counted = check?.countedBytes, check?.total == measurable, totalBytes > 0 else { return check?.fraction }
+        return min(1, Double(counted) / Double(totalBytes))
     }
 
     /// What there is to free: what the re-check let through, once it is known.

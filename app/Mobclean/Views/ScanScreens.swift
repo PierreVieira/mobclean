@@ -39,7 +39,10 @@ struct ScanningScreen: View {
                         s.step.title
                         Spacer()
                         if s.status == .running, let p = progress, let done = p.done, let total = p.total {
-                            Text("\(done) of \(total)").font(.caption).foregroundStyle(.secondary)
+                            // The bytes go up while one big item is measured and the count stands still.
+                            (Text("\(done) of \(total)") + Text(verbatim: p.counted.map { " · " + $0 } ?? ""))
+                                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                .accessibilityIdentifier("scanning.count")
                         }
                     }
                     .fontWeight(s.status == .running ? .semibold : .regular)

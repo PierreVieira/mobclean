@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/PierreVieira/mobclean/internal/gitx"
@@ -441,10 +442,14 @@ func Filter(items []*Item, match string) []*Item {
 	return out
 }
 
+// measuringEvery is how often a measuring event says what was counted so far.
+var measuringEvery = 250 * time.Millisecond
+
 // Measure fills in what removing each item alone frees, a few at a time.
 // Unlike du, blocks shared with an APFS clone outside the item do not count.
 // Items whose size is already known (simulators and runtimes, from simctl)
-// keep it, and branches take none. rep, when not nil, gets a measured event per item.
+// keep it, and branches take none. rep, when not nil, gets a measured event per
+// item and, while a big one is read, measuring events with what was counted so far.
 func Measure(items []*Item, rep *progress.Reporter) { MeasureUntil(context.Background(), items, rep) }
 
 // MeasureUntil is Measure that stops, leaving sizes unknown, once ctx is done.
@@ -458,8 +463,40 @@ func MeasureUntil(ctx context.Context, items []*Item, rep *progress.Reporter) {
 	}
 	end := rep.Phase(PhaseMeasure, "", progress.Int(len(todo)))
 	var wg sync.WaitGroup
+	// Why: mu makes done and counted go up in the order events are written.
 	var mu sync.Mutex
 	done := 0
+	var counted atomic.Int64
+	// said is the count the last event gave, under mu.
+	var said int64
+	emit := func(e progress.Event) {
+		said = counted.Load()
+		e.Phase, e.Done, e.Total = PhaseMeasure, progress.Int(done), progress.Int(len(todo))
+		e.CountedBytes = progress.Int64(said)
+		rep.Emit(e)
+	}
+	stop, ticking := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ticking)
+		if rep == nil {
+			return
+		}
+		t := time.NewTicker(measuringEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-t.C:
+				mu.Lock()
+				// Why: a measured event may have just said it.
+				if counted.Load() != said {
+					emit(progress.Event{Event: progress.Measuring})
+				}
+				mu.Unlock()
+			}
+		}
+	}()
 	sem := make(chan struct{}, 8)
 	for _, it := range todo {
 		wg.Add(1)
@@ -470,8 +507,10 @@ func MeasureUntil(ctx context.Context, items []*Item, rep *progress.Reporter) {
 			if ctx.Err() != nil {
 				return
 			}
-			u := measureUsage(ctx, it.Path, it.spare)
+			u := measureUsage(ctx, it.Path, it.spare, &counted)
 			it.Bytes = freedTogether(u)
+			// Why: a clone or hard link whose every copy is in the item only counts now.
+			counted.Add(max(0, it.Bytes-u.own))
 			if it.Verdict != Keep {
 				// Why: only items that may be removed are added up together.
 				it.usage = u
@@ -479,14 +518,14 @@ func MeasureUntil(ctx context.Context, items []*Item, rep *progress.Reporter) {
 			if rep == nil {
 				return
 			}
-			// Why: under the lock, so done counts up in the order events are written.
 			mu.Lock()
 			done++
-			rep.Emit(progress.Event{Event: progress.Measured, Phase: PhaseMeasure, ID: it.ID, Name: it.Name,
-				Bytes: progress.Int64(it.Bytes), Done: progress.Int(done), Total: progress.Int(len(todo))})
+			emit(progress.Event{Event: progress.Measured, ID: it.ID, Name: it.Name, Bytes: progress.Int64(it.Bytes)})
 			mu.Unlock()
 		}(it)
 	}
 	wg.Wait()
+	close(stop)
+	<-ticking
 	end(len(todo))
 }

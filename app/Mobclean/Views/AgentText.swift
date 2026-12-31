@@ -308,7 +308,7 @@ struct AgentChecking: View {
                 Text(verbatim: request.purpose == .clean ? appString("Checking \(request.ids.count) items…") : appString("Reading the history…")).fontWeight(.semibold)
                 Spacer()
                 if let p = request.checkProgress, let done = p.done, let total = p.total, total > 0 {
-                    Text(verbatim: appString("\(done) of \(total)")).foregroundStyle(.secondary).monospacedDigit()
+                    Text(verbatim: appString("\(done) of \(total)") + (p.counted.map { " · " + $0 } ?? "")).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
             Group {
