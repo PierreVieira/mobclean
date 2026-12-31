@@ -45,7 +45,7 @@ final class MainWindowTests: XCTestCase {
         defer { app.terminate() }
         el(app, "overview.clean").waitToAppear(timeout: 60).click()
         el(app, "sheet.remove").waitToAppear().click()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value MATCHES 'Measuring sizes · [0-9]+ of 8'")).firstMatch
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value MATCHES 'Measuring sizes · [0-9]+ of 8 · [0-9].+'")).firstMatch
             .waitForExistence(timeout: 30))
         el(app, "sheet.done").waitToAppear(timeout: 60)
     }
@@ -174,6 +174,20 @@ final class MainWindowTests: XCTestCase {
         let fewer = app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", "Remove 7 items?", "Remove 7 items?")).firstMatch
         fewer.waitToAppear(timeout: 30)
         XCTAssertFalse(app.shows("Remove 8 items?"))
+    }
+
+    /// One big item is measured for long with no item done: the step says the bytes counted so far.
+    @MainActor
+    func testScanningSaysHowMuchWasMeasured() {
+        let app = AppHarness.launch(fixture: "standard", delayMs: 1500)
+        defer { app.terminate() }
+        el(app, "main.scanning").waitToAppear()
+        let count = el(app, "scanning.count")
+        let measured = NSPredicate(format: "value MATCHES %@ OR label MATCHES %@", "1[34] of 20 · [0-9.]+ GB", "1[34] of 20 · [0-9.]+ GB")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: measured, object: count)], timeout: 60), .completed,
+                       "the measuring step doesn't say the bytes counted:\n\(app.debugDescription)")
+        el(app, "scanning.cancel").click()
+        XCTAssertTrue(el(app, "main.scanning").waitForNonExistence(timeout: 5))
     }
 
     @MainActor

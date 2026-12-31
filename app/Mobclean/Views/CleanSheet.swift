@@ -156,7 +156,7 @@ private struct Progress: View {
 }
 
 /// The bar of a running clean and what is being run. The bar moves on its own while
-/// mobclean reads everything again, fills as it measures, and starts over to remove.
+/// mobclean reads everything again, fills with the bytes it measures, and starts over to remove.
 struct CleanActivity: View {
     let progress: CleanProgress
     /// Off where the screen itself says what is being removed.

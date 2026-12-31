@@ -307,8 +307,9 @@ struct AgentChecking: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: request.purpose == .clean ? appString("Checking \(request.ids.count) items…") : appString("Reading the history…")).fontWeight(.semibold)
                 Spacer()
-                if let p = request.checkProgress, let done = p.done, let total = p.total, total > 0 {
-                    Text(verbatim: appString("\(done) of \(total)")).foregroundStyle(.secondary).monospacedDigit()
+                if let p = request.checkProgress, (p.total ?? 0) > 0, let line = p.countLine {
+                    Text(verbatim: line).foregroundStyle(.secondary).monospacedDigit()
+                        .accessibilityIdentifier("agent.checking.count")
                 }
             }
             Group {

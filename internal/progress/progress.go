@@ -31,6 +31,12 @@ type Event struct {
 	Name string `json:"name,omitempty"`
 	// Bytes is an item's size, or what a clean will free in all (clean_start).
 	Bytes *int64 `json:"bytes,omitempty"`
+	// KnownBytes is what the items the measure phase leaves out hold, their size
+	// being known already (its phase_start).
+	KnownBytes *int64 `json:"known_bytes,omitempty"`
+	// CountedBytes is what the measure phase counted so far, over all its items
+	// (measuring, measured): it ends at the sum of their sizes.
+	CountedBytes *int64 `json:"counted_bytes,omitempty"`
 	// FreedBytes is what the clean freed in all, clones counted once; only in clean_end.
 	FreedBytes *int64 `json:"freed_bytes,omitempty"`
 	// Removed, Failed and Skipped count a clean's results (clean_end; Skipped
@@ -50,6 +56,7 @@ type Event struct {
 const (
 	PhaseStart  = "phase_start"
 	PhaseEnd    = "phase_end"
+	Measuring   = "measuring"
 	Measured    = "measured"
 	CleanStart  = "clean_start"
 	ItemStarted = "item_started"
@@ -60,7 +67,7 @@ const (
 )
 
 // Kinds lists every kind, for the contract test and the docs.
-var Kinds = []string{PhaseStart, PhaseEnd, Measured, CleanStart, ItemStarted, ItemRemoved, ItemFailed, ItemSkipped, CleanEnd}
+var Kinds = []string{PhaseStart, PhaseEnd, Measuring, Measured, CleanStart, ItemStarted, ItemRemoved, ItemFailed, ItemSkipped, CleanEnd}
 
 // Reporter writes events. A nil Reporter writes nothing, so callers need no check.
 type Reporter struct {
@@ -109,14 +116,21 @@ func (r *Reporter) Emit(e Event) {
 // phase_end with how many items it found. total, when not nil, is how many
 // steps the phase will take.
 func (r *Reporter) Phase(phase, repo string, total *int) func(items int) {
+	return r.PhaseOf(Event{Phase: phase, Repo: repo, Total: total})
+}
+
+// PhaseOf is Phase for a phase_start that says more: start has its phase and
+// whatever else it carries.
+func (r *Reporter) PhaseOf(start Event) func(items int) {
 	if r == nil {
 		return func(int) {}
 	}
-	start := r.now()
-	r.Emit(Event{Event: PhaseStart, Phase: phase, Repo: repo, Total: total})
+	began := r.now()
+	start.Event = PhaseStart
+	r.Emit(start)
 	return func(items int) {
-		ms := r.now().Sub(start).Milliseconds()
-		r.Emit(Event{Event: PhaseEnd, Phase: phase, Repo: repo, Items: &items, ElapsedMS: &ms})
+		ms := r.now().Sub(began).Milliseconds()
+		r.Emit(Event{Event: PhaseEnd, Phase: start.Phase, Repo: start.Repo, Items: &items, ElapsedMS: &ms})
 	}
 }
 

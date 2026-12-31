@@ -2,8 +2,10 @@ package scan
 
 import (
 	"context"
-	"io/fs"
+	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"syscall"
 )
 
@@ -42,6 +44,7 @@ type groupKey struct {
 type usage struct {
 	plain  int64 // files that share nothing, and the bytes no clone holds
 	groups map[groupKey]*cloneGroup
+	own    int64 // what the files are sure to free, each alone: what a walk counted so far
 }
 
 func newUsage() *usage { return &usage{groups: map[groupKey]*cloneGroup{}} }
@@ -58,6 +61,7 @@ func (u *usage) join(k groupKey, refcnt uint32, alloc, priv int64) {
 
 // add counts a file once per path: the walk calls it for each hard link.
 func (u *usage) add(f fileUsage) {
+	u.own += f.own()
 	switch {
 	case f.nlink > 1:
 		u.join(groupKey{dev: f.dev, id: f.ino, link: true}, f.nlink, f.alloc, 0)
@@ -103,37 +107,142 @@ func freedTogether(sets ...*usage) int64 {
 	return total
 }
 
-// measureUsage walks a folder (or file) without following links, until ctx is
-// done. spare, when not "", is a folder of root left out of the count.
-func measureUsage(ctx context.Context, root, spare string) *usage {
-	u := newUsage()
-	skip := ""
-	if spare != "" {
-		skip = filepath.Join(root, spare)
+// own is what removing the file alone is sure to free: nothing of a hard link,
+// and of a clone only the bytes no other file holds.
+func (f fileUsage) own() int64 {
+	switch {
+	case f.nlink > 1:
+		return 0
+	case !f.cloneInfo || !f.mayShare:
+		return f.alloc
 	}
-	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if ctx.Err() != nil {
-			return fs.SkipAll
+	return f.priv
+}
+
+// walkSlots bounds the folders read at once beyond one per item, over every
+// item being measured: a folder not read lately costs a disk read, and an SSD
+// answers several at once.
+var walkSlots = make(chan struct{}, 16)
+
+// walker measures one item, several of its folders at once.
+type walker struct {
+	ctx  context.Context
+	skip string
+	// counted, when not nil, grows by own() of each file as it is read.
+	counted *atomic.Int64
+	wg      sync.WaitGroup
+	mu      sync.Mutex
+	u       *usage
+}
+
+// measureUsage walks a folder (or file) without following links, until ctx is
+// done. spare, when not "", is a folder of root left out of the count. counted,
+// when not nil, grows as files are read, by what each is sure to free.
+func measureUsage(ctx context.Context, root, spare string, counted *atomic.Int64) *usage {
+	w := &walker{ctx: ctx, counted: counted, u: newUsage()}
+	if spare != "" {
+		w.skip = filepath.Join(root, spare)
+	}
+	if ctx.Err() != nil {
+		return w.u
+	}
+	f, isDir, ok := readUsage(root)
+	if !ok {
+		return w.u
+	}
+	w.add([]fileUsage{f})
+	if isDir {
+		w.dir(root)
+		w.wg.Wait()
+	}
+	return w.u
+}
+
+// readUsage reads what one file or folder holds, and whether it is a folder.
+func readUsage(path string) (f fileUsage, isDir, ok bool) {
+	var st syscall.Stat_t
+	if syscall.Lstat(path, &st) != nil {
+		return fileUsage{}, false, false
+	}
+	f = fileUsage{alloc: int64(st.Blocks) * 512, dev: uint64(st.Dev), ino: uint64(st.Ino)}
+	kind := st.Mode & syscall.S_IFMT
+	isDir = kind == syscall.S_IFDIR
+	if !isDir && st.Nlink > 1 {
+		f.nlink = uint32(st.Nlink)
+	}
+	if kind == syscall.S_IFREG {
+		readCloneInfo(path, &f)
+	}
+	return f, isDir, true
+}
+
+func (w *walker) add(files []fileUsage) {
+	w.mu.Lock()
+	before := w.u.own
+	for _, f := range files {
+		w.u.add(f)
+	}
+	own := w.u.own - before
+	w.mu.Unlock()
+	if w.counted != nil {
+		w.counted.Add(own)
+	}
+}
+
+// walkBatch is how many files of one folder are read before they are counted:
+// a folder of half a million files says how far it is as it goes.
+const walkBatch = 1024
+
+// dir counts what is in a folder. A folder that can't be read whole counts
+// for what could be read of it.
+func (w *walker) dir(path string) {
+	entries := readDir(path)
+	files := make([]fileUsage, 0, min(len(entries), walkBatch))
+	var sub []string
+	for _, d := range entries {
+		if w.ctx.Err() != nil {
+			return
 		}
-		if err != nil {
-			return nil
+		p := filepath.Join(path, d.Name())
+		if d.IsDir() && p == w.skip {
+			continue
 		}
-		if d.IsDir() && path == skip {
-			return fs.SkipDir
+		if f, _, ok := readUsage(p); ok {
+			files = append(files, f)
 		}
-		var st syscall.Stat_t
-		if syscall.Lstat(path, &st) != nil {
-			return nil
+		if d.IsDir() {
+			sub = append(sub, p)
 		}
-		f := fileUsage{alloc: int64(st.Blocks) * 512, dev: uint64(st.Dev), ino: uint64(st.Ino)}
-		if !d.IsDir() && st.Nlink > 1 {
-			f.nlink = uint32(st.Nlink)
+		if len(files) == walkBatch {
+			w.add(files)
+			files = files[:0]
 		}
-		if d.Type().IsRegular() {
-			readCloneInfo(path, &f)
+	}
+	w.add(files)
+	for _, p := range sub {
+		select {
+		case walkSlots <- struct{}{}:
+			w.wg.Add(1)
+			go func() {
+				defer w.wg.Done()
+				defer func() { <-walkSlots }()
+				w.dir(p)
+			}()
+		default:
+			// Why: no slot is free, so this goroutine goes on with it itself.
+			w.dir(p)
 		}
-		u.add(f)
+	}
+}
+
+// readDir lists a folder, in the order the disk gives: os.ReadDir would sort
+// the names, and the count needs no order. What could be read is returned.
+func readDir(path string) []os.DirEntry {
+	f, err := os.Open(path)
+	if err != nil {
 		return nil
-	})
-	return u
+	}
+	defer f.Close()
+	entries, _ := f.ReadDir(-1)
+	return entries
 }

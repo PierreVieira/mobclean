@@ -65,7 +65,7 @@ public struct ScanOptions: Hashable, Sendable {
 
 /// One `--progress` event of the CLI: a line of NDJSON on standard error.
 public struct ScanProgress: Hashable, Sendable, Decodable {
-    /// `phase_start`, `phase_end`, `measured`, `clean_start`, `item_started`,
+    /// `phase_start`, `phase_end`, `measuring`, `measured`, `clean_start`, `item_started`,
     /// `item_removed`, `item_failed`, `item_skipped` or `clean_end`.
     public var event: String
     /// The step, such as `fetch`, `simulators` or `measure`.
@@ -78,12 +78,16 @@ public struct ScanProgress: Hashable, Sendable, Decodable {
     public var id: String?
     public var name: String?
     public var bytes: Int64?
+    /// What the items the measure phase leaves out hold: their size is known. In its `phase_start`.
+    public var knownBytes: Int64?
+    /// What the measure phase counted so far, over all its items.
+    public var countedBytes: Int64?
     public var error: String?
     public var freedBytes: Int64?
 
     public init(event: String = "phase_start", phase: String, repo: String? = nil, done: Int? = nil, total: Int? = nil,
-                items: Int? = nil, id: String? = nil, name: String? = nil, bytes: Int64? = nil, error: String? = nil,
-                freedBytes: Int64? = nil) {
+                items: Int? = nil, id: String? = nil, name: String? = nil, bytes: Int64? = nil, countedBytes: Int64? = nil,
+                knownBytes: Int64? = nil, error: String? = nil, freedBytes: Int64? = nil) {
         self.event = event
         self.phase = phase
         self.repo = repo
@@ -93,12 +97,16 @@ public struct ScanProgress: Hashable, Sendable, Decodable {
         self.id = id
         self.name = name
         self.bytes = bytes
+        self.countedBytes = countedBytes
+        self.knownBytes = knownBytes
         self.error = error
         self.freedBytes = freedBytes
     }
 
     enum CodingKeys: String, CodingKey {
         case event, phase, repo, done, total, items, id, name, bytes, error
+        case countedBytes = "counted_bytes"
+        case knownBytes = "known_bytes"
         case freedBytes = "freed_bytes"
     }
 
@@ -113,6 +121,8 @@ public struct ScanProgress: Hashable, Sendable, Decodable {
         id = try c.decodeIfPresent(String.self, forKey: .id)
         name = try c.decodeIfPresent(String.self, forKey: .name)
         bytes = try c.decodeIfPresent(Int64.self, forKey: .bytes)
+        countedBytes = try c.decodeIfPresent(Int64.self, forKey: .countedBytes)
+        knownBytes = try c.decodeIfPresent(Int64.self, forKey: .knownBytes)
         error = try c.decodeIfPresent(String.self, forKey: .error)
         freedBytes = try c.decodeIfPresent(Int64.self, forKey: .freedBytes)
     }
@@ -120,6 +130,36 @@ public struct ScanProgress: Hashable, Sendable, Decodable {
     /// The step of the scanning screen and the sidebar section of this event's phase.
     public var step: ScanStep? { ScanPhase.step(of: phase) }
     public var section: SidebarSection? { ScanPhase.section(of: phase) }
+
+    /// What was measured so far, in words: it goes up while one big item is read and
+    /// `done` stands still. Nil before anything was counted.
+    public var counted: String? {
+        guard let countedBytes, countedBytes > 0 else { return nil }
+        return ByteFormat.string(countedBytes)
+    }
+
+    /// How far a phase that counts is, in words: "5 of 12", with what was counted so far when
+    /// the measuring says it, "5 of 12 · 7.3 GB". Nil for a phase that counts nothing.
+    public var countLine: String? {
+        guard let done, let total else { return nil }
+        let count = kitString("\(done) of \(total)")
+        return counted.map { count + " · " + $0 } ?? count
+    }
+
+    /// Whether this event of the measuring says more than `shown`, an event of the same
+    /// measuring: more items done, or as many and more bytes counted.
+    func countsFurther(than shown: ScanProgress) -> Bool {
+        guard phase == shown.phase, total == shown.total else { return false }
+        let (now, before) = (done ?? 0, shown.done ?? 0)
+        return now > before || (now == before && (countedBytes ?? 0) > (shown.countedBytes ?? 0))
+    }
+
+    /// A late event of the measuring that `shown` is already past. Each event hops to the main
+    /// actor on its own, so one can come after a later one: showing it would take the count back.
+    func isBehind(_ shown: ScanProgress?) -> Bool {
+        guard let shown, event == "measuring" || event == "measured", phase == shown.phase, total == shown.total else { return false }
+        return !countsFurther(than: shown)
+    }
 
     /// 0…1, or nil when the total is unknown.
     public var fraction: Double? {

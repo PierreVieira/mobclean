@@ -220,7 +220,7 @@ public final class AgentRequests {
     private func check(_ id: String, _ opts: ScanOptions) async {
         do {
             let scanned = try await scanner.scan(options: opts) { [weak self] p in
-                Task { @MainActor in self?.change(id) { if $0.state == .checking { $0.checkProgress = p } } }
+                Task { @MainActor in self?.change(id) { if $0.state == .checking, !p.isBehind($0.checkProgress) { $0.checkProgress = p } } }
             }
             guard !Task.isCancelled else { return }
             let report = AppModel.applyingChoices(scanned, tieDevicesToTasks: preferences.tieDevicesToTasks, gitHub: preferences.gitHub)
