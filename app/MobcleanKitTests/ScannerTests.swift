@@ -271,7 +271,8 @@ struct FixtureScannerTests {
         let scanner = FixtureScanner(directory: Fixtures.url("standard"), stepDelay: .milliseconds(1))
         let seen = Collector<ScanProgress>()
         let report = try await scanner.scan(options: ScanOptions()) { seen.add($0) }
-        #expect(seen.values.count == 10)
+        #expect(seen.values.count == 11)
+        #expect(seen.values.compactMap(\.countedBytes) == [9_400_000_000, 30_700_000_000])
         #expect(report.items.count == 21)
     }
 

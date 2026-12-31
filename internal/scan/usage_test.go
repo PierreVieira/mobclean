@@ -141,7 +141,10 @@ func TestMeasureUsageReadsEveryFolder(t *testing.T) {
 	}
 	want := newUsage()
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if f, ok := readUsage(path, d.IsDir(), d.Type().IsRegular()); err == nil && ok {
+		if f, isDir, ok := readUsage(path); err == nil && ok {
+			if isDir != d.IsDir() {
+				t.Fatalf("%s: read as a folder: %v", path, isDir)
+			}
 			want.add(f)
 		}
 		return nil
@@ -173,9 +176,6 @@ func TestMeasureUsageReadsEveryFolder(t *testing.T) {
 // TestMeasureSaysWhatItCounted: while a big item is read no item is done, so
 // measuring events say how much was counted so far.
 func TestMeasureSaysWhatItCounted(t *testing.T) {
-	every := measuringEvery
-	measuringEvery = 20 * time.Microsecond
-	t.Cleanup(func() { measuringEvery = every })
 	dir := t.TempDir()
 	big, small := filepath.Join(dir, "big"), filepath.Join(dir, "small")
 	tree(t, big, 40, 100)
@@ -183,10 +183,14 @@ func TestMeasureSaysWhatItCounted(t *testing.T) {
 	items := []*Item{{ID: "big", Path: big, Verdict: Remove}, {ID: "small", Path: small, Verdict: Remove},
 		{ID: "sim", Bytes: 7}, {ID: "branch", Category: CatBranch, Path: dir}}
 	var events []progress.Event
-	Measure(items, progress.NewFunc(func(e progress.Event) { events = append(events, e) }))
+	measure(t.Context(), items, progress.NewFunc(func(e progress.Event) { events = append(events, e) }), 20*time.Microsecond)
 
 	if len(events) < 4 || events[0].Event != progress.PhaseStart || events[len(events)-1].Event != progress.PhaseEnd {
 		t.Fatalf("got %d events, want the phase's start, its items and its end", len(events))
+	}
+	// The simulator's size is known: it is not measured, and the start says what it holds.
+	if s := events[0]; s.Total == nil || *s.Total != 2 || s.KnownBytes == nil || *s.KnownBytes != 7 {
+		t.Fatalf("the phase starts with %+v, want 2 items to measure and 7 bytes known", s)
 	}
 	measuring, done, counted := 0, 0, int64(0)
 	for _, e := range events[1 : len(events)-1] {
@@ -223,5 +227,39 @@ func TestMeasureSaysWhatItCounted(t *testing.T) {
 	Measure(again, nil)
 	if again[0].Bytes != items[0].Bytes {
 		t.Fatalf("measured %d bytes without a reporter, %d with one", again[0].Bytes, items[0].Bytes)
+	}
+}
+
+// TestMeasureUsageCountsAFlatFolderAsItGoes: a folder of very many files is
+// counted in batches, not once all of it was read.
+func TestMeasureUsageCountsAFlatFolderAsItGoes(t *testing.T) {
+	dir := t.TempDir()
+	n := 2*walkBatch + 10
+	for i := range n {
+		writeFile(t, filepath.Join(dir, fmt.Sprintf("f%d", i)), "x")
+	}
+	w := &walker{ctx: t.Context(), u: newUsage()}
+	seen := 0
+	for _, d := range readDir(dir) {
+		if d.IsDir() {
+			t.Fatalf("%s is no file", d.Name())
+		}
+		seen++
+	}
+	if seen != n {
+		t.Fatalf("listed %d files, wrote %d", seen, n)
+	}
+	var counted atomic.Int64
+	w.counted = &counted
+	w.dir(dir)
+	w.wg.Wait()
+	if int(counted.Load()) != int(w.u.own) || w.u.own == 0 {
+		t.Fatalf("counted %d, the files hold %d", counted.Load(), w.u.own)
+	}
+	if got := freedTogether(measureUsage(t.Context(), dir, "", nil)); got < w.u.own {
+		t.Fatalf("the folder holds %d bytes, its files alone %d", got, w.u.own)
+	}
+	if readDir(filepath.Join(dir, "gone")) != nil {
+		t.Fatal("a folder that is gone lists entries")
 	}
 }

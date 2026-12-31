@@ -443,7 +443,7 @@ func Filter(items []*Item, match string) []*Item {
 }
 
 // measuringEvery is how often a measuring event says what was counted so far.
-var measuringEvery = 250 * time.Millisecond
+const measuringEvery = 250 * time.Millisecond
 
 // Measure fills in what removing each item alone frees, a few at a time.
 // Unlike du, blocks shared with an APFS clone outside the item do not count.
@@ -454,14 +454,21 @@ func Measure(items []*Item, rep *progress.Reporter) { MeasureUntil(context.Backg
 
 // MeasureUntil is Measure that stops, leaving sizes unknown, once ctx is done.
 func MeasureUntil(ctx context.Context, items []*Item, rep *progress.Reporter) {
+	measure(ctx, items, rep, measuringEvery)
+}
+
+// measure is MeasureUntil with how often it says what was counted so far.
+func measure(ctx context.Context, items []*Item, rep *progress.Reporter, every time.Duration) {
 	var todo []*Item
+	var known int64
 	for _, it := range items {
 		// Why: a branch's path is its whole repository.
 		if it.Bytes == 0 && it.Category != CatBranch {
 			todo = append(todo, it)
 		}
+		known += it.Bytes
 	}
-	end := rep.Phase(PhaseMeasure, "", progress.Int(len(todo)))
+	end := rep.PhaseOf(progress.Event{Phase: PhaseMeasure, Total: progress.Int(len(todo)), KnownBytes: progress.Int64(known)})
 	var wg sync.WaitGroup
 	// Why: mu makes done and counted go up in the order events are written.
 	var mu sync.Mutex
@@ -481,7 +488,7 @@ func MeasureUntil(ctx context.Context, items []*Item, rep *progress.Reporter) {
 		if rep == nil {
 			return
 		}
-		t := time.NewTicker(measuringEvery)
+		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
 			select {

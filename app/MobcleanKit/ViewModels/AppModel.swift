@@ -201,6 +201,7 @@ public final class AppModel {
 
     func receive(_ p: ScanProgress, generation: Int) {
         guard isScanning, generation == scanGeneration else { return }
+        if case .scanning(let shown) = scanState, p.isBehind(shown) { return }
         scanState = .scanning(p)
         if let s = p.section, !scanSectionsReached.contains(s) { scanSectionsReached.append(s) }
         if let step = p.step, let i = ScanStep.allCases.firstIndex(of: step), i > scanStepIndex { scanStepIndex = i }

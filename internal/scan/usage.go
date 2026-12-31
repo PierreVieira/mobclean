@@ -143,34 +143,37 @@ func measureUsage(ctx context.Context, root, spare string, counted *atomic.Int64
 	if spare != "" {
 		w.skip = filepath.Join(root, spare)
 	}
-	info, err := os.Lstat(root)
-	if err != nil || ctx.Err() != nil {
+	if ctx.Err() != nil {
 		return w.u
 	}
-	if f, ok := readUsage(root, info.IsDir(), info.Mode().IsRegular()); ok {
-		w.add([]fileUsage{f})
+	f, isDir, ok := readUsage(root)
+	if !ok {
+		return w.u
 	}
-	if info.IsDir() {
+	w.add([]fileUsage{f})
+	if isDir {
 		w.dir(root)
 		w.wg.Wait()
 	}
 	return w.u
 }
 
-// readUsage reads what one file or folder holds.
-func readUsage(path string, dir, regular bool) (fileUsage, bool) {
+// readUsage reads what one file or folder holds, and whether it is a folder.
+func readUsage(path string) (f fileUsage, isDir, ok bool) {
 	var st syscall.Stat_t
 	if syscall.Lstat(path, &st) != nil {
-		return fileUsage{}, false
+		return fileUsage{}, false, false
 	}
-	f := fileUsage{alloc: int64(st.Blocks) * 512, dev: uint64(st.Dev), ino: uint64(st.Ino)}
-	if !dir && st.Nlink > 1 {
+	f = fileUsage{alloc: int64(st.Blocks) * 512, dev: uint64(st.Dev), ino: uint64(st.Ino)}
+	kind := st.Mode & syscall.S_IFMT
+	isDir = kind == syscall.S_IFDIR
+	if !isDir && st.Nlink > 1 {
 		f.nlink = uint32(st.Nlink)
 	}
-	if regular {
+	if kind == syscall.S_IFREG {
 		readCloneInfo(path, &f)
 	}
-	return f, true
+	return f, isDir, true
 }
 
 func (w *walker) add(files []fileUsage) {
@@ -186,11 +189,15 @@ func (w *walker) add(files []fileUsage) {
 	}
 }
 
+// walkBatch is how many files of one folder are read before they are counted:
+// a folder of half a million files says how far it is as it goes.
+const walkBatch = 1024
+
 // dir counts what is in a folder. A folder that can't be read whole counts
 // for what could be read of it.
 func (w *walker) dir(path string) {
-	entries, _ := os.ReadDir(path)
-	files := make([]fileUsage, 0, len(entries))
+	entries := readDir(path)
+	files := make([]fileUsage, 0, min(len(entries), walkBatch))
 	var sub []string
 	for _, d := range entries {
 		if w.ctx.Err() != nil {
@@ -200,11 +207,15 @@ func (w *walker) dir(path string) {
 		if d.IsDir() && p == w.skip {
 			continue
 		}
-		if f, ok := readUsage(p, d.IsDir(), d.Type().IsRegular()); ok {
+		if f, _, ok := readUsage(p); ok {
 			files = append(files, f)
 		}
 		if d.IsDir() {
 			sub = append(sub, p)
+		}
+		if len(files) == walkBatch {
+			w.add(files)
+			files = files[:0]
 		}
 	}
 	w.add(files)
@@ -222,4 +233,16 @@ func (w *walker) dir(path string) {
 			w.dir(p)
 		}
 	}
+}
+
+// readDir lists a folder, in the order the disk gives: os.ReadDir would sort
+// the names, and the count needs no order. What could be read is returned.
+func readDir(path string) []os.DirEntry {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	entries, _ := f.ReadDir(-1)
+	return entries
 }

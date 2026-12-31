@@ -143,15 +143,23 @@ struct SummaryTests {
         let late = p.receive(ScanProgress(event: "measuring", phase: "measure", done: 2, total: 2, countedBytes: 13 * gb))
         #expect(!late && p.activity == "Removing…" && p.activityFraction == 0)
 
-        // A simulator's size is known, so only the worktree is measured: by the bytes, the bar
-        // would stop at a tenth. It goes by the items, and the line still says the bytes.
+        // A simulator's size is known, so only the worktrees are measured, and mobclean says what
+        // it leaves out: the bytes are counted against the rest, not against all the scan found.
         let mixed = [Item(id: "sim", category: "iOS simulators", name: "sim", path: "", bytes: 9 * gb, verdict: .remove, reason: ""),
                      Item(id: "wt", category: "Git worktrees", name: "wt", path: "", bytes: gb, verdict: .remove, reason: ""),
                      Item(id: "other", category: "Git worktrees", name: "other", path: "", bytes: gb, verdict: .remove, reason: "")]
         var some = CleanProgress(items: mixed)
-        _ = some.receive(ScanProgress(phase: "measure", total: 2))
-        _ = some.receive(ScanProgress(event: "measured", phase: "measure", done: 1, total: 2, id: "wt", bytes: gb, countedBytes: gb))
-        #expect(some.activityFraction == 0.5 && some.activity == "Measuring sizes · 1 of 2 · " + ByteFormat.string(gb))
+        let start = try JSONDecoder().decode(ScanProgress.self, from: Data(#"{"event":"phase_start","phase":"measure","total":2,"known_bytes":9000000000}"#.utf8))
+        #expect(start.knownBytes == 9 * gb)
+        _ = some.receive(start)
+        _ = some.receive(ScanProgress(event: "measuring", phase: "measure", done: 0, total: 2, countedBytes: gb))
+        #expect(some.activityFraction == 0.5 && some.activity == "Measuring sizes · 0 of 2 · " + ByteFormat.string(gb))
+        // The worktrees grew since the scan: with one still being read the bar stops just short
+        // of full, and doesn't start moving on its own halfway.
+        _ = some.receive(ScanProgress(event: "measured", phase: "measure", done: 1, total: 2, id: "wt", bytes: 3 * gb, countedBytes: 3 * gb))
+        #expect(some.activityFraction == 0.99)
+        _ = some.receive(ScanProgress(event: "measured", phase: "measure", done: 2, total: 2, id: "other", bytes: gb, countedBytes: 4 * gb))
+        #expect(some.activityFraction == nil)
         // A branch is never measured: it doesn't count as one left out.
         let branch = Item(id: "b", category: "Git branches", name: "b", path: "", bytes: 0, verdict: .remove, reason: "")
         var withBranch = CleanProgress(items: [items[0], branch])
@@ -163,6 +171,30 @@ struct SummaryTests {
         _ = none.receive(ScanProgress(phase: "measure", total: 1))
         _ = none.receive(ScanProgress(event: "measuring", phase: "measure", done: 0, total: 1, countedBytes: 5))
         #expect(none.activityFraction == 0)
+    }
+
+    /// Every screen that shows the measuring words it the same way, and none goes back for a late event.
+    @Test func aCountIsWordedOnceAndNeverGoesBack() {
+        #expect(ScanProgress(phase: "fetch", repo: "/r").countLine == nil)
+        #expect(ScanProgress(phase: "measure", done: 3, total: 9).countLine == "3 of 9")
+        #expect(ScanProgress(phase: "measure", done: 3, total: 9, countedBytes: 0).countLine == "3 of 9")
+        #expect(ScanProgress(phase: "measure", done: 3, total: 9, countedBytes: 5_000_000_000).countLine == "3 of 9 · " + ByteFormat.string(5_000_000_000))
+
+        let shown = ScanProgress(event: "measured", phase: "measure", done: 4, total: 9, id: "a", countedBytes: 6_000)
+        func measuring(_ done: Int, _ counted: Int64, total: Int = 9) -> ScanProgress {
+            ScanProgress(event: "measuring", phase: "measure", done: done, total: total, countedBytes: counted)
+        }
+        // Fewer items, fewer bytes, or the same again: behind.
+        #expect(measuring(3, 5_000).isBehind(shown) && measuring(4, 5_000).isBehind(shown) && measuring(4, 6_000).isBehind(shown))
+        #expect(measuring(3, 9_000).isBehind(shown))
+        // More bytes, or more items: not behind.
+        #expect(!measuring(4, 7_000).isBehind(shown) && !measuring(5, 6_000).isBehind(shown))
+        #expect(!ScanProgress(event: "measured", phase: "measure", done: 5, total: 9, id: "b", countedBytes: 6_000).isBehind(shown))
+        // Nothing shown yet, another measuring, or an event that counts nothing: never behind.
+        #expect(!measuring(0, 1).isBehind(nil) && !measuring(0, 1, total: 2).isBehind(shown))
+        #expect(!measuring(0, 1).isBehind(ScanProgress(phase: "measure", total: 9)))
+        #expect(!ScanProgress(phase: "measure", total: 9).isBehind(shown) && !ScanProgress(event: "phase_end", phase: "measure").isBehind(shown))
+        #expect(!measuring(0, 1).isBehind(ScanProgress(phase: "toolchain")))
     }
 
     /// What a running clean says, from the CLI's events.

@@ -800,7 +800,7 @@ Read stderr while the command runs, not after stdout ends: a reader that leaves 
 the pipe and stall mobclean. A reader that closes stderr only ends the events; the command goes on.
 
 ```json
-{"event":"phase_start","time":"2026-12-17T21:46:11Z","phase":"measure","total":5}
+{"event":"phase_start","time":"2026-12-17T21:46:11Z","phase":"measure","total":5,"known_bytes":0}
 {"event":"measuring","time":"2026-12-17T21:46:11Z","phase":"measure","done":0,"total":5,"counted_bytes":2048}
 {"event":"measured","time":"2026-12-17T21:46:11Z","phase":"measure","done":1,"total":5,"counted_bytes":4096,"id":"bde035a4a6f8","name":"two","bytes":4096}
 {"event":"phase_end","time":"2026-12-17T21:46:11Z","phase":"measure","items":5,"elapsed_ms":280}
@@ -817,7 +817,7 @@ they don't apply (a count of `0` is printed).
 
 | `event` | Fields | When |
 | --- | --- | --- |
-| `phase_start` | `phase`, `repo` (per-repository phases), `total` (`measure`: items to measure) | A step begins. |
+| `phase_start` | `phase`, `repo` (per-repository phases), `total` (`measure`: items to measure), `known_bytes` (`measure`) | A step begins. |
 | `phase_end` | `phase`, `repo`, `items` (items the step found, before `--match` and `--id` narrow them; for `measure`, items measured; for `history`, all items), `elapsed_ms` | The step ended. |
 | `measuring` | `phase` (`measure`), `done`, `total`, `counted_bytes` | Items are being measured and more was counted: at most four a second, and none while the count stands still. A big item takes long with no `measured` event, and this one shows that the command is at work. |
 | `measured` | `phase` (`measure`), `id`, `name`, `bytes`, `done`, `total`, `counted_bytes` | One item's size is known (`done` counts up). |
@@ -839,6 +839,7 @@ they don't apply (a count of `0` is printed).
 | `done`, `total` | int | Progress through a phase or a clean. |
 | `id`, `name` | string | The item, as in the scan. |
 | `bytes` | int64 | The item's size; for `clean_start`, the sum of the items' sizes. |
+| `known_bytes` | int64 | Only in the `phase_start` of `measure`: what the items it does not measure hold, their size being known already (simulators and runtimes). An app that knows what the items held at the last scan expects `counted_bytes` to end near that sum less `known_bytes`. |
 | `counted_bytes` | int64 | What the `measure` phase counted so far, over all its items; it never goes down, and ends at the sum of the `bytes` of the `measured` events. While an item is read, bytes it shares with a clone or a hard link are not in it yet. |
 | `freed_bytes` | int64 | What the clean freed in all; only in `clean_end`. |
 | `removed`, `failed`, `skipped` | int | How many items went, how many could not, and how many were left alone (`skipped` counts `item_skipped` events, not the ids skipped before removal began). |

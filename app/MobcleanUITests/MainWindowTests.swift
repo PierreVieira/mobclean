@@ -176,6 +176,20 @@ final class MainWindowTests: XCTestCase {
         XCTAssertFalse(app.shows("Remove 8 items?"))
     }
 
+    /// One big item is measured for long with no item done: the step says the bytes counted so far.
+    @MainActor
+    func testScanningSaysHowMuchWasMeasured() {
+        let app = AppHarness.launch(fixture: "standard", delayMs: 1500)
+        defer { app.terminate() }
+        el(app, "main.scanning").waitToAppear()
+        let count = el(app, "scanning.count")
+        let measured = NSPredicate(format: "value MATCHES %@ OR label MATCHES %@", "1[34] of 20 · [0-9.]+ GB", "1[34] of 20 · [0-9.]+ GB")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: measured, object: count)], timeout: 60), .completed,
+                       "the measuring step doesn't say the bytes counted:\n\(app.debugDescription)")
+        el(app, "scanning.cancel").click()
+        XCTAssertTrue(el(app, "main.scanning").waitForNonExistence(timeout: 5))
+    }
+
     @MainActor
     func testScanningScreenAndCancel() {
         let app = AppHarness.launch(fixture: "standard", delayMs: 3000)

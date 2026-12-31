@@ -40,6 +40,20 @@ final class AgentTests: XCTestCase {
         XCTFail("the sheet's title isn't “\(title)”:\n\(app.debugDescription)", file: file, line: line)
     }
 
+    /// The scan of a request's items takes long on a big one: the card says the bytes counted so far.
+    @MainActor
+    func testACheckSaysHowMuchWasMeasured() {
+        let file = AppHarness.fixturesRoot.appendingPathComponent("agents/request.json").path
+        let app = AppHarness.launch(fixture: "standard", delayMs: 1500, extraEnvironment: ["MOBCLEAN_FIXTURE_REQUESTS": file])
+        defer { app.terminate() }
+        el(app, "agent.sidebar").waitToAppear(timeout: 90)
+        openPanel(app)
+        let count = el(app, "agent.checking.count")
+        let measured = NSPredicate(format: "value MATCHES %@ OR label MATCHES %@", "1[34] of 20 · [0-9.]+ GB", "1[34] of 20 · [0-9.]+ GB")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: measured, object: count)], timeout: 120), .completed,
+                       "the check doesn't say the bytes counted:\n\(app.debugDescription)")
+    }
+
     @MainActor
     func testARequestApprovedInPart() {
         let app = launch("request")

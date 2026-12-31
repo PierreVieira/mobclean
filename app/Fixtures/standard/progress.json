@@ -40,10 +40,18 @@
     "total": 20
   },
   {
+    "event": "measuring",
+    "phase": "measure",
+    "done": 13,
+    "total": 20,
+    "counted_bytes": 9400000000
+  },
+  {
     "event": "measured",
     "phase": "measure",
     "done": 14,
     "total": 20,
+    "counted_bytes": 30700000000,
     "id": "tc-gradle-9.8.2",
     "name": "Gradle 9.8.2 caches",
     "bytes": 21300000000

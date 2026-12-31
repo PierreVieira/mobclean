@@ -516,6 +516,25 @@ struct AppModelTests {
         await stub.release()
     }
 
+    /// Each event hops to the main actor on its own: one that comes late must not take the count back.
+    @Test func aLateMeasuringEventDoesNotTakeTheScanBack() async throws {
+        let stub = StubScanner()
+        await stub.holdNextScan()
+        let model = AppModel(scanner: stub)
+        model.startScan()
+        try await eventually { await stub.isHolding }
+        let generation = model.scanGeneration
+        model.receive(ScanProgress(phase: "measure", total: 9), generation: generation)
+        let measured = ScanProgress(event: "measured", phase: "measure", done: 4, total: 9, id: "a", countedBytes: 6_000_000_000)
+        model.receive(measured, generation: generation)
+        model.receive(ScanProgress(event: "measuring", phase: "measure", done: 3, total: 9, countedBytes: 5_000_000_000), generation: generation)
+        #expect(model.scanState == .scanning(measured))
+        let further = ScanProgress(event: "measuring", phase: "measure", done: 4, total: 9, countedBytes: 7_000_000_000)
+        model.receive(further, generation: generation)
+        #expect(model.scanState == .scanning(further))
+        await stub.release()
+    }
+
     @Test func missingCLIOffersNoScanWithoutUpdating() async {
         let stub = StubScanner()
         await stub.set(scan: .failure(.cliNotFound))
